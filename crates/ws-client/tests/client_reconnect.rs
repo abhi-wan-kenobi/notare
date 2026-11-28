@@ -69,6 +69,42 @@ async fn drop_once_then_echo_server(accepts: Arc<AtomicUsize>) -> SocketAddr {
     addr
 }
 
+async fn close_once_then_echo_server(accepts: Arc<AtomicUsize>) -> SocketAddr {
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+
+    tokio::spawn(async move {
+        while let Ok((stream, _)) = listener.accept().await {
+            let n = accepts.fetch_add(1, Ordering::SeqCst);
+            tokio::spawn(async move {
+                let ws = accept_async(stream).await.unwrap();
+                let (mut tx, mut rx) = ws.split();
+                if n == 0 {
+                    if let Some(Ok(msg @ (Message::Text(_) | Message::Binary(_)))) = rx.next().await
+                    {
+                        let _ = tx.send(msg).await;
+                    }
+                    let _ = tx.close().await;
+                } else {
+                    while let Some(Ok(msg)) = rx.next().await {
+                        match msg {
+                            Message::Text(_) | Message::Binary(_) => {
+                                if tx.send(msg).await.is_err() {
+                                    break;
+                                }
+                            }
+                            Message::Close(_) => break,
+                            _ => {}
+                        }
+                    }
+                }
+            });
+        }
+    });
+
+    addr
+}
+
 /// Accepts exactly one connection (echo one message, then drop), then stops
 /// listening entirely so every reconnect attempt is refused.
 async fn drop_then_refuse_server(accepts: Arc<AtomicUsize>) -> SocketAddr {
@@ -169,6 +205,38 @@ async fn reconnects_and_resumes_after_mid_stream_drop() {
         "streaming must resume on the reconnected session"
     );
     assert_eq!(accepts.load(Ordering::SeqCst), 2, "exactly one reconnect");
+}
+
+#[tokio::test]
+async fn reconnects_after_normal_close_while_audio_is_open() {
+    let accepts = Arc::new(AtomicUsize::new(0));
+    let addr = close_once_then_echo_server(accepts.clone()).await;
+    let client = test_client(addr).with_reconnect(fast_reconnect_policy());
+
+    let (audio_tx, audio_rx) = tokio::sync::mpsc::channel::<common::TestMessage>(8);
+    let (output, _handle) = client
+        .from_audio::<TestIO, _>(None, ReceiverStream::new(audio_rx))
+        .await
+        .unwrap();
+    futures_util::pin_mut!(output);
+
+    audio_tx.send(test_message("a", 1)).await.unwrap();
+    let first = tokio::time::timeout(TEST_TIMEOUT, output.next())
+        .await
+        .expect("first echo should arrive")
+        .expect("stream open")
+        .expect("first echo ok");
+    assert_eq!(first, test_message("a", 1));
+
+    wait_for_accepts(&accepts, 2).await;
+    audio_tx.send(test_message("b", 2)).await.unwrap();
+    let second = tokio::time::timeout(TEST_TIMEOUT, output.next())
+        .await
+        .expect("post-reconnect echo should arrive")
+        .expect("stream still open after reconnect")
+        .expect("post-reconnect echo ok");
+
+    assert_eq!(second, test_message("b", 2));
 }
 
 #[tokio::test]
