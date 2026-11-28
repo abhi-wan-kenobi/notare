@@ -443,64 +443,68 @@ impl WebSocketClient {
                     }
 
                     item = inner_out.next() => {
-                        match item {
+                        let error = match item {
                             Some(Ok(output)) => {
                                 if out_tx.send(Ok(output)).is_err() {
                                     break;
                                 }
+                                continue;
                             }
-                            Some(Err(error)) => {
-                                let should_reconnect = audio_open
-                                    && !finalizing
-                                    && cycles_used < policy.max_cycles
-                                    && is_reconnectable_transport_error(&error);
-
-                                if !should_reconnect {
-                                    let _ = out_tx.send(Err(error));
-                                    break;
-                                }
-
-                                cycles_used += 1;
-                                reconnect_count += 1;
-                                tracing::warn!(
-                                    attempt = cycles_used,
-                                    max_cycles = policy.max_cycles,
-                                    cause = ?error,
-                                    "ws_reconnect: mid-stream transport drop, reconnecting"
-                                );
-
-                                let (tx, rx) =
-                                    tokio::sync::mpsc::channel::<T::Data>(AUDIO_FWD_BUFFER);
-                                match reconnect_client
-                                    .stream_audio_single::<T, _>(
-                                        initial_message.clone(),
-                                        tokio_stream::wrappers::ReceiverStream::new(rx),
-                                    )
-                                    .await
-                                {
-                                    Ok((new_out, new_handle)) => {
-                                        inner_out = new_out;
-                                        inner_handle = new_handle;
-                                        audio_tx = Some(tx);
-                                        audio_paused = false;
-                                        tracing::warn!(
-                                            reconnect_count,
-                                            "ws_reconnect_resumed: fresh server session; \
-                                             in-flight audio tail (a partial utterance) was lost"
-                                        );
-                                    }
-                                    Err(connect_error) => {
-                                        tracing::error!(
-                                            attempt = cycles_used,
-                                            error = ?connect_error,
-                                            "ws_reconnect_failed: surfacing terminal error"
-                                        );
-                                        let _ = out_tx.send(Err(connect_error));
-                                        break;
-                                    }
-                                }
-                            }
+                            Some(Err(error)) => error,
+                            None if audio_open && !finalizing => crate::Error::Connection(
+                                tokio_tungstenite::tungstenite::Error::ConnectionClosed,
+                            ),
                             None => break,
+                        };
+
+                        let should_reconnect = audio_open
+                            && !finalizing
+                            && cycles_used < policy.max_cycles
+                            && is_reconnectable_transport_error(&error);
+
+                        if !should_reconnect {
+                            let _ = out_tx.send(Err(error));
+                            break;
+                        }
+
+                        cycles_used += 1;
+                        reconnect_count += 1;
+                        tracing::warn!(
+                            attempt = cycles_used,
+                            max_cycles = policy.max_cycles,
+                            cause = ?error,
+                            "ws_reconnect: mid-stream transport drop, reconnecting"
+                        );
+
+                        let (tx, rx) =
+                            tokio::sync::mpsc::channel::<T::Data>(AUDIO_FWD_BUFFER);
+                        match reconnect_client
+                            .stream_audio_single::<T, _>(
+                                initial_message.clone(),
+                                tokio_stream::wrappers::ReceiverStream::new(rx),
+                            )
+                            .await
+                        {
+                            Ok((new_out, new_handle)) => {
+                                inner_out = new_out;
+                                inner_handle = new_handle;
+                                audio_tx = Some(tx);
+                                audio_paused = false;
+                                tracing::warn!(
+                                    reconnect_count,
+                                    "ws_reconnect_resumed: fresh server session; \
+                                     in-flight audio tail (a partial utterance) was lost"
+                                );
+                            }
+                            Err(connect_error) => {
+                                tracing::error!(
+                                    attempt = cycles_used,
+                                    error = ?connect_error,
+                                    "ws_reconnect_failed: surfacing terminal error"
+                                );
+                                let _ = out_tx.send(Err(connect_error));
+                                break;
+                            }
                         }
                     }
 
