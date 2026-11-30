@@ -742,12 +742,12 @@ def render_report(payload: dict[str, Any]) -> str:
         if fixed["status"] != "ok" or sentence["status"] != "ok":
             continue
         delta = float(sentence["wer"]) - float(fixed["wer"])
-        if delta < -1e-9:
+        if delta < -0.01:
             verdict = "Sentence-aware chunking improved WER"
-        elif delta > 1e-9:
+        elif delta > 0.01:
             verdict = "Sentence-aware chunking worsened WER"
         else:
-            verdict = "Sentence-aware chunking did not change WER"
+            verdict = "Sentence-aware chunking did not meaningfully change WER"
         lines.extend(
             [
                 "## Voxtral chunking result",

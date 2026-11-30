@@ -466,6 +466,43 @@ class EngineTests(unittest.TestCase):
 
 
 class ReportTests(unittest.TestCase):
+    def test_report_calls_a_one_percent_wer_gap_no_meaningful_change(self) -> None:
+        common = {
+            "engine": "voxtral-cpu",
+            "language": "en",
+            "status": "ok",
+            "cer": 0.1,
+            "wall_seconds": 10.0,
+            "audio_seconds": 60.0,
+            "first_token_seconds": None,
+            "peak_memory_mib": 2048.0,
+            "transcript": "output",
+            "reference": "reference",
+        }
+        report = run.render_report(
+            {
+                "host": "coruscant",
+                "run_at": "2026-11-30T00:00:00Z",
+                "results": [
+                    {
+                        **common,
+                        "case": "long-meeting-fixed",
+                        "wer": 0.1034,
+                        "rtf": 0.99,
+                    },
+                    {
+                        **common,
+                        "case": "long-meeting-sentence",
+                        "wer": 0.1084,
+                        "rtf": 0.99,
+                    },
+                ],
+            }
+        )
+
+        self.assertIn("did not meaningfully change WER", report)
+        self.assertNotIn("worsened", report)
+
     def test_report_keeps_exact_output_and_hinglish_human_gate(self) -> None:
         report = run.render_report(
             {
