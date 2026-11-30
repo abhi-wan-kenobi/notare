@@ -27,6 +27,8 @@ Queue item: Notare v0.9 fixed transcription corpus and quality matrix
 - **First-token latency: not measured for any engine.** The Rust runner reports `null` (batch engines expose no partial output) and the only path that can produce it, the remote SSE client, was skipped. Parakeet also has no peak-memory figure (Sherpa runs as a separate process).
 - **Not run:** Whisper tiny and small (no model files), the Rust Parakeet engine (no Notare v3 model directory), both remote engines (the `:5765` listener on coruscant is MediaSage, not the Notare STT server).
 
+**Build provenance:** the `notare-eval-whisper` and `notare-eval-voxtral` binaries were built from `eval/transcription/engine` before the rustfmt commit (`d0f07a190e`); that commit changed only whitespace in the test module and the workspace member order, so the measured code path is the same source.
+
 ## Licences
 
 LibriSpeech: OpenSLR SLR12 states CC BY 4.0. Hindi: Google FLEURS `hi_in`, card states CC BY 4.0 (the first run used SPRINGLab IndicTTS-Hindi, whose card has no licence field and points to IIT Madras terms; replaced). Hinglish: Ayushi Agarwal's aggregate (CC BY 4.0, "each constituent keeps its licence"); the clip comes from ai4bharat/Spoken-Tutorial, whose card states CC BY 4.0. Cached audio stays outside the repo.
