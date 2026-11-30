@@ -177,7 +177,7 @@ def _prepare_derived(
         json.dumps(
             {
                 "source": source,
-                "derivation_version": 2,
+                "derivation_version": 3,
                 "duration_seconds": case.get("duration_seconds"),
                 "inputs": [_sha256(Path(prepared_by_id[item]["audio"])) for item in dependencies],
             },
@@ -215,7 +215,8 @@ def _prepare_derived(
                 (
                     f"anoisesrc=color=pink:seed={seed}:r=16000:a={amplitude}:d={duration}[noise];"
                     "[0:a]aresample=16000,aformat=sample_fmts=s16:channel_layouts=mono[speech];"
-                    f"[speech][noise]amix=inputs=2:duration=longest:normalize=0,atrim=duration={duration}[out]"
+                    "[noise]aformat=sample_fmts=s16:channel_layouts=mono[noise_mono];"
+                    "[speech][noise_mono]amerge=inputs=2,pan=mono|c0=c0+c1[out]"
                 ),
                 "-map",
                 "[out]",
@@ -354,6 +355,7 @@ def run_command_engine(engine: dict[str, Any], case: dict[str, Any]) -> dict[str
     completed = subprocess.run(
         command,
         text=True,
+        errors="replace",
         capture_output=True,
         timeout=float(engine.get("timeout_seconds", 3600)),
         env=environment,

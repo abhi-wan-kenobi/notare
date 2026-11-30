@@ -81,7 +81,7 @@ def main() -> int:
             str(wav),
         ]
         started = time.monotonic()
-        completed = subprocess.run(command, capture_output=True, text=True, timeout=3600)
+        completed = subprocess.run(command, capture_output=True, text=True, errors="replace", timeout=3600)
         decode_seconds = time.monotonic() - started
     if completed.returncode != 0:
         raise SystemExit(

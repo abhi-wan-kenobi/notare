@@ -85,7 +85,7 @@
         "kind": "pink_noise",
         "case": "english-clean-a",
         "seed": 20261130,
-        "amplitude": 0.035
+        "amplitude": 0.1
       }
     },
     {

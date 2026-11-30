@@ -1,6 +1,7 @@
 import hashlib
 import json
 import http.server
+import subprocess
 import sys
 import tempfile
 import threading
@@ -29,6 +30,40 @@ class TextMetricsTests(unittest.TestCase):
 
 
 class CorpusTests(unittest.TestCase):
+    def test_noisy_case_keeps_speech_for_the_whole_clip(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            tone = root / "tone.wav"
+            subprocess.run(
+                ["ffmpeg", "-v", "error", "-nostdin", "-y", "-f", "lavfi", "-i",
+                 "sine=frequency=440:duration=6:sample_rate=16000", "-ac", "1", str(tone)],
+                check=True,
+            )
+            manifest = {
+                "cases": [
+                    {
+                        "id": "tone", "extension": ".wav", "language": "en", "reference": "tone",
+                        "license": "CC0", "attribution": "Synthetic",
+                        "sha256": hashlib.sha256(tone.read_bytes()).hexdigest(),
+                        "source": {"kind": "url", "url": tone.as_uri()},
+                    },
+                    {
+                        "id": "tone-noisy", "language": "en", "reference": "tone",
+                        "license": "CC0", "attribution": "Synthetic", "duration_seconds": 6.0,
+                        "source": {"kind": "pink_noise", "case": "tone", "seed": 7, "amplitude": 0.1},
+                    },
+                ]
+            }
+            path = root / "corpus.json"
+            path.write_text(json.dumps(manifest), encoding="utf-8")
+            noisy = Path(run.prepare_corpus(path, root / "cache")[1]["audio"])
+            report = subprocess.run(
+                ["ffmpeg", "-nostdin", "-ss", "4.5", "-t", "1", "-i", str(noisy), "-af", "volumedetect", "-f", "null", "-"],
+                capture_output=True, text=True, check=True,
+            ).stderr
+            mean = float(report.split("mean_volume:")[1].split("dB")[0])
+            self.assertGreater(mean, -25.0)
+
     def test_prepare_uses_cache_without_network_when_hash_matches(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -141,6 +176,20 @@ class CorpusTests(unittest.TestCase):
 
 
 class EngineTests(unittest.TestCase):
+    def test_command_engine_tolerates_invalid_utf8_in_engine_logs(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            audio = Path(directory) / "clip.wav"
+            audio.write_bytes(b"audio")
+            script = (
+                "import sys,json; sys.stdout.buffer.write(b'log \\xc4 line\\n'); "
+                "sys.stdout.buffer.write(json.dumps({'transcript': 'ok'}).encode() + b'\\n')"
+            )
+            result = run.run_command_engine(
+                {"id": "fake", "kind": "command", "command": [sys.executable, "-c", script]},
+                {"id": "clip", "audio": str(audio), "reference": "ok", "language": "en", "duration_seconds": 1.0},
+            )
+            self.assertEqual(result["transcript"], "ok")
+
     def test_command_expansion_keeps_dollar_signs_in_reference_and_expands_template_root(self) -> None:
         command = run._expanded_command(
             ["python3", "$NOTARE_EVAL_ROOT/tool.py", "{reference}", "{language}"],
