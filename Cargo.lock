@@ -12442,6 +12442,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "notare-transcription-eval"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "audio-utils",
+ "clap",
+ "language",
+ "model-manager",
+ "parakeet-onnx",
+ "serde_json",
+ "transcribe-core",
+ "transcribe-voxtral-llama",
+ "transcribe-whisper-local",
+]
+
+[[package]]
 name = "notification"
 version = "0.1.0"
 dependencies = [

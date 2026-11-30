@@ -23,18 +23,26 @@ a repeatable diagnostic, not a fluency verdict. A fluent human remains the relea
 
 ## Build the local engine runner
 
-On the machine that owns the model files:
+Whisper and Voxtral cannot share one binary: `whisper-rs-sys` and `llama-cpp-sys-2` both bundle
+ggml, and a build with both features fails at link time with `duplicate symbol: gguf_type_size`.
+Build each feature on its own and keep both binaries behind `dispatch.sh`:
 
 ```bash
-cargo build -p notare-transcription-eval --release \
-  --features whisper,parakeet,voxtral
-export NOTARE_EVAL_BIN="$PWD/target/release/notare-transcription-eval"
+mkdir -p "$HOME/notare-eval-bin"
+for feature in whisper voxtral; do
+  cargo build -p notare-transcription-eval --release --features "$feature"
+  cp target/release/notare-transcription-eval "$HOME/notare-eval-bin/notare-eval-$feature"
+done
+export NOTARE_EVAL_BIN_DIR="$HOME/notare-eval-bin"
+export NOTARE_EVAL_BIN="$PWD/eval/transcription/dispatch.sh"
 export NOTARE_EVAL_WHISPER_TINY=/path/to/ggml-tiny-q8_0.bin
 export NOTARE_EVAL_WHISPER_SMALL=/path/to/ggml-small-q8_0.bin
 export NOTARE_EVAL_WHISPER_LARGE_TURBO=/path/to/ggml-large-v3-turbo-q8_0.bin
-export NOTARE_EVAL_PARAKEET=/path/to/parakeet-tdt-0.6b-v3-int8
 export NOTARE_EVAL_VOXTRAL=/path/to/voxtral-model-directory
 ```
+
+The `parakeet` feature of the Rust runner needs the Notare Parakeet v3 model directory
+(`NOTARE_EVAL_PARAKEET`); the 2026-11-30 run used the Sherpa v2 install below instead.
 
 Unset model variables are recorded as skipped engines rather than silently substituted.
 `engines.json` never contains credentials. To exercise the remote protocol, point
