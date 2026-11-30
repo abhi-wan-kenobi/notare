@@ -1,0 +1,257 @@
+{
+  "schema_version": 1,
+  "engines": [
+    {
+      "id": "parakeet-sherpa-cpu",
+      "kind": "command",
+      "requires_env": [
+        "NOTARE_EVAL_SHERPA_BIN",
+        "NOTARE_EVAL_SHERPA_PARAKEET"
+      ],
+      "timeout_seconds": 3600,
+      "cases": [
+        "english-clean-a",
+        "english-clean-b",
+        "english-noisy",
+        "meeting-multispeaker",
+        "long-meeting-fixed"
+      ],
+      "command": [
+        "python3",
+        "$NOTARE_EVAL_ROOT/sherpa_parakeet.py",
+        "--binary",
+        "$NOTARE_EVAL_SHERPA_BIN",
+        "--model",
+        "$NOTARE_EVAL_SHERPA_PARAKEET",
+        "--audio",
+        "{audio}",
+        "--language",
+        "{language}"
+      ],
+      "note": "Parakeet TDT v2 is English-only; Hindi and Hinglish cases are not run."
+    },
+    {
+      "id": "remote-openai-whisper",
+      "kind": "http",
+      "requires_env": [
+        "NOTARE_EVAL_REMOTE_OPENAI_URL",
+        "NOTARE_EVAL_REMOTE_MODEL"
+      ],
+      "timeout_seconds": 3600,
+      "multipart": true,
+      "provider": "openai-compatible-transcription",
+      "url": "$NOTARE_EVAL_REMOTE_OPENAI_URL",
+      "form": {
+        "model": "$NOTARE_EVAL_REMOTE_MODEL",
+        "language": "{language}",
+        "response_format": "json"
+      },
+      "transcript_path": [
+        "text"
+      ],
+      "cases": [
+        "english-clean-a",
+        "hindi-clean",
+        "hinglish-roman",
+        "english-noisy",
+        "meeting-multispeaker",
+        "long-meeting-fixed"
+      ]
+    },
+    {
+      "id": "whisper-large-v3-turbo-cpu",
+      "kind": "command",
+      "requires_env": [
+        "NOTARE_EVAL_BIN",
+        "NOTARE_EVAL_WHISPER_LARGE_TURBO"
+      ],
+      "timeout_seconds": 7200,
+      "cases": [
+        "english-clean-a",
+        "english-clean-b",
+        "hindi-clean",
+        "hinglish-roman",
+        "english-noisy",
+        "meeting-multispeaker",
+        "long-meeting-fixed"
+      ],
+      "command": [
+        "$NOTARE_EVAL_BIN",
+        "--engine",
+        "whisper",
+        "--model",
+        "$NOTARE_EVAL_WHISPER_LARGE_TURBO",
+        "--audio",
+        "{audio}",
+        "--language",
+        "{language}",
+        "--chunk-strategy",
+        "{chunk_strategy}",
+        "--sentence-boundaries",
+        "{sentence_boundaries}",
+        "--provider",
+        "cpu"
+      ]
+    },
+    {
+      "id": "whisper-tiny-cpu",
+      "kind": "command",
+      "requires_env": [
+        "NOTARE_EVAL_BIN",
+        "NOTARE_EVAL_WHISPER_TINY"
+      ],
+      "timeout_seconds": 1800,
+      "cases": [
+        "english-clean-a",
+        "english-clean-b",
+        "hindi-clean",
+        "hinglish-roman",
+        "english-noisy",
+        "meeting-multispeaker",
+        "long-meeting-fixed"
+      ],
+      "command": [
+        "$NOTARE_EVAL_BIN",
+        "--engine",
+        "whisper",
+        "--model",
+        "$NOTARE_EVAL_WHISPER_TINY",
+        "--audio",
+        "{audio}",
+        "--language",
+        "{language}",
+        "--chunk-strategy",
+        "{chunk_strategy}",
+        "--sentence-boundaries",
+        "{sentence_boundaries}",
+        "--provider",
+        "cpu"
+      ]
+    },
+    {
+      "id": "whisper-small-cpu",
+      "kind": "command",
+      "requires_env": [
+        "NOTARE_EVAL_BIN",
+        "NOTARE_EVAL_WHISPER_SMALL"
+      ],
+      "timeout_seconds": 3600,
+      "cases": [
+        "english-clean-a",
+        "english-clean-b",
+        "hindi-clean",
+        "hinglish-roman",
+        "english-noisy",
+        "meeting-multispeaker",
+        "long-meeting-fixed"
+      ],
+      "command": [
+        "$NOTARE_EVAL_BIN",
+        "--engine",
+        "whisper",
+        "--model",
+        "$NOTARE_EVAL_WHISPER_SMALL",
+        "--audio",
+        "{audio}",
+        "--language",
+        "{language}",
+        "--chunk-strategy",
+        "{chunk_strategy}",
+        "--sentence-boundaries",
+        "{sentence_boundaries}",
+        "--provider",
+        "cpu"
+      ]
+    },
+    {
+      "id": "parakeet-cpu",
+      "kind": "command",
+      "requires_env": [
+        "NOTARE_EVAL_BIN",
+        "NOTARE_EVAL_PARAKEET"
+      ],
+      "timeout_seconds": 3600,
+      "cases": [
+        "english-clean-a",
+        "english-clean-b",
+        "hindi-clean",
+        "hinglish-roman",
+        "english-noisy",
+        "meeting-multispeaker",
+        "long-meeting-fixed"
+      ],
+      "command": [
+        "$NOTARE_EVAL_BIN",
+        "--engine",
+        "parakeet",
+        "--model",
+        "$NOTARE_EVAL_PARAKEET",
+        "--audio",
+        "{audio}",
+        "--language",
+        "{language}",
+        "--chunk-strategy",
+        "{chunk_strategy}",
+        "--sentence-boundaries",
+        "{sentence_boundaries}",
+        "--provider",
+        "cpu"
+      ]
+    },
+    {
+      "id": "voxtral-cpu",
+      "kind": "command",
+      "requires_env": [
+        "NOTARE_EVAL_BIN",
+        "NOTARE_EVAL_VOXTRAL"
+      ],
+      "timeout_seconds": 7200,
+      "cases": [
+        "english-clean-a",
+        "english-clean-b",
+        "hindi-clean",
+        "hinglish-roman",
+        "english-noisy",
+        "meeting-multispeaker",
+        "long-meeting-fixed",
+        "long-meeting-sentence"
+      ],
+      "command": [
+        "$NOTARE_EVAL_BIN",
+        "--engine",
+        "voxtral",
+        "--model",
+        "$NOTARE_EVAL_VOXTRAL",
+        "--audio",
+        "{audio}",
+        "--language",
+        "{language}",
+        "--chunk-strategy",
+        "{chunk_strategy}",
+        "--sentence-boundaries",
+        "{sentence_boundaries}",
+        "--provider",
+        "cpu"
+      ]
+    },
+    {
+      "id": "remote-whisper",
+      "kind": "http",
+      "requires_env": [
+        "NOTARE_EVAL_REMOTE_URL"
+      ],
+      "timeout_seconds": 3600,
+      "sse": true,
+      "provider": "notare-stt-server",
+      "url": "$NOTARE_EVAL_REMOTE_URL/v1/listen?channels=1&sample_rate=16000",
+      "cases": [
+        "english-clean-a",
+        "hindi-clean",
+        "hinglish-roman",
+        "english-noisy",
+        "meeting-multispeaker",
+        "long-meeting-fixed"
+      ]
+    }
+  ]
+}

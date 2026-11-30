@@ -1,0 +1,23 @@
+[package]
+name = "notare-transcription-eval"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[features]
+default = []
+parakeet = ["dep:hypr-parakeet-onnx"]
+voxtral = ["dep:hypr-transcribe-voxtral-llama"]
+whisper = ["dep:hypr-transcribe-whisper-local"]
+
+[dependencies]
+anyhow = { workspace = true }
+clap = { workspace = true, features = ["derive"] }
+hypr-audio-utils = { workspace = true }
+hypr-language = { workspace = true }
+hypr-model-manager = { workspace = true }
+hypr-transcribe-core = { workspace = true }
+hypr-parakeet-onnx = { workspace = true, optional = true }
+hypr-transcribe-voxtral-llama = { workspace = true, optional = true }
+hypr-transcribe-whisper-local = { workspace = true, optional = true }
+serde_json = { workspace = true }

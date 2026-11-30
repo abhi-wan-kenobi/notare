@@ -1,0 +1,135 @@
+{
+  "schema_version": 1,
+  "cases": [
+    {
+      "id": "english-clean-a",
+      "language": "en",
+      "reference": "HE WAS IN A FEVERED STATE OF MIND OWING TO THE BLIGHT HIS WIFE'S ACTION THREATENED TO CAST UPON HIS ENTIRE FUTURE",
+      "duration_seconds": 6.59,
+      "license": "CC BY 4.0",
+      "attribution": "LibriSpeech clean validation, 2277-149896-0000; OpenSLR SLR12 / Hugging Face openslr/librispeech_asr",
+      "sha256": "fead3e0c481f1c637fe6ec8edef42506c7c2d33a3fb7519bfdf5815b31150303",
+      "extension": ".flac",
+      "source": {
+        "kind": "huggingface_viewer_row",
+        "dataset": "openslr/librispeech_asr",
+        "config": "clean",
+        "split": "validation",
+        "row": 0,
+        "revision": "71cacbfb7e2354c4226d01e70d77d5fca3d04ba1"
+      }
+    },
+    {
+      "id": "english-clean-b",
+      "language": "en",
+      "reference": "I WHIRLED ROUND AND THERE ON ONE OF THOSE DRY GRAVEL BEDS WAS THE BIGGEST SNAKE I HAD EVER SEEN",
+      "duration_seconds": 6.585,
+      "license": "CC BY 4.0",
+      "attribution": "LibriSpeech clean validation, 2035-147960-0005; OpenSLR SLR12 / Hugging Face openslr/librispeech_asr",
+      "sha256": "fdd16c1fd8d793082899e31eae9566a661351c874a19265937238fbc1a7ab2ae",
+      "extension": ".flac",
+      "source": {
+        "kind": "huggingface_viewer_row",
+        "dataset": "openslr/librispeech_asr",
+        "config": "clean",
+        "split": "validation",
+        "row": 100,
+        "revision": "71cacbfb7e2354c4226d01e70d77d5fca3d04ba1"
+      }
+    },
+    {
+      "id": "hindi-clean",
+      "language": "hi",
+      "reference": "प्रसिद्द कबीर अध्येता पुरुषोत्तम अग्रवाल का यह शोध आलेख उस रामानंद की खोज करता है",
+      "duration_seconds": 7.152479,
+      "license": "CC BY 4.0",
+      "attribution": "SPRINGLab IndicTTS-Hindi, train row 0",
+      "sha256": "7df939617ed1f4b712570ca972181ece04bd7bad96bdac0237629e75c668a9a8",
+      "extension": ".wav",
+      "source": {
+        "kind": "huggingface_viewer_row",
+        "dataset": "SPRINGLab/IndicTTS-Hindi",
+        "config": "default",
+        "split": "train",
+        "row": 0,
+        "revision": "e8de3acc27c78c97a4360a51a4f13bc6db354543"
+      }
+    },
+    {
+      "id": "hinglish-roman",
+      "language": "hi,en",
+      "reference": "doston bash mein nested aur multilevel if statement ke spoken tutorial mein aapka swagat hai is tutorial mein hum nimn ke baare mein seekhenge",
+      "source_reference": "दोस्तों bash में nested और multilevel if statement के spoken tutorial में आपका स्वागत है इस tutorial में हम निम्न के बारे में सीखेंगे",
+      "duration_seconds": 9.44,
+      "license": "CC BY 4.0",
+      "attribution": "Ayushi Agarwal Hinglish Concatenated Audio Dataset, train row 0, source spk_00000002 (NPTEL Spoken Tutorial subset)",
+      "sha256": "a8b41c404421b5dcbc5d2e3cda9190f337782d67c6a7e6cdb004e5d26a9392a6",
+      "extension": ".wav",
+      "source": {
+        "kind": "huggingface_viewer_row",
+        "dataset": "agarwalayushi/hinglish",
+        "config": "default",
+        "split": "train",
+        "row": 0,
+        "revision": "6aa2a2e6e07e63f84a5b2e388605372b06bbbb97"
+      }
+    },
+    {
+      "id": "english-noisy",
+      "language": "en",
+      "reference": "HE WAS IN A FEVERED STATE OF MIND OWING TO THE BLIGHT HIS WIFE'S ACTION THREATENED TO CAST UPON HIS ENTIRE FUTURE",
+      "duration_seconds": 6.59,
+      "license": "CC BY 4.0 adaptation",
+      "attribution": "Adapted from LibriSpeech 2277-149896-0000 with deterministic synthetic pink noise",
+      "source": {
+        "kind": "pink_noise",
+        "case": "english-clean-a",
+        "seed": 20261130,
+        "amplitude": 0.035
+      }
+    },
+    {
+      "id": "meeting-multispeaker",
+      "language": "en",
+      "reference": "HE WAS IN A FEVERED STATE OF MIND OWING TO THE BLIGHT HIS WIFE'S ACTION THREATENED TO CAST UPON HIS ENTIRE FUTURE I WHIRLED ROUND AND THERE ON ONE OF THOSE DRY GRAVEL BEDS WAS THE BIGGEST SNAKE I HAD EVER SEEN HE WAS IN A FEVERED STATE OF MIND OWING TO THE BLIGHT HIS WIFE'S ACTION THREATENED TO CAST UPON HIS ENTIRE FUTURE I WHIRLED ROUND AND THERE ON ONE OF THOSE DRY GRAVEL BEDS WAS THE BIGGEST SNAKE I HAD EVER SEEN",
+      "duration_seconds": 26.35,
+      "license": "CC BY 4.0 adaptation",
+      "attribution": "Turn-taking adaptation of LibriSpeech 2277-149896-0000 and 2035-147960-0005",
+      "source": {
+        "kind": "concat",
+        "cases": ["english-clean-a", "english-clean-b", "english-clean-a", "english-clean-b"]
+      }
+    },
+    {
+      "id": "long-meeting-fixed",
+      "language": "en",
+      "reference": "HE WAS IN A FEVERED STATE OF MIND OWING TO THE BLIGHT HIS WIFE'S ACTION THREATENED TO CAST UPON HIS ENTIRE FUTURE I WHIRLED ROUND AND THERE ON ONE OF THOSE DRY GRAVEL BEDS WAS THE BIGGEST SNAKE I HAD EVER SEEN HE WAS IN A FEVERED STATE OF MIND OWING TO THE BLIGHT HIS WIFE'S ACTION THREATENED TO CAST UPON HIS ENTIRE FUTURE I WHIRLED ROUND AND THERE ON ONE OF THOSE DRY GRAVEL BEDS WAS THE BIGGEST SNAKE I HAD EVER SEEN HE WAS IN A FEVERED STATE OF MIND OWING TO THE BLIGHT HIS WIFE'S ACTION THREATENED TO CAST UPON HIS ENTIRE FUTURE I WHIRLED ROUND AND THERE ON ONE OF THOSE DRY GRAVEL BEDS WAS THE BIGGEST SNAKE I HAD EVER SEEN HE WAS IN A FEVERED STATE OF MIND OWING TO THE BLIGHT HIS WIFE'S ACTION THREATENED TO CAST UPON HIS ENTIRE FUTURE I WHIRLED ROUND AND THERE ON ONE OF THOSE DRY GRAVEL BEDS WAS THE BIGGEST SNAKE I HAD EVER SEEN HE WAS IN A FEVERED STATE OF MIND OWING TO THE BLIGHT HIS WIFE'S ACTION THREATENED TO CAST UPON HIS ENTIRE FUTURE I WHIRLED ROUND AND THERE ON ONE OF THOSE DRY GRAVEL BEDS WAS THE BIGGEST SNAKE I HAD EVER SEEN",
+      "duration_seconds": 65.875,
+      "license": "CC BY 4.0 adaptation",
+      "attribution": "Long turn-taking adaptation of LibriSpeech 2277-149896-0000 and 2035-147960-0005",
+      "chunk_strategy": "fixed25",
+      "comparison_group": "voxtral-chunking",
+      "strategy": "fixed 25-second chunks",
+      "source": {
+        "kind": "concat",
+        "cases": ["english-clean-a", "english-clean-b", "english-clean-a", "english-clean-b", "english-clean-a", "english-clean-b", "english-clean-a", "english-clean-b", "english-clean-a", "english-clean-b"]
+      }
+    },
+    {
+      "id": "long-meeting-sentence",
+      "language": "en",
+      "reference": "HE WAS IN A FEVERED STATE OF MIND OWING TO THE BLIGHT HIS WIFE'S ACTION THREATENED TO CAST UPON HIS ENTIRE FUTURE I WHIRLED ROUND AND THERE ON ONE OF THOSE DRY GRAVEL BEDS WAS THE BIGGEST SNAKE I HAD EVER SEEN HE WAS IN A FEVERED STATE OF MIND OWING TO THE BLIGHT HIS WIFE'S ACTION THREATENED TO CAST UPON HIS ENTIRE FUTURE I WHIRLED ROUND AND THERE ON ONE OF THOSE DRY GRAVEL BEDS WAS THE BIGGEST SNAKE I HAD EVER SEEN HE WAS IN A FEVERED STATE OF MIND OWING TO THE BLIGHT HIS WIFE'S ACTION THREATENED TO CAST UPON HIS ENTIRE FUTURE I WHIRLED ROUND AND THERE ON ONE OF THOSE DRY GRAVEL BEDS WAS THE BIGGEST SNAKE I HAD EVER SEEN HE WAS IN A FEVERED STATE OF MIND OWING TO THE BLIGHT HIS WIFE'S ACTION THREATENED TO CAST UPON HIS ENTIRE FUTURE I WHIRLED ROUND AND THERE ON ONE OF THOSE DRY GRAVEL BEDS WAS THE BIGGEST SNAKE I HAD EVER SEEN HE WAS IN A FEVERED STATE OF MIND OWING TO THE BLIGHT HIS WIFE'S ACTION THREATENED TO CAST UPON HIS ENTIRE FUTURE I WHIRLED ROUND AND THERE ON ONE OF THOSE DRY GRAVEL BEDS WAS THE BIGGEST SNAKE I HAD EVER SEEN",
+      "duration_seconds": 65.875,
+      "license": "CC BY 4.0 adaptation",
+      "attribution": "Long turn-taking adaptation of LibriSpeech 2277-149896-0000 and 2035-147960-0005",
+      "chunk_strategy": "sentence",
+      "sentence_boundaries": [6.59, 13.175, 19.765, 26.35, 32.94, 39.525, 46.115, 52.7, 59.29],
+      "comparison_group": "voxtral-chunking",
+      "strategy": "sentence-boundary chunks",
+      "source": {
+        "kind": "alias",
+        "case": "long-meeting-fixed"
+      }
+    }
+  ]
+}
