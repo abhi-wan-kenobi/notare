@@ -208,8 +208,8 @@ mod tests {
 
     #[test]
     fn fixed_chunks_never_exceed_product_limit() {
-        let ranges = chunk_ranges(61 * SAMPLE_RATE, usize::MAX, ChunkStrategy::Fixed25, &[])
-            .unwrap();
+        let ranges =
+            chunk_ranges(61 * SAMPLE_RATE, usize::MAX, ChunkStrategy::Fixed25, &[]).unwrap();
         assert_eq!(
             ranges,
             vec![
@@ -237,8 +237,6 @@ mod tests {
 
     #[test]
     fn sentence_strategy_refuses_unknown_boundaries() {
-        assert!(
-            chunk_ranges(SAMPLE_RATE, usize::MAX, ChunkStrategy::Sentence, &[]).is_err()
-        );
+        assert!(chunk_ranges(SAMPLE_RATE, usize::MAX, ChunkStrategy::Sentence, &[]).is_err());
     }
 }

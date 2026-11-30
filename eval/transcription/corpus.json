@@ -112,7 +112,18 @@
       "strategy": "fixed 25-second chunks",
       "source": {
         "kind": "concat",
-        "cases": ["english-clean-a", "english-clean-b", "english-clean-a", "english-clean-b", "english-clean-a", "english-clean-b", "english-clean-a", "english-clean-b", "english-clean-a", "english-clean-b"]
+        "cases": [
+          "english-clean-a",
+          "english-clean-b",
+          "english-clean-a",
+          "english-clean-b",
+          "english-clean-a",
+          "english-clean-b",
+          "english-clean-a",
+          "english-clean-b",
+          "english-clean-a",
+          "english-clean-b"
+        ]
       }
     },
     {

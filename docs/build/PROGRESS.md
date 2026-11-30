@@ -14,11 +14,11 @@ Queue item: Notare v0.9 fixed transcription corpus and quality matrix
 
 ## Results (2026-11-30, coruscant)
 
-| Engine | Clean EN WER | Noisy EN WER | Hindi WER | Hinglish (Roman ref) WER | RTF range | Peak MiB |
-|---|---:|---:|---:|---:|---:|---:|
-| Parakeet TDT v2 INT8 (Sherpa) | 0.000 | 0.000 | not run (English-only) | not run | 0.13 to 0.87 | n/a |
-| Whisper large-v3-turbo Q8 | 0.000 | 0.045 | 0.200 | 0.750 (Devanagari+Latin output) | 0.61 to 5.95 | 1,321 to 1,369 |
-| Voxtral Mini 3B Q4_K_M | 0.100 to 0.227 | 0.227 | 0.467 | 0.958 | 0.96 to 2.85 | 5,679 to 5,685 |
+| Engine                        |   Clean EN WER | Noisy EN WER |              Hindi WER |        Hinglish (Roman ref) WER |    RTF range |       Peak MiB |
+| ----------------------------- | -------------: | -----------: | ---------------------: | ------------------------------: | -----------: | -------------: |
+| Parakeet TDT v2 INT8 (Sherpa) |          0.000 |        0.000 | not run (English-only) |                         not run | 0.13 to 0.87 |            n/a |
+| Whisper large-v3-turbo Q8     |          0.000 |        0.045 |                  0.200 | 0.750 (Devanagari+Latin output) | 0.61 to 5.95 | 1,321 to 1,369 |
+| Voxtral Mini 3B Q4_K_M        | 0.100 to 0.227 |        0.227 |                  0.467 |                           0.958 | 0.96 to 2.85 | 5,679 to 5,685 |
 
 - **#36 (sentence-aware chunking for Voxtral):** on the 65.875 s fixture, sentence-aware chunks scored WER 0.424 (RTF 1.222) against 0.390 (RTF 0.957) for fixed 25 s chunks. Sentence boundaries did not help. Both lose about 40% of the words, mostly sentences dropped from the output (about six of ten turns survive in each variant), so chunk placement is not the main cause on this clip. One fixture, so this is data, not a product decision.
 - **#40 (Hinglish):** Whisper returns Devanagari with Latin technical words; Voxtral returns English-only paraphrase ("welcome to the tutorial on nested and multi-level if statements in bash") with WER 0.958. Neither produced Roman-script Hinglish. A fluent human still has to judge; the numbers do not settle it.

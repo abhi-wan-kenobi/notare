@@ -14,8 +14,8 @@ members = [
   "apps/desktop/src-tauri",
   "apps/mcp-stdio",
   "apps/stt-server",
-  "eval/transcription/engine",
   "crates/*",
+  "eval/transcription/engine",
   "legacy/*",
   "plugins/*",
 ]

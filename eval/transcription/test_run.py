@@ -19,7 +19,9 @@ class TextMetricsTests(unittest.TestCase):
         self.assertEqual(run.normalize_text("हिन्दी, ठीक है?"), "हिन्दी ठीक है")
 
     def test_typographic_apostrophe_matches_straight_apostrophe(self) -> None:
-        self.assertEqual(run.text_metrics("I don't know", "I don\u2019t know")["wer"], 0.0)
+        self.assertEqual(
+            run.text_metrics("I don't know", "I don\u2019t know")["wer"], 0.0
+        )
 
     def test_error_rates_use_independent_reference_tokens(self) -> None:
         metrics = run.text_metrics("a b c", "a x c")
@@ -35,22 +37,47 @@ class CorpusTests(unittest.TestCase):
             root = Path(directory)
             tone = root / "tone.wav"
             subprocess.run(
-                ["ffmpeg", "-v", "error", "-nostdin", "-y", "-f", "lavfi", "-i",
-                 "sine=frequency=440:duration=6:sample_rate=16000", "-ac", "1", str(tone)],
+                [
+                    "ffmpeg",
+                    "-v",
+                    "error",
+                    "-nostdin",
+                    "-y",
+                    "-f",
+                    "lavfi",
+                    "-i",
+                    "sine=frequency=440:duration=6:sample_rate=16000",
+                    "-ac",
+                    "1",
+                    str(tone),
+                ],
                 check=True,
             )
             manifest = {
                 "cases": [
                     {
-                        "id": "tone", "extension": ".wav", "language": "en", "reference": "tone",
-                        "license": "CC0", "attribution": "Synthetic",
+                        "id": "tone",
+                        "extension": ".wav",
+                        "language": "en",
+                        "reference": "tone",
+                        "license": "CC0",
+                        "attribution": "Synthetic",
                         "sha256": hashlib.sha256(tone.read_bytes()).hexdigest(),
                         "source": {"kind": "url", "url": tone.as_uri()},
                     },
                     {
-                        "id": "tone-noisy", "language": "en", "reference": "tone",
-                        "license": "CC0", "attribution": "Synthetic", "duration_seconds": 6.0,
-                        "source": {"kind": "pink_noise", "case": "tone", "seed": 7, "amplitude": 0.1},
+                        "id": "tone-noisy",
+                        "language": "en",
+                        "reference": "tone",
+                        "license": "CC0",
+                        "attribution": "Synthetic",
+                        "duration_seconds": 6.0,
+                        "source": {
+                            "kind": "pink_noise",
+                            "case": "tone",
+                            "seed": 7,
+                            "amplitude": 0.1,
+                        },
                     },
                 ]
             }
@@ -58,8 +85,24 @@ class CorpusTests(unittest.TestCase):
             path.write_text(json.dumps(manifest), encoding="utf-8")
             noisy = Path(run.prepare_corpus(path, root / "cache")[1]["audio"])
             report = subprocess.run(
-                ["ffmpeg", "-nostdin", "-ss", "4.5", "-t", "1", "-i", str(noisy), "-af", "volumedetect", "-f", "null", "-"],
-                capture_output=True, text=True, check=True,
+                [
+                    "ffmpeg",
+                    "-nostdin",
+                    "-ss",
+                    "4.5",
+                    "-t",
+                    "1",
+                    "-i",
+                    str(noisy),
+                    "-af",
+                    "volumedetect",
+                    "-f",
+                    "null",
+                    "-",
+                ],
+                capture_output=True,
+                text=True,
+                check=True,
             ).stderr
             mean = float(report.split("mean_volume:")[1].split("dB")[0])
             self.assertGreater(mean, -25.0)
@@ -163,7 +206,10 @@ class CorpusTests(unittest.TestCase):
                                 "reference": "text",
                                 "license": "CC BY 4.0",
                                 "attribution": "Source",
-                                "source": {"kind": "url", "url": "https://example.invalid/audio.wav"},
+                                "source": {
+                                    "kind": "url",
+                                    "url": "https://example.invalid/audio.wav",
+                                },
                             }
                         ]
                     }
@@ -185,12 +231,24 @@ class EngineTests(unittest.TestCase):
                 "sys.stdout.buffer.write(json.dumps({'transcript': 'ok'}).encode() + b'\\n')"
             )
             result = run.run_command_engine(
-                {"id": "fake", "kind": "command", "command": [sys.executable, "-c", script]},
-                {"id": "clip", "audio": str(audio), "reference": "ok", "language": "en", "duration_seconds": 1.0},
+                {
+                    "id": "fake",
+                    "kind": "command",
+                    "command": [sys.executable, "-c", script],
+                },
+                {
+                    "id": "clip",
+                    "audio": str(audio),
+                    "reference": "ok",
+                    "language": "en",
+                    "duration_seconds": 1.0,
+                },
             )
             self.assertEqual(result["transcript"], "ok")
 
-    def test_command_expansion_keeps_dollar_signs_in_reference_and_expands_template_root(self) -> None:
+    def test_command_expansion_keeps_dollar_signs_in_reference_and_expands_template_root(
+        self,
+    ) -> None:
         command = run._expanded_command(
             ["python3", "$NOTARE_EVAL_ROOT/tool.py", "{reference}", "{language}"],
             {
@@ -273,7 +331,9 @@ class EngineTests(unittest.TestCase):
                 self.send_header("content-type", "text/event-stream")
                 self.end_headers()
                 for event in events:
-                    self.wfile.write(f"event: batch\ndata: {json.dumps(event)}\n\n".encode())
+                    self.wfile.write(
+                        f"event: batch\ndata: {json.dumps(event)}\n\n".encode()
+                    )
                     self.wfile.flush()
                     time.sleep(0.01)
 
@@ -358,7 +418,9 @@ class EngineTests(unittest.TestCase):
             thread.join()
 
         self.assertEqual(result["transcript"], "hello multipart")
-        self.assertTrue(seen_content_types[0].startswith("multipart/form-data; boundary="))
+        self.assertTrue(
+            seen_content_types[0].startswith("multipart/form-data; boundary=")
+        )
 
 
 class ReportTests(unittest.TestCase):
@@ -391,7 +453,9 @@ class ReportTests(unittest.TestCase):
         self.assertIn("needs a fluent human", report)
         self.assertIn("not exposed by the batch engine", report)
 
-    def test_report_answers_chunking_question_without_claiming_product_proof(self) -> None:
+    def test_report_answers_chunking_question_without_claiming_product_proof(
+        self,
+    ) -> None:
         common = {
             "engine": "voxtral-cpu",
             "language": "en",

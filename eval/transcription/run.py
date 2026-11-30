@@ -27,7 +27,12 @@ USER_AGENT = "notare-transcription-eval/1.0"
 
 
 def normalize_text(text: str) -> str:
-    text = unicodedata.normalize("NFKC", text).casefold().replace("\u2019", "'").replace("\u2018", "'")
+    text = (
+        unicodedata.normalize("NFKC", text)
+        .casefold()
+        .replace("\u2019", "'")
+        .replace("\u2018", "'")
+    )
     output: list[str] = []
     pending_space = False
     for character in text:
@@ -89,7 +94,9 @@ def _download(url: str, destination: Path) -> None:
     request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
     temporary = destination.with_suffix(destination.suffix + ".partial")
     temporary.parent.mkdir(parents=True, exist_ok=True)
-    with urllib.request.urlopen(request, timeout=300) as response, temporary.open("wb") as output:
+    with urllib.request.urlopen(request, timeout=300) as response, temporary.open(
+        "wb"
+    ) as output:
         shutil.copyfileobj(response, output, length=1024 * 1024)
     temporary.replace(destination)
 
@@ -112,7 +119,9 @@ def _source_url(case: dict[str, Any]) -> str:
     payload = _request_json(f"https://datasets-server.huggingface.co/rows?{query}")
     rows = payload.get("rows", [])
     if len(rows) != 1 or rows[0].get("row_idx") != source["row"]:
-        raise ValueError(f"{case['id']}: Hugging Face did not return pinned row {source['row']}")
+        raise ValueError(
+            f"{case['id']}: Hugging Face did not return pinned row {source['row']}"
+        )
     audio = rows[0]["row"][source.get("audio_field", "audio")]
     if not isinstance(audio, list) or not audio or "src" not in audio[0]:
         raise ValueError(f"{case['id']}: row has no downloadable audio asset")
@@ -132,7 +141,16 @@ def _sha256(path: Path) -> str:
 
 
 def _prepare_download(case: dict[str, Any], cache: Path) -> Path:
-    required = ("id", "language", "reference", "license", "attribution", "sha256", "extension", "source")
+    required = (
+        "id",
+        "language",
+        "reference",
+        "license",
+        "attribution",
+        "sha256",
+        "extension",
+        "source",
+    )
     missing = [key for key in required if not case.get(key)]
     if missing:
         raise ValueError(f"{case.get('id', '<unknown>')}: missing {', '.join(missing)}")
@@ -143,7 +161,9 @@ def _prepare_download(case: dict[str, Any], cache: Path) -> Path:
     actual = _sha256(destination)
     if actual != expected:
         destination.unlink(missing_ok=True)
-        raise ValueError(f"{case['id']}: sha256 mismatch: expected {expected}, got {actual}")
+        raise ValueError(
+            f"{case['id']}: sha256 mismatch: expected {expected}, got {actual}"
+        )
     return destination
 
 
@@ -152,7 +172,15 @@ def _run_ffmpeg(arguments: list[str]) -> None:
     if executable is None:
         raise RuntimeError("ffmpeg is required to prepare derived corpus cases")
     completed = subprocess.run(
-        [executable, "-hide_banner", "-loglevel", "error", "-nostdin", "-y", *arguments],
+        [
+            executable,
+            "-hide_banner",
+            "-loglevel",
+            "error",
+            "-nostdin",
+            "-y",
+            *arguments,
+        ],
         text=True,
         capture_output=True,
         timeout=300,
@@ -179,7 +207,10 @@ def _prepare_derived(
                 "source": source,
                 "derivation_version": 3,
                 "duration_seconds": case.get("duration_seconds"),
-                "inputs": [_sha256(Path(prepared_by_id[item]["audio"])) for item in dependencies],
+                "inputs": [
+                    _sha256(Path(prepared_by_id[item]["audio"]))
+                    for item in dependencies
+                ],
             },
             sort_keys=True,
         ).encode()
@@ -200,7 +231,15 @@ def _prepare_derived(
         joined = "".join(f"[a{index}]" for index in range(len(dependencies)))
         filters.append(f"{joined}concat=n={len(dependencies)}:v=0:a=1[out]")
         _run_ffmpeg(
-            [*arguments, "-filter_complex", ";".join(filters), "-map", "[out]", "-bitexact", str(destination)]
+            [
+                *arguments,
+                "-filter_complex",
+                ";".join(filters),
+                "-map",
+                "[out]",
+                "-bitexact",
+                str(destination),
+            ]
         )
     elif kind == "pink_noise":
         input_audio = prepared_by_id[dependencies[0]]["audio"]
@@ -226,7 +265,10 @@ def _prepare_derived(
         )
     else:
         raise ValueError(f"{case['id']}: unsupported derived source kind {kind!r}")
-    stamp.write_text(json.dumps({"fingerprint": fingerprint, "sha256": _sha256(destination)}), encoding="utf-8")
+    stamp.write_text(
+        json.dumps({"fingerprint": fingerprint, "sha256": _sha256(destination)}),
+        encoding="utf-8",
+    )
     return destination
 
 
@@ -245,7 +287,14 @@ def prepare_corpus(manifest_path: Path, cache: Path) -> list[dict[str, Any]]:
         if source_kind in {"url", "huggingface_viewer_row"}:
             audio = _prepare_download(case, cache)
         else:
-            for key in ("id", "language", "reference", "license", "attribution", "source"):
+            for key in (
+                "id",
+                "language",
+                "reference",
+                "license",
+                "attribution",
+                "source",
+            ):
                 if not case.get(key):
                     raise ValueError(f"{case.get('id', '<unknown>')}: missing {key}")
             audio = _prepare_derived(case, prepared_by_id, cache)
@@ -286,15 +335,23 @@ def _expanded_command(command: list[str], case: dict[str, Any]) -> list[str]:
         "language": case["language"],
         "reference": case["reference"],
         "chunk_strategy": case.get("chunk_strategy", "engine"),
-        "sentence_boundaries": ",".join(str(value) for value in case.get("sentence_boundaries", [])),
+        "sentence_boundaries": ",".join(
+            str(value) for value in case.get("sentence_boundaries", [])
+        ),
     }
-    environment = {**os.environ, "NOTARE_EVAL_ROOT": os.environ.get("NOTARE_EVAL_ROOT") or str(Path(__file__).resolve().parent)}
+    environment = {
+        **os.environ,
+        "NOTARE_EVAL_ROOT": os.environ.get("NOTARE_EVAL_ROOT")
+        or str(Path(__file__).resolve().parent),
+    }
     placeholder = re.compile(r"\{(" + "|".join(values) + r")\}")
     expanded = []
     for part in command:
         part = re.sub(
             r"\$(\w+)|\$\{(\w+)\}",
-            lambda match: environment.get(match.group(1) or match.group(2), match.group(0)),
+            lambda match: environment.get(
+                match.group(1) or match.group(2), match.group(0)
+            ),
             part,
         )
         expanded.append(placeholder.sub(lambda match: values[match.group(1)], part))
@@ -320,7 +377,9 @@ def _result_metrics(
     wall_seconds: float,
 ) -> dict[str, Any]:
     transcript = str(payload.get("transcript", "")).strip()
-    duration = float(case.get("duration_seconds") or probe_audio_seconds(Path(case["audio"])))
+    duration = float(
+        case.get("duration_seconds") or probe_audio_seconds(Path(case["audio"]))
+    )
     if duration <= 0:
         raise ValueError(f"{case['id']}: audio duration must be positive")
     decode_seconds = float(payload.get("decode_seconds", wall_seconds))
@@ -380,7 +439,6 @@ def _json_path(payload: Any, path: list[Any]) -> Any:
     for key in path:
         current = current[key]
     return current
-
 
 
 def _multipart_body(
@@ -478,7 +536,9 @@ def run_http_engine(engine: dict[str, Any], case: dict[str, Any]) -> dict[str, A
 
 
 def detect_script(text: str) -> str:
-    devanagari = sum("DEVANAGARI" in unicodedata.name(character, "") for character in text)
+    devanagari = sum(
+        "DEVANAGARI" in unicodedata.name(character, "") for character in text
+    )
     latin = sum("LATIN" in unicodedata.name(character, "") for character in text)
     if devanagari and latin:
         return "mixed"
@@ -490,15 +550,23 @@ def detect_script(text: str) -> str:
 
 
 def _engine_available(engine: dict[str, Any]) -> tuple[bool, str | None]:
-    missing_env = [name for name in engine.get("requires_env", []) if not os.environ.get(name)]
+    missing_env = [
+        name for name in engine.get("requires_env", []) if not os.environ.get(name)
+    ]
     if missing_env:
         return False, f"missing environment: {', '.join(missing_env)}"
     if engine["kind"] == "command" and not engine.get("command"):
         return False, "engine command is empty"
-    command = os.path.expandvars(engine["command"][0]) if engine["kind"] == "command" else None
+    command = (
+        os.path.expandvars(engine["command"][0])
+        if engine["kind"] == "command"
+        else None
+    )
     if command and not shutil.which(command):
         return False, f"command not found: {command}"
     return True, None
+
+
 def system_metadata() -> dict[str, Any]:
     cpu_model = platform.processor() or None
     total_memory_mib = None
@@ -523,10 +591,10 @@ def system_metadata() -> dict[str, Any]:
     }
 
 
-
-
 def evaluate(
-    prepared_cases: list[dict[str, Any]], engines_path: Path, selected_engines: set[str] | None = None
+    prepared_cases: list[dict[str, Any]],
+    engines_path: Path,
+    selected_engines: set[str] | None = None,
 ) -> dict[str, Any]:
     config = json.loads(engines_path.read_text(encoding="utf-8"))
     results: list[dict[str, Any]] = []
@@ -638,7 +706,9 @@ def render_report(payload: dict[str, Any]) -> str:
         lines.append(f"### {result['engine']} × {result['case']}")
         lines.append("")
         if result["status"] != "ok":
-            lines.append(f"{result['status']}: {result.get('reason', 'no reason recorded')}")
+            lines.append(
+                f"{result['status']}: {result.get('reason', 'no reason recorded')}"
+            )
         else:
             lines.extend(
                 [
@@ -653,7 +723,8 @@ def render_report(payload: dict[str, Any]) -> str:
             )
         lines.append("")
     by_engine_and_case = {
-        (result["engine"], result["case"]): result for result in payload.get("results", [])
+        (result["engine"], result["case"]): result
+        for result in payload.get("results", [])
     }
     chunking_engines = sorted(
         engine
@@ -707,17 +778,29 @@ def render_report(payload: dict[str, Any]) -> str:
 
 def _write_json(path: Path, payload: Any) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    path.write_text(
+        json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+    )
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("command", choices=("prepare", "evaluate", "report", "all"))
-    parser.add_argument("--manifest", type=Path, default=Path(__file__).with_name("corpus.json"))
-    parser.add_argument("--cache", type=Path, default=Path.home() / ".cache/notare-transcription-eval")
-    parser.add_argument("--engines", type=Path, default=Path(__file__).with_name("engines.json"))
-    parser.add_argument("--results", type=Path, default=Path(__file__).parent / "results/latest.json")
-    parser.add_argument("--report", type=Path, default=Path(__file__).parent / "reports/latest.md")
+    parser.add_argument(
+        "--manifest", type=Path, default=Path(__file__).with_name("corpus.json")
+    )
+    parser.add_argument(
+        "--cache", type=Path, default=Path.home() / ".cache/notare-transcription-eval"
+    )
+    parser.add_argument(
+        "--engines", type=Path, default=Path(__file__).with_name("engines.json")
+    )
+    parser.add_argument(
+        "--results", type=Path, default=Path(__file__).parent / "results/latest.json"
+    )
+    parser.add_argument(
+        "--report", type=Path, default=Path(__file__).parent / "reports/latest.md"
+    )
     parser.add_argument("--engine", action="append", dest="selected_engines")
     arguments = parser.parse_args(argv)
 
@@ -738,14 +821,22 @@ def main(argv: list[str] | None = None) -> int:
         _write_json(arguments.results, payload)
         if arguments.command == "evaluate":
             print(arguments.results)
-            return 1 if any(result["status"] == "error" for result in payload["results"]) else 0
+            return (
+                1
+                if any(result["status"] == "error" for result in payload["results"])
+                else 0
+            )
     else:
         payload = json.loads(arguments.results.read_text(encoding="utf-8"))
     if arguments.command in {"report", "all"}:
         arguments.report.parent.mkdir(parents=True, exist_ok=True)
         arguments.report.write_text(render_report(payload), encoding="utf-8")
         print(arguments.report)
-    return 1 if any(result["status"] == "error" for result in payload.get("results", [])) else 0
+    return (
+        1
+        if any(result["status"] == "error" for result in payload.get("results", []))
+        else 0
+    )
 
 
 if __name__ == "__main__":

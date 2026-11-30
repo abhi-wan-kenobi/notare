@@ -9,14 +9,14 @@ It measures existing engines; it does not change product routing or chunking.
 Preparation fails if a source moves or changes bytes. Derived WAV files are cached from the
 pinned inputs with a versioned recipe.
 
-| Case | Purpose | Source and licence |
-|---|---|---|
-| `english-clean-a`, `english-clean-b` | Two speakers, clean English | LibriSpeech validation clips `2277-149896-0000` and `2035-147960-0005`, [CC BY 4.0](https://www.openslr.org/12) |
-| `hindi-clean` | Hindi script and accuracy | SPRINGLab IndicTTS-Hindi row 0, [CC BY 4.0](https://huggingface.co/datasets/SPRINGLab/IndicTTS-Hindi) |
-| `hinglish-roman` | Hindi-English code-mix with a Roman reference | Ayushi Agarwal Hinglish row 0, NPTEL subset, [CC BY 4.0](https://huggingface.co/datasets/agarwalayushi/hinglish) |
-| `english-noisy` | Deterministic pink-noise degradation | Adaptation of `english-clean-a`, same licence |
-| `meeting-multispeaker` | Alternating turns from two speakers | Adaptation of the two LibriSpeech clips, same licence |
-| `long-meeting-fixed`, `long-meeting-sentence` | Identical 65.875-second audio for the Voxtral chunk-boundary comparison | Adaptation of the two LibriSpeech clips, same licence |
+| Case                                          | Purpose                                                                 | Source and licence                                                                                               |
+| --------------------------------------------- | ----------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `english-clean-a`, `english-clean-b`          | Two speakers, clean English                                             | LibriSpeech validation clips `2277-149896-0000` and `2035-147960-0005`, [CC BY 4.0](https://www.openslr.org/12)  |
+| `hindi-clean`                                 | Hindi script and accuracy                                               | SPRINGLab IndicTTS-Hindi row 0, [CC BY 4.0](https://huggingface.co/datasets/SPRINGLab/IndicTTS-Hindi)            |
+| `hinglish-roman`                              | Hindi-English code-mix with a Roman reference                           | Ayushi Agarwal Hinglish row 0, NPTEL subset, [CC BY 4.0](https://huggingface.co/datasets/agarwalayushi/hinglish) |
+| `english-noisy`                               | Deterministic pink-noise degradation                                    | Adaptation of `english-clean-a`, same licence                                                                    |
+| `meeting-multispeaker`                        | Alternating turns from two speakers                                     | Adaptation of the two LibriSpeech clips, same licence                                                            |
+| `long-meeting-fixed`, `long-meeting-sentence` | Identical 65.875-second audio for the Voxtral chunk-boundary comparison | Adaptation of the two LibriSpeech clips, same licence                                                            |
 
 The Hinglish reference is a manual Roman transliteration of the source transcript. Its WER/CER is
 a repeatable diagnostic, not a fluency verdict. A fluent human remains the release gate.

@@ -34,7 +34,12 @@ def main() -> int:
     parser.add_argument("--language", default="en")
     args = parser.parse_args()
     model = args.model
-    required = ("tokens.txt", "encoder.int8.onnx", "decoder.int8.onnx", "joiner.int8.onnx")
+    required = (
+        "tokens.txt",
+        "encoder.int8.onnx",
+        "decoder.int8.onnx",
+        "joiner.int8.onnx",
+    )
     missing = [name for name in required if not (model / name).is_file()]
     if missing:
         raise SystemExit(f"missing Parakeet model files: {', '.join(missing)}")
@@ -81,7 +86,9 @@ def main() -> int:
             str(wav),
         ]
         started = time.monotonic()
-        completed = subprocess.run(command, capture_output=True, text=True, errors="replace", timeout=3600)
+        completed = subprocess.run(
+            command, capture_output=True, text=True, errors="replace", timeout=3600
+        )
         decode_seconds = time.monotonic() - started
     if completed.returncode != 0:
         raise SystemExit(
