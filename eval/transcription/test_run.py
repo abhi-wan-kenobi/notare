@@ -32,6 +32,48 @@ class TextMetricsTests(unittest.TestCase):
 
 
 class CorpusTests(unittest.TestCase):
+    def test_concat_case_rejects_repeated_source_clips(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            clip = root / "clip.wav"
+            subprocess.run(
+                [
+                    "ffmpeg",
+                    "-v",
+                    "error",
+                    "-nostdin",
+                    "-y",
+                    "-f",
+                    "lavfi",
+                    "-i",
+                    "sine=duration=1",
+                    str(clip),
+                ],
+                check=True,
+            )
+            base = {
+                "id": "clip",
+                "extension": ".wav",
+                "language": "en",
+                "reference": "x",
+                "license": "CC0",
+                "attribution": "Synthetic",
+                "sha256": hashlib.sha256(clip.read_bytes()).hexdigest(),
+                "source": {"kind": "url", "url": clip.as_uri()},
+            }
+            repeated = {
+                "id": "twice",
+                "language": "en",
+                "reference": "x x",
+                "license": "CC0",
+                "attribution": "Synthetic",
+                "source": {"kind": "concat", "cases": ["clip", "clip"]},
+            }
+            path = root / "corpus.json"
+            path.write_text(json.dumps({"cases": [base, repeated]}), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "repeats"):
+                run.prepare_corpus(path, root / "cache")
+
     def test_noisy_case_keeps_speech_for_the_whole_clip(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

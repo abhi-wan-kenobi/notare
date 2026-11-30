@@ -199,13 +199,17 @@ def _prepare_derived(
     dependencies = source.get("cases", [source.get("case")])
     if not dependencies or any(item not in prepared_by_id for item in dependencies):
         raise ValueError(f"{case['id']}: derived source references an unprepared case")
+    if kind == "concat" and len(set(dependencies)) != len(dependencies):
+        raise ValueError(
+            f"{case['id']}: concat repeats a source clip; repeated audio makes engines stop early"
+        )
     if kind == "alias":
         return Path(prepared_by_id[dependencies[0]]["audio"])
     fingerprint = hashlib.sha256(
         json.dumps(
             {
                 "source": source,
-                "derivation_version": 3,
+                "derivation_version": 4,
                 "duration_seconds": case.get("duration_seconds"),
                 "inputs": [
                     _sha256(Path(prepared_by_id[item]["audio"]))

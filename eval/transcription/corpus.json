@@ -38,21 +38,230 @@
       }
     },
     {
+      "id": "src-ls-1",
+      "language": "en",
+      "reference": "HE WOULD HAVE TO PAY HER THE MONEY WHICH SHE WOULD NOW REGULARLY DEMAND OR THERE WOULD BE TROUBLE IT DID NOT MATTER WHAT HE DID",
+      "duration_seconds": 7.145,
+      "license": "CC BY 4.0",
+      "attribution": "LibriSpeech clean validation, 2277-149896-0001; OpenSLR SLR12 states CC BY 4.0",
+      "sha256": "f9c3371b4d1c6e95e7c01298a26215c2be97bee22c5408885d8d29b6e0e4171c",
+      "extension": ".flac",
+      "source": {
+        "kind": "huggingface_viewer_row",
+        "dataset": "openslr/librispeech_asr",
+        "config": "clean",
+        "split": "validation",
+        "row": 1,
+        "revision": "71cacbfb7e2354c4226d01e70d77d5fca3d04ba1"
+      },
+      "corpus_role": "source for derived cases, not evaluated"
+    },
+    {
+      "id": "src-ls-101",
+      "language": "en",
+      "reference": "I KNOW I AM JUST AWFUL JIM I WAS SO SCARED",
+      "duration_seconds": 3.315,
+      "license": "CC BY 4.0",
+      "attribution": "LibriSpeech clean validation, 2035-147960-0006; OpenSLR SLR12 states CC BY 4.0",
+      "sha256": "1bc106cdd521d18a3637f1eb7e7287b83a4255002f394f34667249c52b373845",
+      "extension": ".flac",
+      "source": {
+        "kind": "huggingface_viewer_row",
+        "dataset": "openslr/librispeech_asr",
+        "config": "clean",
+        "split": "validation",
+        "row": 101,
+        "revision": "71cacbfb7e2354c4226d01e70d77d5fca3d04ba1"
+      },
+      "corpus_role": "source for derived cases, not evaluated"
+    },
+    {
+      "id": "src-ls-2",
+      "language": "en",
+      "reference": "HURSTWOOD WALKED THE FLOOR MENTALLY ARRANGING THE CHIEF POINTS OF HIS SITUATION",
+      "duration_seconds": 4.835,
+      "license": "CC BY 4.0",
+      "attribution": "LibriSpeech clean validation, 2277-149896-0002; OpenSLR SLR12 states CC BY 4.0",
+      "sha256": "ade2caad47934462292358ba49acf7f048ced0595615492b4b20866d118bf901",
+      "extension": ".flac",
+      "source": {
+        "kind": "huggingface_viewer_row",
+        "dataset": "openslr/librispeech_asr",
+        "config": "clean",
+        "split": "validation",
+        "row": 2,
+        "revision": "71cacbfb7e2354c4226d01e70d77d5fca3d04ba1"
+      },
+      "corpus_role": "source for derived cases, not evaluated"
+    },
+    {
+      "id": "src-ls-102",
+      "language": "en",
+      "reference": "I NEVER KNOW YOU WAS SO BRAVE JIM SHE WENT ON COMFORTINGLY",
+      "duration_seconds": 4.6,
+      "license": "CC BY 4.0",
+      "attribution": "LibriSpeech clean validation, 2035-147960-0007; OpenSLR SLR12 states CC BY 4.0",
+      "sha256": "aebb2dfbd4ee1a7fb1df5db68b74f3a1369899f5850d8c246604038c7a063a23",
+      "extension": ".flac",
+      "source": {
+        "kind": "huggingface_viewer_row",
+        "dataset": "openslr/librispeech_asr",
+        "config": "clean",
+        "split": "validation",
+        "row": 102,
+        "revision": "71cacbfb7e2354c4226d01e70d77d5fca3d04ba1"
+      },
+      "corpus_role": "source for derived cases, not evaluated"
+    },
+    {
+      "id": "src-ls-3",
+      "language": "en",
+      "reference": "HE ALSO THOUGHT OF HIS MANAGERIAL POSITION",
+      "duration_seconds": 2.84,
+      "license": "CC BY 4.0",
+      "attribution": "LibriSpeech clean validation, 2277-149896-0003; OpenSLR SLR12 states CC BY 4.0",
+      "sha256": "a99595b53e5d48524c2ba4903071f2498b05c25c509f0a78d60dc15ee46a4836",
+      "extension": ".flac",
+      "source": {
+        "kind": "huggingface_viewer_row",
+        "dataset": "openslr/librispeech_asr",
+        "config": "clean",
+        "split": "validation",
+        "row": 3,
+        "revision": "71cacbfb7e2354c4226d01e70d77d5fca3d04ba1"
+      },
+      "corpus_role": "source for derived cases, not evaluated"
+    },
+    {
+      "id": "src-ls-103",
+      "language": "en",
+      "reference": "A FAINT FETID SMELL CAME FROM HIM AND A THREAD OF GREEN LIQUID OOZED FROM HIS CRUSHED HEAD",
+      "duration_seconds": 6.21,
+      "license": "CC BY 4.0",
+      "attribution": "LibriSpeech clean validation, 2035-147960-0008; OpenSLR SLR12 states CC BY 4.0",
+      "sha256": "1d69e4d4d2d0b952b9272fb1401fbb16fcacbe9de8d20013c5e093efa946cda1",
+      "extension": ".flac",
+      "source": {
+        "kind": "huggingface_viewer_row",
+        "dataset": "openslr/librispeech_asr",
+        "config": "clean",
+        "split": "validation",
+        "row": 103,
+        "revision": "71cacbfb7e2354c4226d01e70d77d5fca3d04ba1"
+      },
+      "corpus_role": "source for derived cases, not evaluated"
+    },
+    {
+      "id": "src-ls-4",
+      "language": "en",
+      "reference": "HOW WOULD THE PAPERS TALK ABOUT IT",
+      "duration_seconds": 1.955,
+      "license": "CC BY 4.0",
+      "attribution": "LibriSpeech clean validation, 2277-149896-0004; OpenSLR SLR12 states CC BY 4.0",
+      "sha256": "ed54e3c104353811fe907ea4042fca210ee4dc2db29067ee7d29b9a51c954a46",
+      "extension": ".flac",
+      "source": {
+        "kind": "huggingface_viewer_row",
+        "dataset": "openslr/librispeech_asr",
+        "config": "clean",
+        "split": "validation",
+        "row": 4,
+        "revision": "71cacbfb7e2354c4226d01e70d77d5fca3d04ba1"
+      },
+      "corpus_role": "source for derived cases, not evaluated"
+    },
+    {
+      "id": "src-ls-104",
+      "language": "en",
+      "reference": "LOOK TONY THAT'S HIS POISON I SAID",
+      "duration_seconds": 3.5,
+      "license": "CC BY 4.0",
+      "attribution": "LibriSpeech clean validation, 2035-147960-0009; OpenSLR SLR12 states CC BY 4.0",
+      "sha256": "256e14a2aeb4fa9b72ca0119cd052614131b39776f1e2fbe7ab7bf72856a09c4",
+      "extension": ".flac",
+      "source": {
+        "kind": "huggingface_viewer_row",
+        "dataset": "openslr/librispeech_asr",
+        "config": "clean",
+        "split": "validation",
+        "row": 104,
+        "revision": "71cacbfb7e2354c4226d01e70d77d5fca3d04ba1"
+      },
+      "corpus_role": "source for derived cases, not evaluated"
+    },
+    {
+      "id": "src-ls-5",
+      "language": "en",
+      "reference": "MANY LITTLE WRINKLES GATHERED BETWEEN HIS EYES AS HE CONTEMPLATED THIS AND HIS BROW MOISTENED",
+      "duration_seconds": 5.6,
+      "license": "CC BY 4.0",
+      "attribution": "LibriSpeech clean validation, 2277-149896-0005; OpenSLR SLR12 states CC BY 4.0",
+      "sha256": "05013da97856ccce8ef62b3408643f144ae6b88d581731675fd1a70b03288849",
+      "extension": ".flac",
+      "source": {
+        "kind": "huggingface_viewer_row",
+        "dataset": "openslr/librispeech_asr",
+        "config": "clean",
+        "split": "validation",
+        "row": 5,
+        "revision": "71cacbfb7e2354c4226d01e70d77d5fca3d04ba1"
+      },
+      "corpus_role": "source for derived cases, not evaluated"
+    },
+    {
+      "id": "src-ls-105",
+      "language": "en",
+      "reference": "I EXPLAINED TO ANTONIA HOW THIS MEANT THAT HE WAS TWENTY FOUR YEARS OLD THAT HE MUST HAVE BEEN THERE WHEN WHITE MEN FIRST CAME LEFT ON FROM BUFFALO AND INDIAN TIMES",
+      "duration_seconds": 9.585,
+      "license": "CC BY 4.0",
+      "attribution": "LibriSpeech clean validation, 2035-147960-0010; OpenSLR SLR12 states CC BY 4.0",
+      "sha256": "f599b91452a25e60af2e08f16f4d1b8e5c22f62e87a9b3831b1213ceb453c2da",
+      "extension": ".flac",
+      "source": {
+        "kind": "huggingface_viewer_row",
+        "dataset": "openslr/librispeech_asr",
+        "config": "clean",
+        "split": "validation",
+        "row": 105,
+        "revision": "71cacbfb7e2354c4226d01e70d77d5fca3d04ba1"
+      },
+      "corpus_role": "source for derived cases, not evaluated"
+    },
+    {
+      "id": "src-ls-6",
+      "language": "en",
+      "reference": "HE COULD ARRANGE THAT SATISFACTORILY FOR CARRIE WOULD BE GLAD TO WAIT IF NECESSARY",
+      "duration_seconds": 4.97,
+      "license": "CC BY 4.0",
+      "attribution": "LibriSpeech clean validation, 2277-149896-0006; OpenSLR SLR12 states CC BY 4.0",
+      "sha256": "3d63f01a67b524514d7bee6b966b58d4b6f18f6cfa1f92c847353b824593ee8c",
+      "extension": ".flac",
+      "source": {
+        "kind": "huggingface_viewer_row",
+        "dataset": "openslr/librispeech_asr",
+        "config": "clean",
+        "split": "validation",
+        "row": 6,
+        "revision": "71cacbfb7e2354c4226d01e70d77d5fca3d04ba1"
+      },
+      "corpus_role": "source for derived cases, not evaluated"
+    },
+    {
       "id": "hindi-clean",
       "language": "hi",
-      "reference": "प्रसिद्द कबीर अध्येता पुरुषोत्तम अग्रवाल का यह शोध आलेख उस रामानंद की खोज करता है",
-      "duration_seconds": 7.152479,
+      "reference": "मेजरकेन खाना भूमध्य सागर में समान क्षेत्रों की तरह रोटी सब्जियों और मांस विशेष रूप से सूअर का मांस पर आधारित है और जैतून के तेल का उपयोग करता है",
+      "duration_seconds": 12.24,
       "license": "CC BY 4.0",
-      "attribution": "SPRINGLab IndicTTS-Hindi, train row 0",
-      "sha256": "7df939617ed1f4b712570ca972181ece04bd7bad96bdac0237629e75c668a9a8",
+      "attribution": "Google FLEURS hi_in validation row 0 (id 1602); card google/fleurs states cc-by-4.0",
+      "sha256": "eaf505bbf7f4ce5543af9242678b0a992f11d933a4878685b7bbfd817c4e422d",
       "extension": ".wav",
       "source": {
         "kind": "huggingface_viewer_row",
-        "dataset": "SPRINGLab/IndicTTS-Hindi",
-        "config": "default",
-        "split": "train",
+        "dataset": "google/fleurs",
+        "config": "hi_in",
+        "split": "validation",
         "row": 0,
-        "revision": "e8de3acc27c78c97a4360a51a4f13bc6db354543"
+        "revision": "70bb2e84b976b7e960aa89f1c648e09c59f894dd"
       }
     },
     {
@@ -62,7 +271,7 @@
       "source_reference": "दोस्तों bash में nested और multilevel if statement के spoken tutorial में आपका स्वागत है इस tutorial में हम निम्न के बारे में सीखेंगे",
       "duration_seconds": 9.44,
       "license": "CC BY 4.0",
-      "attribution": "Ayushi Agarwal Hinglish Concatenated Audio Dataset, train row 0, source spk_00000002 (NPTEL Spoken Tutorial subset)",
+      "attribution": "Ayushi Agarwal Hinglish Concatenated Audio Dataset (CC BY 4.0), train row 0, spk_00000002; the clip comes from ai4bharat/Spoken-Tutorial (NPTEL spoken tutorials), whose own card states cc-by-4.0",
       "sha256": "a8b41c404421b5dcbc5d2e3cda9190f337782d67c6a7e6cdb004e5d26a9392a6",
       "extension": ".wav",
       "source": {
@@ -91,22 +300,28 @@
     {
       "id": "meeting-multispeaker",
       "language": "en",
-      "reference": "HE WAS IN A FEVERED STATE OF MIND OWING TO THE BLIGHT HIS WIFE'S ACTION THREATENED TO CAST UPON HIS ENTIRE FUTURE I WHIRLED ROUND AND THERE ON ONE OF THOSE DRY GRAVEL BEDS WAS THE BIGGEST SNAKE I HAD EVER SEEN HE WAS IN A FEVERED STATE OF MIND OWING TO THE BLIGHT HIS WIFE'S ACTION THREATENED TO CAST UPON HIS ENTIRE FUTURE I WHIRLED ROUND AND THERE ON ONE OF THOSE DRY GRAVEL BEDS WAS THE BIGGEST SNAKE I HAD EVER SEEN",
-      "duration_seconds": 26.35,
+      "reference": "HE WAS IN A FEVERED STATE OF MIND OWING TO THE BLIGHT HIS WIFE'S ACTION THREATENED TO CAST UPON HIS ENTIRE FUTURE I WHIRLED ROUND AND THERE ON ONE OF THOSE DRY GRAVEL BEDS WAS THE BIGGEST SNAKE I HAD EVER SEEN HE WOULD HAVE TO PAY HER THE MONEY WHICH SHE WOULD NOW REGULARLY DEMAND OR THERE WOULD BE TROUBLE IT DID NOT MATTER WHAT HE DID I KNOW I AM JUST AWFUL JIM I WAS SO SCARED HURSTWOOD WALKED THE FLOOR MENTALLY ARRANGING THE CHIEF POINTS OF HIS SITUATION",
+      "duration_seconds": 28.47,
       "license": "CC BY 4.0 adaptation",
-      "attribution": "Turn-taking adaptation of LibriSpeech 2277-149896-0000 and 2035-147960-0005",
+      "attribution": "Turn-taking adaptation of five distinct LibriSpeech clips (two speakers)",
       "source": {
         "kind": "concat",
-        "cases": ["english-clean-a", "english-clean-b", "english-clean-a", "english-clean-b"]
+        "cases": [
+          "english-clean-a",
+          "english-clean-b",
+          "src-ls-1",
+          "src-ls-101",
+          "src-ls-2"
+        ]
       }
     },
     {
       "id": "long-meeting-fixed",
       "language": "en",
-      "reference": "HE WAS IN A FEVERED STATE OF MIND OWING TO THE BLIGHT HIS WIFE'S ACTION THREATENED TO CAST UPON HIS ENTIRE FUTURE I WHIRLED ROUND AND THERE ON ONE OF THOSE DRY GRAVEL BEDS WAS THE BIGGEST SNAKE I HAD EVER SEEN HE WAS IN A FEVERED STATE OF MIND OWING TO THE BLIGHT HIS WIFE'S ACTION THREATENED TO CAST UPON HIS ENTIRE FUTURE I WHIRLED ROUND AND THERE ON ONE OF THOSE DRY GRAVEL BEDS WAS THE BIGGEST SNAKE I HAD EVER SEEN HE WAS IN A FEVERED STATE OF MIND OWING TO THE BLIGHT HIS WIFE'S ACTION THREATENED TO CAST UPON HIS ENTIRE FUTURE I WHIRLED ROUND AND THERE ON ONE OF THOSE DRY GRAVEL BEDS WAS THE BIGGEST SNAKE I HAD EVER SEEN HE WAS IN A FEVERED STATE OF MIND OWING TO THE BLIGHT HIS WIFE'S ACTION THREATENED TO CAST UPON HIS ENTIRE FUTURE I WHIRLED ROUND AND THERE ON ONE OF THOSE DRY GRAVEL BEDS WAS THE BIGGEST SNAKE I HAD EVER SEEN HE WAS IN A FEVERED STATE OF MIND OWING TO THE BLIGHT HIS WIFE'S ACTION THREATENED TO CAST UPON HIS ENTIRE FUTURE I WHIRLED ROUND AND THERE ON ONE OF THOSE DRY GRAVEL BEDS WAS THE BIGGEST SNAKE I HAD EVER SEEN",
-      "duration_seconds": 65.875,
+      "reference": "HE WAS IN A FEVERED STATE OF MIND OWING TO THE BLIGHT HIS WIFE'S ACTION THREATENED TO CAST UPON HIS ENTIRE FUTURE I WHIRLED ROUND AND THERE ON ONE OF THOSE DRY GRAVEL BEDS WAS THE BIGGEST SNAKE I HAD EVER SEEN HE WOULD HAVE TO PAY HER THE MONEY WHICH SHE WOULD NOW REGULARLY DEMAND OR THERE WOULD BE TROUBLE IT DID NOT MATTER WHAT HE DID I KNOW I AM JUST AWFUL JIM I WAS SO SCARED HURSTWOOD WALKED THE FLOOR MENTALLY ARRANGING THE CHIEF POINTS OF HIS SITUATION I NEVER KNOW YOU WAS SO BRAVE JIM SHE WENT ON COMFORTINGLY HE ALSO THOUGHT OF HIS MANAGERIAL POSITION A FAINT FETID SMELL CAME FROM HIM AND A THREAD OF GREEN LIQUID OOZED FROM HIS CRUSHED HEAD HOW WOULD THE PAPERS TALK ABOUT IT LOOK TONY THAT'S HIS POISON I SAID MANY LITTLE WRINKLES GATHERED BETWEEN HIS EYES AS HE CONTEMPLATED THIS AND HIS BROW MOISTENED I EXPLAINED TO ANTONIA HOW THIS MEANT THAT HE WAS TWENTY FOUR YEARS OLD THAT HE MUST HAVE BEEN THERE WHEN WHITE MEN FIRST CAME LEFT ON FROM BUFFALO AND INDIAN TIMES HE COULD ARRANGE THAT SATISFACTORILY FOR CARRIE WOULD BE GLAD TO WAIT IF NECESSARY",
+      "duration_seconds": 67.73,
       "license": "CC BY 4.0 adaptation",
-      "attribution": "Long turn-taking adaptation of LibriSpeech 2277-149896-0000 and 2035-147960-0005",
+      "attribution": "Turn-taking adaptation of 13 distinct LibriSpeech clips (two speakers)",
       "chunk_strategy": "fixed25",
       "comparison_group": "voxtral-chunking",
       "strategy": "fixed 25-second chunks",
@@ -115,26 +330,42 @@
         "cases": [
           "english-clean-a",
           "english-clean-b",
-          "english-clean-a",
-          "english-clean-b",
-          "english-clean-a",
-          "english-clean-b",
-          "english-clean-a",
-          "english-clean-b",
-          "english-clean-a",
-          "english-clean-b"
+          "src-ls-1",
+          "src-ls-101",
+          "src-ls-2",
+          "src-ls-102",
+          "src-ls-3",
+          "src-ls-103",
+          "src-ls-4",
+          "src-ls-104",
+          "src-ls-5",
+          "src-ls-105",
+          "src-ls-6"
         ]
       }
     },
     {
       "id": "long-meeting-sentence",
       "language": "en",
-      "reference": "HE WAS IN A FEVERED STATE OF MIND OWING TO THE BLIGHT HIS WIFE'S ACTION THREATENED TO CAST UPON HIS ENTIRE FUTURE I WHIRLED ROUND AND THERE ON ONE OF THOSE DRY GRAVEL BEDS WAS THE BIGGEST SNAKE I HAD EVER SEEN HE WAS IN A FEVERED STATE OF MIND OWING TO THE BLIGHT HIS WIFE'S ACTION THREATENED TO CAST UPON HIS ENTIRE FUTURE I WHIRLED ROUND AND THERE ON ONE OF THOSE DRY GRAVEL BEDS WAS THE BIGGEST SNAKE I HAD EVER SEEN HE WAS IN A FEVERED STATE OF MIND OWING TO THE BLIGHT HIS WIFE'S ACTION THREATENED TO CAST UPON HIS ENTIRE FUTURE I WHIRLED ROUND AND THERE ON ONE OF THOSE DRY GRAVEL BEDS WAS THE BIGGEST SNAKE I HAD EVER SEEN HE WAS IN A FEVERED STATE OF MIND OWING TO THE BLIGHT HIS WIFE'S ACTION THREATENED TO CAST UPON HIS ENTIRE FUTURE I WHIRLED ROUND AND THERE ON ONE OF THOSE DRY GRAVEL BEDS WAS THE BIGGEST SNAKE I HAD EVER SEEN HE WAS IN A FEVERED STATE OF MIND OWING TO THE BLIGHT HIS WIFE'S ACTION THREATENED TO CAST UPON HIS ENTIRE FUTURE I WHIRLED ROUND AND THERE ON ONE OF THOSE DRY GRAVEL BEDS WAS THE BIGGEST SNAKE I HAD EVER SEEN",
-      "duration_seconds": 65.875,
+      "reference": "HE WAS IN A FEVERED STATE OF MIND OWING TO THE BLIGHT HIS WIFE'S ACTION THREATENED TO CAST UPON HIS ENTIRE FUTURE I WHIRLED ROUND AND THERE ON ONE OF THOSE DRY GRAVEL BEDS WAS THE BIGGEST SNAKE I HAD EVER SEEN HE WOULD HAVE TO PAY HER THE MONEY WHICH SHE WOULD NOW REGULARLY DEMAND OR THERE WOULD BE TROUBLE IT DID NOT MATTER WHAT HE DID I KNOW I AM JUST AWFUL JIM I WAS SO SCARED HURSTWOOD WALKED THE FLOOR MENTALLY ARRANGING THE CHIEF POINTS OF HIS SITUATION I NEVER KNOW YOU WAS SO BRAVE JIM SHE WENT ON COMFORTINGLY HE ALSO THOUGHT OF HIS MANAGERIAL POSITION A FAINT FETID SMELL CAME FROM HIM AND A THREAD OF GREEN LIQUID OOZED FROM HIS CRUSHED HEAD HOW WOULD THE PAPERS TALK ABOUT IT LOOK TONY THAT'S HIS POISON I SAID MANY LITTLE WRINKLES GATHERED BETWEEN HIS EYES AS HE CONTEMPLATED THIS AND HIS BROW MOISTENED I EXPLAINED TO ANTONIA HOW THIS MEANT THAT HE WAS TWENTY FOUR YEARS OLD THAT HE MUST HAVE BEEN THERE WHEN WHITE MEN FIRST CAME LEFT ON FROM BUFFALO AND INDIAN TIMES HE COULD ARRANGE THAT SATISFACTORILY FOR CARRIE WOULD BE GLAD TO WAIT IF NECESSARY",
+      "duration_seconds": 67.73,
       "license": "CC BY 4.0 adaptation",
-      "attribution": "Long turn-taking adaptation of LibriSpeech 2277-149896-0000 and 2035-147960-0005",
+      "attribution": "Turn-taking adaptation of 13 distinct LibriSpeech clips (two speakers)",
       "chunk_strategy": "sentence",
-      "sentence_boundaries": [6.59, 13.175, 19.765, 26.35, 32.94, 39.525, 46.115, 52.7, 59.29],
+      "sentence_boundaries": [
+        6.59,
+        13.175,
+        20.32,
+        23.635,
+        28.47,
+        33.07,
+        35.91,
+        42.12,
+        44.075,
+        47.575,
+        53.175,
+        62.76
+      ],
       "comparison_group": "voxtral-chunking",
       "strategy": "sentence-boundary chunks",
       "source": {
