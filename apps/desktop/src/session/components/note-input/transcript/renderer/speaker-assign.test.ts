@@ -482,6 +482,24 @@ describe("SpeakerAssignPopover", () => {
       expect(enrollVoiceMock).not.toHaveBeenCalled();
     });
 
+    it("reports a recording lookup that throws instead of leaving a rejection unhandled", async () => {
+      const consoleError = vi
+        .spyOn(console, "error")
+        .mockImplementation(() => {});
+      audioPathMock.mockRejectedValue(new Error("ipc down"));
+      transcriptMock.current = {
+        sessionId: "session-1",
+        words: [word("w1", 0, 4_000)],
+        speakerHints: [speakerHint("w1", 2)],
+      };
+
+      assignWithVoice();
+
+      await waitFor(() => expect(toastErrorMock).toHaveBeenCalled());
+      expect(enrollVoiceMock).not.toHaveBeenCalled();
+      consoleError.mockRestore();
+    });
+
     it("only assigns when Remember voice is left unticked", async () => {
       render(
         createElement(SpeakerAssignPopover, {

@@ -450,20 +450,20 @@ function PersonVoiceField({ personId }: { personId: string }) {
   const [busy, setBusy] = useState(false);
 
   const handleImport = useCallback(async () => {
-    const picked = await selectFile({
-      multiple: false,
-      directory: false,
-      filters: [
-        {
-          name: t`Audio`,
-          extensions: ["wav", "mp3", "m4a", "flac", "ogg"],
-        },
-      ],
-    });
-    if (!picked || Array.isArray(picked)) return;
-
     setBusy(true);
     try {
+      const picked = await selectFile({
+        multiple: false,
+        directory: false,
+        filters: [
+          {
+            name: t`Audio`,
+            extensions: ["wav", "mp3", "m4a", "flac", "ogg"],
+          },
+        ],
+      });
+      if (!picked || Array.isArray(picked)) return;
+
       await enrollVoice({ humanId: personId, audioPath: picked, spans: [] });
       sonnerToast.success(t`Voice saved.`);
     } catch (error) {

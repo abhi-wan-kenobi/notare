@@ -62,24 +62,24 @@ export function SpeakerAssignPopover({
   const rememberVoice = useCallback(
     async (humanId: string, assignmentMode: AssignmentMode) => {
       if (!transcript) return;
-      const { spans, speechMs } = collectVoiceSpans(
-        selectSpeakerWords(transcript, segment, assignmentMode),
-        offsetMs,
-      );
-      if (speechMs < MIN_ENROLLMENT_SPEECH_MS) {
-        sonnerToast.error(
-          t`Not enough speech from this speaker to remember their voice. Try "Apply to all", or a longer segment.`,
-        );
-        return;
-      }
-      const audio = await fsSyncCommands.audioPath(transcript.sessionId);
-      if (audio.status === "error") {
-        sonnerToast.error(
-          t`Couldn't remember this voice: the recording was not found.`,
-        );
-        return;
-      }
       try {
+        const { spans, speechMs } = collectVoiceSpans(
+          selectSpeakerWords(transcript, segment, assignmentMode),
+          offsetMs,
+        );
+        if (speechMs < MIN_ENROLLMENT_SPEECH_MS) {
+          sonnerToast.error(
+            t`Not enough speech from this speaker to remember their voice. Try "Apply to all", or a longer segment.`,
+          );
+          return;
+        }
+        const audio = await fsSyncCommands.audioPath(transcript.sessionId);
+        if (audio.status === "error") {
+          sonnerToast.error(
+            t`Couldn't remember this voice: the recording was not found.`,
+          );
+          return;
+        }
         await enrollVoice({ humanId, audioPath: audio.data, spans });
         sonnerToast.success(
           t`Voice remembered. On-device transcription will now recognize this person.`,
