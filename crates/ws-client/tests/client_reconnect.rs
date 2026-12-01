@@ -237,6 +237,7 @@ async fn reconnects_after_normal_close_while_audio_is_open() {
         .expect("post-reconnect echo ok");
 
     assert_eq!(second, test_message("b", 2));
+    assert_eq!(accepts.load(Ordering::SeqCst), 2, "exactly one reconnect");
 }
 
 #[tokio::test]

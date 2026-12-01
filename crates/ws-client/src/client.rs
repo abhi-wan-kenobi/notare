@@ -19,9 +19,12 @@ type BoxedOutputStream<O> = Pin<Box<dyn Stream<Item = Result<O, crate::Error>> +
 
 /// A mid-stream transport failure we can recover from by reconnecting: a
 /// dropped/reset socket or a stalled path surfaced as a transport-level error.
-/// Deliberately narrow — a remote *Close* frame (`RemoteClosed`), a payload
-/// `ParseError`, or an auth failure is a deliberate server decision, not a
-/// blip, so reconnecting would just loop.
+/// Deliberately narrow — a remote *Close* frame that carries an error
+/// (`RemoteClosed`), a payload `ParseError`, or an auth failure is a
+/// deliberate server decision, not a blip, so reconnecting would just loop.
+/// The one exception is an error-free stream end the supervisor sees while the
+/// caller's audio is still open and not finalizing: it is mapped to
+/// `ConnectionClosed` there (issue #39) and bounded by `max_cycles`.
 fn is_reconnectable_transport_error(error: &crate::Error) -> bool {
     matches!(error, crate::Error::Connection(_))
 }
