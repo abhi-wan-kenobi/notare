@@ -79,7 +79,8 @@ Rejected: missing `sha256`/`extension` on derived cases; 9 sentence boundaries f
 
 ## 2026-12-02 audit refresh
 
-- Panel `20261202-100309` reviewed all 11 eval files. Confirmed: the documented build loop could copy a stale binary; `engine` and `fixed25` used the same 25-second cap; Rust Parakeet v2 included non-English cases. Fixed in local commit `3167a2a31`.
-- Verification: `python3 eval/transcription/test_run.py` reports 19 passing tests; Rustfmt and dprint checks pass. Bespin still cannot link the Rust runner because it has no C compiler.
-- Follow-up `20261202-103135`: zero findings from GLM on all three files and Muse on README/engines; Muse returned no content for the Rust file. That file has one reporting family, so the final panel is incomplete.
-- Next: review and push `3167a2a31` if the correction is accepted; no measured result changed.
+- Panel `20261202-100309` reviewed all 11 eval files. Fixed in local `3167a2a31`: the documented build loop could copy a stale binary (`set -euo pipefail`); Rust Parakeet v2 listed Hindi/Hinglish cases despite being English-only.
+- Rejected, after a reviewer correction: "`engine` and `fixed25` use the same 25-second cap". Not a defect. The product caps every engine at 25 s (`transcribe-core` `MAX_CHUNK_SAMPLES`, `chunk_channel_audio` clamps to it), so `engine` must mean native limit capped at 25 s. `3167a2a31` had removed that cap, which would have sent whole clips to Whisper and Voxtral and made the committed `meeting-multispeaker` rows (28.47 s, measured with a 25 s split) unreproducible. The `main.rs` change is reverted in a separate commit; README states what `engine` means.
+- Verification: `python3 eval/transcription/test_run.py` reports 19 passing tests; Rustfmt and dprint checks pass. The Rust runner is uncompiled on bespin (no C compiler) until CI or coruscant builds it; the revert restores the code CI built for #242.
+- Follow-up `20261202-103135`: Muse returned no content for the Rust file, so that file had one reporting family.
+- Next: review and push the branch; the committed measurements match the runner again.

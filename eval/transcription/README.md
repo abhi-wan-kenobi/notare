@@ -104,6 +104,8 @@ Metrics:
 - The two long cases use identical bytes. One uses fixed 25-second chunks; the other chooses the
   latest known sentence boundary before that limit. The report states the measured WER/RTF delta
   without turning one fixture into a product decision.
+- The default `engine` strategy is the product path: the engine's native per-call limit, capped at
+  25 s as `transcribe-core` does (`MAX_CHUNK_SAMPLES`).
 
 ## Checks
 
