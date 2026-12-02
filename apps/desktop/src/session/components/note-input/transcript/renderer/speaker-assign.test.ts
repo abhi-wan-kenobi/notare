@@ -11,7 +11,7 @@ import {
   type ReactElement,
   type ReactNode,
 } from "react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   buildEventSpeakerParticipantOptions,
@@ -193,6 +193,10 @@ beforeEach(() => {
   };
   audioPathMock.mockResolvedValue({ status: "ok", data: "/notes/audio.wav" });
   enrollVoiceMock.mockResolvedValue(undefined);
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
 });
 
 function option(
