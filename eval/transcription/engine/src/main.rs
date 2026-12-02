@@ -100,7 +100,7 @@ where
         .with_context(|| format!("failed to load model from {}", args.model.display()))?;
     let model_load_seconds = load_started.elapsed().as_secs_f64();
     let mut session = engine.session(languages)?;
-    let native_limit = session.max_samples_per_call().min(PRODUCT_CHUNK_SAMPLES);
+    let native_limit = session.max_samples_per_call();
     let chunks = chunk_ranges(
         samples.len(),
         native_limit,
@@ -149,7 +149,15 @@ fn chunk_ranges(
     if total_samples == 0 {
         bail!("audio contains no samples")
     }
-    let limit = native_limit.max(1).min(PRODUCT_CHUNK_SAMPLES);
+    let native_limit = if native_limit == 0 {
+        total_samples
+    } else {
+        native_limit
+    };
+    let limit = match strategy {
+        ChunkStrategy::Engine => native_limit,
+        ChunkStrategy::Fixed25 | ChunkStrategy::Sentence => native_limit.min(PRODUCT_CHUNK_SAMPLES),
+    };
     let boundaries = sentence_boundaries
         .iter()
         .copied()
@@ -217,6 +225,30 @@ mod tests {
                 (25 * SAMPLE_RATE, 50 * SAMPLE_RATE),
                 (50 * SAMPLE_RATE, 61 * SAMPLE_RATE),
             ]
+        );
+    }
+
+    #[test]
+    fn engine_strategy_uses_the_native_limit_instead_of_the_product_limit() {
+        let ranges = chunk_ranges(
+            61 * SAMPLE_RATE,
+            60 * SAMPLE_RATE,
+            ChunkStrategy::Engine,
+            &[],
+        )
+        .unwrap();
+        assert_eq!(
+            ranges,
+            vec![(0, 60 * SAMPLE_RATE), (60 * SAMPLE_RATE, 61 * SAMPLE_RATE)]
+        );
+    }
+
+    #[test]
+    fn an_unlimited_engine_still_uses_fixed_product_chunks() {
+        let ranges = chunk_ranges(40 * SAMPLE_RATE, 0, ChunkStrategy::Fixed25, &[]).unwrap();
+        assert_eq!(
+            ranges,
+            vec![(0, 25 * SAMPLE_RATE), (25 * SAMPLE_RATE, 40 * SAMPLE_RATE)]
         );
     }
 

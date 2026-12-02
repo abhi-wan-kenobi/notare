@@ -33,6 +33,7 @@ ggml, and a build with both features fails at link time with `duplicate symbol: 
 Build each feature on its own and keep both binaries behind `dispatch.sh`:
 
 ```bash
+set -euo pipefail
 mkdir -p "$HOME/notare-eval-bin"
 for feature in whisper voxtral; do
   cargo build -p notare-transcription-eval --release --features "$feature"
