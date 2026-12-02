@@ -486,18 +486,22 @@ describe("SpeakerAssignPopover", () => {
       const consoleError = vi
         .spyOn(console, "error")
         .mockImplementation(() => {});
-      audioPathMock.mockRejectedValue(new Error("ipc down"));
-      transcriptMock.current = {
-        sessionId: "session-1",
-        words: [word("w1", 0, 4_000)],
-        speakerHints: [speakerHint("w1", 2)],
-      };
+      try {
+        audioPathMock.mockRejectedValue(new Error("ipc down"));
+        transcriptMock.current = {
+          sessionId: "session-1",
+          words: [word("w1", 0, 4_000)],
+          speakerHints: [speakerHint("w1", 2)],
+        };
 
-      assignWithVoice();
+        assignWithVoice();
 
-      await waitFor(() => expect(toastErrorMock).toHaveBeenCalled());
-      expect(enrollVoiceMock).not.toHaveBeenCalled();
-      consoleError.mockRestore();
+        await waitFor(() => expect(toastErrorMock).toHaveBeenCalled());
+        expect(assignTranscriptSpeakerMock).toHaveBeenCalled();
+        expect(enrollVoiceMock).not.toHaveBeenCalled();
+      } finally {
+        consoleError.mockRestore();
+      }
     });
 
     it("only assigns when Remember voice is left unticked", async () => {
