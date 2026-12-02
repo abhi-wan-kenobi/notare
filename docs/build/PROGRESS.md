@@ -76,3 +76,10 @@ Found by the real run, not the panel: `amix` dropped the speech after 3.84 s, so
 Rejected: missing `sha256`/`extension` on derived cases; 9 sentence boundaries for 10 turns; Hindi reference spelling (copied from the dataset); edition 2024; `f64 as usize` overflow; `fixed25` equal to `engine`; `remote-whisper` missing `transcript_path`.
 
 **not audited:** `test_run.py`, the later fix commits (including the distinct-utterance corpus change) and `dispatch.sh` (Ollama 429 on every seat). Rerun after the limit resets: `PYTHONPATH=$HOME/projects/agent-ops/core python3 -m agent_ops ~/projects/notare-transcription-eval --coder kimi --scope 97e8040b97..HEAD --split-by-file --only eval/transcription/`.
+
+## 2026-12-02 audit refresh
+
+- Panel `20261202-100309` reviewed all 11 eval files. Confirmed: the documented build loop could copy a stale binary; `engine` and `fixed25` used the same 25-second cap; Rust Parakeet v2 included non-English cases. Fixed in local commit `3167a2a31`.
+- Verification: `python3 eval/transcription/test_run.py` reports 19 passing tests; Rustfmt and dprint checks pass. Bespin still cannot link the Rust runner because it has no C compiler.
+- Follow-up `20261202-103135`: zero findings from GLM on all three files and Muse on README/engines; Muse returned no content for the Rust file. That file has one reporting family, so the final panel is incomplete.
+- Next: review and push `3167a2a31` if the correction is accepted; no measured result changed.
