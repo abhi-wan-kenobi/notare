@@ -33,7 +33,8 @@
     "**/__fixtures__/**",
     "**/charts/**",
     "**/schema.json",
-    "**/netlify/edge-functions"
+    "**/netlify/edge-functions",
+    "eval/transcription/reports"
   ],
   "exec": {
     "cwd": "${configDir}",

@@ -15,6 +15,7 @@ members = [
   "apps/mcp-stdio",
   "apps/stt-server",
   "crates/*",
+  "eval/transcription/engine",
   "legacy/*",
   "plugins/*",
 ]
