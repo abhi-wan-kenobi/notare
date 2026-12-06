@@ -20,7 +20,34 @@ permissions:
   contents: read
 
 jobs:
+  # Fails the release before any ~hour-long build starts if the changelog file
+  # for this version is missing (Settings -> What's New would be blank).
+  preflight:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Require changelog notes for this version
+        run: |
+          version=$(jq -r .version apps/desktop/src-tauri/tauri.conf.stable.json)
+          file="packages/changelog/content/${version}.md"
+          if [ ! -f "$file" ]; then
+            echo "::error file=apps/desktop/src-tauri/tauri.conf.stable.json::Missing $file. Write it before tagging (docs/release/RELEASING.md)."
+            exit 1
+          fi
+          # Only the front matter (between the first two --- lines) counts.
+          summary=$(awk 'NR==1 && $0!="---" {exit} NR>1 && $0=="---" {exit} NR>1' "$file" | sed -n 's/^summary:[[:space:]]*//p' | tr -d "\"' ")
+          if [ -z "$summary" ]; then
+            echo "::error file=$file::$file has no front-matter summary."
+            exit 1
+          fi
+          echo "OK: $file"
+
   build-windows:
+    needs: preflight
     runs-on: windows-latest
     timeout-minutes: 180
     steps:
@@ -49,7 +76,7 @@ jobs:
 
       - run: corepack enable
 
-      - uses: Swatinem/rust-cache@e18b497796c12c097a38f9edb9d0641fb99eee32 # v2
+      - uses: Swatinem/rust-cache@eedcf2fb1c22f010a0eb66b92f378c110977f266 # v2
         with:
           key: release-gpu-vulkan
 
@@ -82,7 +109,7 @@ jobs:
       # cmake configure time, and the LunarG SDK action does NOT include them
       # on Windows. Until that's resolved, Windows ships CPU-only local-llm
       # (the Vulkan offload is linux-only in release builds).
-      - run: pnpm -F desktop tauri build --config ./src-tauri/tauri.conf.stable.json --features gpu-vulkan,directml,local-llm
+      - run: pnpm -F desktop tauri build --config ./src-tauri/tauri.conf.stable.json --features gpu-vulkan,directml,local-llm,sync
         env:
           CI: false
           LIBCLANG_PATH: 'C:\Program Files\LLVM\bin'
@@ -95,6 +122,11 @@ jobs:
           CXX: cl
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          # First-party Google client (plugins/calendar bundled_client). desktop_cd
+          # passed these since 2026-07-21; release never did, so no tagged build
+          # has had "Sign in with Google" without a BYO client.
+          NOTARE_GOOGLE_CLIENT_ID: ${{ secrets.NOTARE_GOOGLE_CLIENT_ID }}
+          NOTARE_GOOGLE_CLIENT_SECRET: ${{ secrets.NOTARE_GOOGLE_CLIENT_SECRET }}
 
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
@@ -105,6 +137,7 @@ jobs:
           if-no-files-found: error
 
   build-linux:
+    needs: preflight
     runs-on: ubuntu-24.04
     timeout-minutes: 180
     steps:
@@ -130,7 +163,7 @@ jobs:
 
       - run: corepack enable
 
-      - uses: Swatinem/rust-cache@e18b497796c12c097a38f9edb9d0641fb99eee32 # v2
+      - uses: Swatinem/rust-cache@eedcf2fb1c22f010a0eb66b92f378c110977f266 # v2
         with:
           key: release-gpu-vulkan
 
@@ -144,11 +177,13 @@ jobs:
       # offload, on the same SDK this job already installs for `gpu-vulkan`.
       # See the Windows job above for why the base `local-llm` is not listed
       # separately.
-      - run: pnpm -F desktop tauri build --config ./src-tauri/tauri.conf.stable.json --features gpu-vulkan,local-llm-vulkan
+      - run: pnpm -F desktop tauri build --config ./src-tauri/tauri.conf.stable.json --features gpu-vulkan,local-llm-vulkan,sync
         env:
           CI: false
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          NOTARE_GOOGLE_CLIENT_ID: ${{ secrets.NOTARE_GOOGLE_CLIENT_ID }}
+          NOTARE_GOOGLE_CLIENT_SECRET: ${{ secrets.NOTARE_GOOGLE_CLIENT_SECRET }}
           # linuxdeploy is itself an AppImage; GitHub's ubuntu runners no longer
           # ship FUSE, so it can't mount/run → "failed to run linuxdeploy" during
           # AppImage bundling. Extract-and-run instead of mounting via FUSE.
@@ -180,6 +215,7 @@ jobs:
   # bundle/macos/, NOT the .dmg. binaries/check-permissions is compiled
   # automatically by build.rs (swiftc, preinstalled on macOS runners).
   build-macos:
+    needs: preflight
     runs-on: macos-latest
     timeout-minutes: 180
     steps:
@@ -193,7 +229,7 @@ jobs:
 
       - run: corepack enable
 
-      - uses: Swatinem/rust-cache@e18b497796c12c097a38f9edb9d0641fb99eee32 # v2
+      - uses: Swatinem/rust-cache@eedcf2fb1c22f010a0eb66b92f378c110977f266 # v2
         with:
           key: release-macos-arm64-v2
 
@@ -234,11 +270,13 @@ jobs:
       # (crates/local-llm-llama/Cargo.toml:15) and nothing in this repo
       # asserts Metal either way. This is the first release to ship it, so
       # treat Apple-Silicon throughput as unmeasured until someone runs it.
-      - run: pnpm -F desktop tauri build --config ./src-tauri/tauri.conf.stable.json --config ./src-tauri/tauri.conf.stable-macos.json --features local-llm
+      - run: pnpm -F desktop tauri build --config ./src-tauri/tauri.conf.stable.json --config ./src-tauri/tauri.conf.stable-macos.json --features local-llm,sync
         env:
           CI: false
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          NOTARE_GOOGLE_CLIENT_ID: ${{ secrets.NOTARE_GOOGLE_CLIENT_ID }}
+          NOTARE_GOOGLE_CLIENT_SECRET: ${{ secrets.NOTARE_GOOGLE_CLIENT_SECRET }}
           # Apple Developer ID signing + notarization (re-enabled 2026-07-21:
           # the account's stuck first notarization cleared — submissions now
           # Accepted). Signs + notarizes + staples the .app and .dmg.
@@ -263,7 +301,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           path: artifacts
           merge-multiple: true
@@ -316,7 +354,7 @@ jobs:
             }' > latest.json
           cat latest.json
 
-      - uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2.6.2
+      - uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3 # v3.0.4
         with:
           name: Notare ${{ github.ref_name }}
           # Publish pre-release-suffixed tags (e.g. v0.4.1-rc1) as GitHub

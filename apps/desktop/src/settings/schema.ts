@@ -19,15 +19,6 @@ export const SETTING_DEFINITIONS = {
     path: ["general", "floating_bar_enabled"],
     default: true as boolean,
   },
-  // Look of the meeting floating bar (cross-platform): "notare" (the default
-  // glass orb bar, docs/DESIGN-DIRECTION.md §3b) or "classic" (the compact
-  // parchment/olive pill ported from the earlier native macOS NSPanel,
-  // FloatingBarView.swift). Mirrors `dictation_orb_variant`'s conventions.
-  meeting_bar_theme: {
-    type: "string",
-    path: ["general", "meeting_bar_theme"],
-    default: "notare" as string,
-  },
   dictation_enabled: {
     type: "boolean",
     path: ["general", "dictation_enabled"],
@@ -122,15 +113,6 @@ export const SETTING_DEFINITIONS = {
     type: "string",
     path: ["general", "dictation_translation_target"],
     default: "en" as string,
-  },
-  // Orb look: "cobalt-halo" (default; twin cobalt rings in a canvas bloom),
-  // "cobalt" (the mini meeting orb), "particles" (voice-reactive particle
-  // sphere), "waveform" ("Pulse", the dancing-sticks waveform), etc. Keep in
-  // sync with `DEFAULT_ORB_VARIANT` in `dictation/orb.tsx`.
-  dictation_orb_variant: {
-    type: "string",
-    path: ["general", "dictation_orb_variant"],
-    default: "cobalt" as string,
   },
   floating_bar_opacity: {
     type: "number",
@@ -254,6 +236,14 @@ export const SETTING_DEFINITIONS = {
     path: ["personalization", "custom_summary_instructions"],
     default: "" as string,
   },
+  // JSON array of calendar provider ids ("apple" | "google" | "outlook" |
+  // "ics") hidden from the calendar sidebar, calendar view, timeline and
+  // reminders. Hiding never disconnects a provider or changes `enabled`.
+  calendar_hidden_providers: {
+    type: "string",
+    path: ["calendar", "hidden_providers"],
+    default: "[]" as string,
+  },
   ignored_platforms: {
     type: "string",
     path: ["notification", "ignored_platforms"],
@@ -284,6 +274,11 @@ export const SETTING_DEFINITIONS = {
   current_llm_model: {
     type: "string",
     path: ["ai", "current_llm_model"],
+  },
+  local_llm_metal: {
+    type: "boolean",
+    path: ["ai", "local_llm_metal"],
+    default: true as boolean,
   },
   // Per-scope LLM overrides. Each scope (cleanup / notes / chat) may pin its
   // own provider + model; an empty string inherits the global selection
@@ -320,6 +315,21 @@ export const SETTING_DEFINITIONS = {
     type: "string",
     path: ["ai", "scope_chat_model"],
     default: "" as string,
+  },
+  pre_meeting_briefs_enabled: {
+    type: "boolean",
+    path: ["ai", "pre_meeting_briefs_enabled"],
+    default: true as boolean,
+  },
+  pre_meeting_briefs_lead_time_hours: {
+    type: "number",
+    path: ["ai", "pre_meeting_briefs_lead_time_hours"],
+    default: 12 as number,
+  },
+  llm_subscription_disclosure_accepted: {
+    type: "boolean",
+    path: ["ai", "subscription_disclosure_accepted"],
+    default: false as boolean,
   },
   current_stt_provider: {
     type: "string",

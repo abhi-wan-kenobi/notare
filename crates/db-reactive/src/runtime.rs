@@ -65,6 +65,8 @@ impl<S: QueryEventSink> LiveQueryRuntime<S> {
                             continue;
                         }
 
+                        wait_for_notified_commits(dispatcher_db.as_ref()).await;
+
                         for job in jobs {
                             dispatcher_subscriptions
                                 .refresh(&dispatcher_executor, job, None)
@@ -142,8 +144,8 @@ impl<S: QueryEventSink> LiveQueryRuntime<S> {
     /// The [`Drop`] impl does the same two steps, but a `PluginDbRuntime` is
     /// shared behind an `Arc` — its state-map clones outlive any one caller —
     /// so `Drop` only fires when the *last* holder goes away. The #101
-    /// teardown needs the dispatcher stopped **between** `cloudsync_stop` and
-    /// `pool().close()`, which `&self` (not `self`) makes possible.
+    /// teardown needs the dispatcher stopped **between** stopping the sync
+    /// lifecycle and `Db::close`, which `&self` (not `self`) makes possible.
     pub fn shutdown(&self) {
         let _ = self.shutdown_tx.send(true);
         if let Some(dispatcher) = self.dispatcher.lock().unwrap().take() {
@@ -212,6 +214,7 @@ impl<S: QueryEventSink> LiveQueryRuntime<S> {
             .await;
 
         if latest_dependency_seq > baseline_seq {
+            wait_for_notified_commits(self.db.as_ref()).await;
             self.subscriptions
                 .refresh(
                     &self.executor,
@@ -224,6 +227,28 @@ impl<S: QueryEventSink> LiveQueryRuntime<S> {
                 )
                 .await;
         }
+    }
+}
+
+/// Change notifications are broadcast from SQLite's commit hook, which runs
+/// *before* the commit is visible to other connections. The committing
+/// connection holds the database write lock until the commit is complete, so
+/// taking (and immediately releasing) the write lock orders every refresh read
+/// after all commits that have already been notified. Without this, a refresh
+/// can read the pre-commit snapshot and the subscription never sees the write.
+///
+/// A single-connection pool needs no barrier: the refresh cannot acquire the
+/// connection until the writer's statement has returned.
+async fn wait_for_notified_commits(db: &Db) {
+    let pool = db.pool();
+    if pool.options().get_max_connections() <= 1 {
+        return;
+    }
+
+    // On failure (e.g. busy timeout) fall through and refresh anyway: a
+    // possibly-stale refresh is no worse than skipping it.
+    if let Ok(tx) = pool.begin_with("BEGIN IMMEDIATE").await {
+        let _ = tx.commit().await;
     }
 }
 
@@ -299,12 +324,7 @@ fn rerun_all_batch(
 }
 
 fn clear_lagged_changes(change_rx: &mut tokio::sync::broadcast::Receiver<TableChange>) {
-    loop {
-        match change_rx.try_recv() {
-            Ok(_) | Err(TryRecvError::Lagged(_)) => {}
-            Err(TryRecvError::Empty) | Err(TryRecvError::Closed) => break,
-        }
-    }
+    while let Ok(_) | Err(TryRecvError::Lagged(_)) = change_rx.try_recv() {}
 }
 
 async fn collect_refresh_jobs<S>(
@@ -515,7 +535,7 @@ mod tests {
     fn live_query_test_schema() -> hypr_db_migrate::DbSchema {
         hypr_db_migrate::DbSchema {
             steps: LIVE_QUERY_TEST_MIGRATION_STEPS,
-            validate_cloudsync_table: |_| false,
+            validate_crr_table: |_| false,
         }
     }
 
@@ -528,7 +548,6 @@ mod tests {
         let db_path = dir.path().join("app.db");
         let db = hypr_db_core::Db::open(DbOpenOptions {
             storage: DbStorage::Local(&db_path),
-            cloudsync_enabled: false,
             journal_mode_wal: true,
             foreign_keys: true,
             max_connections: Some(4),

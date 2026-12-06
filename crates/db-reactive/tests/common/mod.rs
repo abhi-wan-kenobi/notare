@@ -18,7 +18,7 @@ const LIVE_QUERY_TEST_MIGRATION_STEPS: &[hypr_db_migrate::MigrationStep] =
 fn live_query_test_schema() -> hypr_db_migrate::DbSchema {
     hypr_db_migrate::DbSchema {
         steps: LIVE_QUERY_TEST_MIGRATION_STEPS,
-        validate_cloudsync_table: |_| false,
+        validate_crr_table: |_| false,
     }
 }
 
@@ -213,10 +213,10 @@ where
 {
     tokio::time::timeout(timeout, async {
         loop {
-            if let Some(TestEvent::Result(rows)) = events.lock().unwrap().last() {
-                if predicate(rows) {
-                    return rows.clone();
-                }
+            if let Some(TestEvent::Result(rows)) = events.lock().unwrap().last()
+                && predicate(rows)
+            {
+                return rows.clone();
             }
             tokio::time::sleep(Duration::from_millis(5)).await;
         }
@@ -230,7 +230,6 @@ pub async fn setup_runtime() -> (tempfile::TempDir, sqlx::SqlitePool, TestRuntim
     let db_path = dir.path().join("app.db");
     let db = hypr_db_core::Db::open(DbOpenOptions {
         storage: DbStorage::Local(&db_path),
-        cloudsync_enabled: false,
         journal_mode_wal: true,
         foreign_keys: true,
         max_connections: Some(4),

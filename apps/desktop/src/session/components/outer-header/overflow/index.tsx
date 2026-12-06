@@ -1,10 +1,12 @@
 import { Trans } from "@lingui/react/macro";
 import {
   AudioLinesIcon,
+  CalendarPlusIcon,
   FileDownIcon,
   FileTextIcon,
   MoreHorizontalIcon,
   PictureInPicture2Icon,
+  ShareIcon,
   SquareArrowOutUpRightIcon,
 } from "lucide-react";
 import { useState } from "react";
@@ -21,8 +23,13 @@ import {
 
 import { DeleteNote } from "./delete";
 import { ExportModal } from "./export-modal";
+import { FollowupEmail } from "./followup";
 import { Listening } from "./listening";
 import { ShowInFinder } from "./misc";
+import {
+  ScheduleFollowupDialog,
+  ScheduleFollowupMenuItem,
+} from "./schedule-followup";
 
 import { openFloatingMeetingPanel } from "~/meeting-float/host";
 import {
@@ -38,16 +45,19 @@ import { useUploadFile } from "~/stt/useUploadFile";
 export function OverflowButton({
   allowListening = true,
   standaloneWindow = false,
+  showMeetingActions = false,
   sessionId,
   currentView,
 }: {
   allowListening?: boolean;
   standaloneWindow?: boolean;
+  showMeetingActions?: boolean;
   sessionId: string;
   currentView: EditorView;
 }) {
   const [open, setOpen] = useState(false);
   const [isExportModalOpen, setIsExportModalOpen] = useState(false);
+  const [isScheduleFollowupOpen, setIsScheduleFollowupOpen] = useState(false);
   const hasTranscript = useHasTranscript(sessionId);
   const currentNoteHasContent = useCurrentNoteHasContent(
     sessionId,
@@ -92,6 +102,30 @@ export function OverflowButton({
 
   return (
     <>
+      {showMeetingActions ? (
+        <>
+          <Button
+            size="sm"
+            variant="outline"
+            data-tauri-drag-region="false"
+            onClick={openExportModal}
+            className="text-foreground bg-card hover:bg-accent border-border/80 h-7 gap-1.5 rounded-md px-2.5 text-xs"
+          >
+            <ShareIcon size={13} />
+            <Trans>Share</Trans>
+          </Button>
+          <Button
+            size="sm"
+            variant="ghost"
+            data-tauri-drag-region="false"
+            onClick={() => setIsScheduleFollowupOpen(true)}
+            className="text-muted-foreground hover:text-foreground hover:bg-accent h-7 gap-1.5 rounded-md px-2.5 text-xs"
+          >
+            <CalendarPlusIcon size={13} />
+            <Trans>Schedule follow-up</Trans>
+          </Button>
+        </>
+      ) : null}
       <DropdownMenu open={open} onOpenChange={setOpen}>
         <DropdownMenuTrigger asChild>
           <Button
@@ -114,6 +148,16 @@ export function OverflowButton({
                 <Trans>Export</Trans>
               </span>
             </DropdownMenuItem>
+            <FollowupEmail
+              sessionId={sessionId}
+              onSelect={() => setOpen(false)}
+            />
+            <ScheduleFollowupMenuItem
+              onSelect={() => {
+                setOpen(false);
+                setIsScheduleFollowupOpen(true);
+              }}
+            />
             <DropdownMenuSeparator />
             {showListeningAction && (
               <Listening sessionId={sessionId} hasTranscript={hasTranscript} />
@@ -173,6 +217,11 @@ export function OverflowButton({
         currentView={currentView}
         open={isExportModalOpen}
         onOpenChange={setIsExportModalOpen}
+      />
+      <ScheduleFollowupDialog
+        sessionId={sessionId}
+        open={isScheduleFollowupOpen}
+        onOpenChange={setIsScheduleFollowupOpen}
       />
     </>
   );

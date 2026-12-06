@@ -1,5 +1,6 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import { createRef } from "react";
+import { useHotkeys } from "react-hotkeys-hook";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { TranscriptViewer } from "./index";
@@ -7,16 +8,14 @@ import { TranscriptViewer } from "./index";
 const mocks = vi.hoisted(() => ({
   scrollToBottom: vi.fn(),
   scrollToTop: vi.fn(),
+  start: vi.fn(),
+  audioExists: true,
   scrollDetection: {
     isAtTop: true,
     isAtBottom: true,
     autoScrollEnabled: true,
     scrollTarget: null as "top" | "bottom" | null,
   },
-  chatMode: "FloatingClosed" as
-    | "FloatingClosed"
-    | "FloatingOpen"
-    | "RightPanelOpen",
 }));
 
 vi.mock("react-hotkeys-hook", () => ({
@@ -28,22 +27,14 @@ vi.mock("~/audio-player", () => ({
     state: "stopped",
     pause: vi.fn(),
     resume: vi.fn(),
-    start: vi.fn(),
+    start: mocks.start,
     seek: vi.fn(),
-    audioExists: true,
+    audioExists: mocks.audioExists,
   }),
 }));
 
 vi.mock("~/audio-player/provider", () => ({
   useAudioTime: () => ({ current: 0 }),
-}));
-
-vi.mock("~/contexts/shell", () => ({
-  useShell: () => ({
-    chat: {
-      mode: mocks.chatMode,
-    },
-  }),
 }));
 
 vi.mock("./selection-menu", () => ({
@@ -88,7 +79,6 @@ describe("TranscriptViewer", () => {
     mocks.scrollDetection.isAtBottom = true;
     mocks.scrollDetection.autoScrollEnabled = true;
     mocks.scrollDetection.scrollTarget = null;
-    mocks.chatMode = "FloatingClosed";
   });
 
   it("does not pin inactive transcript sessions to the bottom on open", () => {
@@ -252,6 +242,62 @@ describe("TranscriptViewer", () => {
     expect(mocks.scrollToTop).toHaveBeenCalledTimes(1);
   });
 
+  describe("space hotkey", () => {
+    function pressSpace(target: EventTarget) {
+      const handler = vi.mocked(useHotkeys).mock.lastCall?.[1];
+      const event = { target, preventDefault: vi.fn() };
+      handler?.(event as unknown as KeyboardEvent, {} as never);
+      return event;
+    }
+
+    function renderViewer() {
+      render(
+        <TranscriptViewer
+          transcriptIds={["transcript-1"]}
+          liveSegments={[]}
+          currentActive={false}
+          scrollRef={createRef()}
+        />,
+      );
+    }
+
+    beforeEach(() => {
+      mocks.start.mockReset();
+      mocks.audioExists = true;
+    });
+
+    it("starts playback when pressed outside interactive elements", () => {
+      renderViewer();
+
+      const event = pressSpace(document.body);
+
+      expect(event.preventDefault).toHaveBeenCalledTimes(1);
+      expect(mocks.start).toHaveBeenCalledTimes(1);
+    });
+
+    it("leaves native activation alone when a button is focused", () => {
+      renderViewer();
+      const button = document.createElement("button");
+      document.body.appendChild(button);
+
+      const event = pressSpace(button);
+      button.remove();
+
+      expect(event.preventDefault).not.toHaveBeenCalled();
+      expect(mocks.start).not.toHaveBeenCalled();
+    });
+
+    it("does nothing when there is no audio to play", () => {
+      mocks.audioExists = false;
+      renderViewer();
+
+      const event = pressSpace(document.body);
+
+      expect(event.preventDefault).not.toHaveBeenCalled();
+      expect(mocks.start).not.toHaveBeenCalled();
+    });
+  });
+
   it("renders the bottom chip near the bottom without translucent styling", () => {
     mocks.scrollDetection.isAtTop = false;
     mocks.scrollDetection.isAtBottom = false;
@@ -275,22 +321,5 @@ describe("TranscriptViewer", () => {
     expect(button.className).not.toContain("/85");
     expect(button.className).not.toContain("/90");
     expect(button.className).not.toContain("opacity");
-  });
-
-  it("hides the scroll chip while floating chat is expanded", () => {
-    mocks.scrollDetection.isAtTop = false;
-    mocks.scrollDetection.scrollTarget = "top";
-    mocks.chatMode = "FloatingOpen";
-
-    render(
-      <TranscriptViewer
-        transcriptIds={["transcript-1"]}
-        liveSegments={[]}
-        currentActive={false}
-        scrollRef={createRef()}
-      />,
-    );
-
-    expect(screen.queryByRole("button", { name: "Go to top" })).toBeNull();
   });
 });

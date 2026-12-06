@@ -20,39 +20,111 @@ msgstr "\"{0}\" will be permanently deleted. This cannot be undone."
 
 #. placeholder {0}: pendingRemove?.label || t`Unnamed device`
 #: src/settings/sync/index.tsx
-msgid "\"{0}\" will no longer be able to sync with this device. You can pair it again later."
-msgstr "\"{0}\" will no longer be able to sync with this device. You can pair it again later."
+msgid "\"{0}\" will no longer be able to sync with this device, and can't re-pair with a saved link. You'd need to pair it again from scratch."
+msgstr "\"{0}\" will no longer be able to sync with this device, and can't re-pair with a saved link. You'd need to pair it again from scratch."
+
+#: src/settings/mcp/index.tsx
+msgid "(default: 8787)"
+msgstr "(default: 8787)"
 
 #: src/settings/general/notification.tsx
 msgid "(default)"
 msgstr "(default)"
+
+#. placeholder {0}: attendees.length === 1 ? "attendee" : "attendees"
+#: src/session/meeting-detail.tsx
+msgid "{0}"
+msgstr "{0}"
 
 #. placeholder {0}: sessions.length
 #: src/trash/index.tsx
 msgid "{0} item(s)"
 msgstr "{0} item(s)"
 
+#. placeholder {0}: attendee.name
+#: src/main/series/index.tsx
+msgid "{0} joined this series."
+msgstr "{0} joined this series."
+
+#. placeholder {0}: attendee.name
+#: src/main/series/index.tsx
+msgid "{0} left this series."
+msgstr "{0} left this series."
+
+#. placeholder {0}: occurrences.length
+#: src/main/series/index.tsx
+msgid "{0} meetings"
+msgstr "{0} meetings"
+
+#. placeholder {0}: occurrences.length
+#: src/main/series/index.tsx
+msgid "{0} meetings · newest first"
+msgstr "{0} meetings · newest first"
+
+#. placeholder {0}: meeting.action_count
+#: src/main/meetings/index.tsx
+msgid "{0} open"
+msgstr "{0} open"
+
+#. placeholder {0}: occurrence.open_item_count
+#: src/main/series/index.tsx
+msgid "{0} open actions"
+msgstr "{0} open actions"
+
 #. placeholder {0}: issue.user?.login
 #: src/task/resource-view.tsx
 msgid "{0} opened on"
 msgstr "{0} opened on"
+
+#. placeholder {0}: carryOver.length
+#: src/main/series/index.tsx
+msgid "{0} still open"
+msgstr "{0} still open"
 
 #. placeholder {0}: status.fileCount
 #: src/settings/general/storage/legacy-cleanup.tsx
 msgid "{0} verified legacy files can be removed"
 msgstr "{0} verified legacy files can be removed"
 
+#: src/main/meetings/index.tsx
+msgid "{attendeeCount} attendee"
+msgstr "{attendeeCount} attendee"
+
+#: src/main/meetings/index.tsx
+msgid "{attendeeCount} attendees"
+msgstr "{attendeeCount} attendees"
+
 #: src/settings/personalization/dictionary-settings.tsx
 msgid "{duplicateCandidateCount} already in your dictionary — skipped."
 msgstr "{duplicateCandidateCount} already in your dictionary — skipped."
 
-#: src/settings/general/account.tsx
-msgid "{trialDaysRemaining} day left"
-msgstr "{trialDaysRemaining} day left"
+#: src/session/components/outer-header/overflow/schedule-followup.tsx
+msgid "{minutes} min"
+msgstr "{minutes} min"
 
-#: src/settings/general/account.tsx
-msgid "{trialDaysRemaining} days left"
-msgstr "{trialDaysRemaining} days left"
+#: src/main/home/index.tsx
+msgid "{openActionItemsCount} open action items"
+msgstr "{openActionItemsCount} open action items"
+
+#: src/main/action-items/index.tsx
+msgid "{openCount} open"
+msgstr "{openCount} open"
+
+#: src/main/home/index.tsx
+msgid "{recordedThisWeekCount} recorded this week"
+msgstr "{recordedThisWeekCount} recorded this week"
+
+#: src/main/home/index.tsx
+msgid "{scheduledTodayCount} scheduled today"
+msgstr "{scheduledTodayCount} scheduled today"
+
+#: src/main/home/index.tsx
+msgid "{sessionsNeedingSummaryCount} need a summary"
+msgstr "{sessionsNeedingSummaryCount} need a summary"
+
+#: src/settings/ai/llm/disclosure-modal.tsx
+msgid "<0>Account risk:</0> Vendors may modify or disable CLI access at any time, and using these tokens in third-party software carries the risk of affecting your account standing according to the vendor's terms."
+msgstr "<0>Account risk:</0> Vendors may modify or disable CLI access at any time, and using these tokens in third-party software carries the risk of affecting your account standing according to the vendor's terms."
 
 #: src/settings/ai/llm/select.tsx
 msgid "<0>Language model</0> is needed to make Notare summarize and chat about your conversations."
@@ -61,6 +133,14 @@ msgstr "<0>Language model</0> is needed to make Notare summarize and chat about 
 #: src/settings/ai/stt/select.tsx
 msgid "<0>Live transcription</0> needs a downloaded on-device model. Remote, custom, and cloud providers can't transcribe live — pick one below, or use them for the batch pass instead."
 msgstr "<0>Live transcription</0> needs a downloaded on-device model. Remote, custom, and cloud providers can't transcribe live — pick one below, or use them for the batch pass instead."
+
+#: src/settings/ai/llm/disclosure-modal.tsx
+msgid "<0>Not endorsed:</0> This integration is unofficial and is not endorsed, certified, or supported by Anthropic, OpenAI, or Google."
+msgstr "<0>Not endorsed:</0> This integration is unofficial and is not endorsed, certified, or supported by Anthropic, OpenAI, or Google."
+
+#: src/settings/ai/llm/disclosure-modal.tsx
+msgid "<0>Privacy:</0> Prompts, transcripts, and model interactions are transmitted directly to the vendor's cloud endpoints, identical to standard API usage."
+msgstr "<0>Privacy:</0> Prompts, transcripts, and model interactions are transmitted directly to the vendor's cloud endpoints, identical to standard API usage."
 
 #: src/settings/general/storage/index.tsx
 msgid "1 day"
@@ -82,6 +162,10 @@ msgstr "3 days"
 msgid "30 days"
 msgstr "30 days"
 
+#: src/calendar/components/google/content.tsx
+msgid "6 setup steps in Google Cloud console"
+msgstr "6 setup steps in Google Cloud console"
+
 #: src/settings/dictation/retention.tsx
 msgid "7 days"
 msgstr "7 days"
@@ -90,41 +174,33 @@ msgstr "7 days"
 msgid "90 days"
 msgstr "90 days"
 
-#: src/dictation/orb.tsx
-msgid "A dark glass sphere lit by a hot caustic band."
-msgstr "A dark glass sphere lit by a hot caustic band."
+#: src/main/home/index.tsx
+msgid "A clear view of the day."
+msgstr "A clear view of the day."
 
-#: src/dictation/orb.tsx
-msgid "A friendly blob that listens through its face."
-msgstr "A friendly blob that listens through its face."
+#: src/settings/index.tsx
+msgid "A few thoughtful controls for your workspace on this device."
+msgstr "A few thoughtful controls for your workspace on this device."
 
-#: src/dictation/orb.tsx
-msgid "A neon rim ringed with voice-reactive beads."
-msgstr "A neon rim ringed with voice-reactive beads."
+#: src/settings/sync/index.tsx
+msgid "A pairing link was opened, but device sync isn't available in this build, so it can't be used here."
+msgstr "A pairing link was opened, but device sync isn't available in this build, so it can't be used here."
 
-#: src/dictation/orb.tsx
-msgid "A quiet graphite disc with a single state dot."
-msgstr "A quiet graphite disc with a single state dot."
+#: src/settings/sync/index.tsx
+msgid "A pairing link was opened, but sync is off. Turn it on above to join with it."
+msgstr "A pairing link was opened, but sync is off. Turn it on above to join with it."
+
+#: src/settings/sync/index.tsx
+msgid "A pairing link was opened, but sync is still starting up. It will be used once sync finishes loading."
+msgstr "A pairing link was opened, but sync is still starting up. It will be used once sync finishes loading."
 
 #: src/settings/webhook/index.tsx
 msgid "A secret is stored in your OS keychain. Enter a new value to rotate it."
 msgstr "A secret is stored in your OS keychain. Enter a new value to rotate it."
 
-#: src/dictation/orb.tsx
-msgid "A thin cobalt ring that pulses as you speak."
-msgstr "A thin cobalt ring that pulses as you speak."
-
 #: src/templates/template-sidebar.tsx
 msgid "A to Z"
 msgstr "A to Z"
-
-#: src/dictation/orb.tsx
-msgid "A voice-reactive particle sphere."
-msgstr "A voice-reactive particle sphere."
-
-#: src/dictation/orb.tsx
-msgid "A waveform of bars that dance as you speak."
-msgstr "A waveform of bars that dance as you speak."
 
 #: src/settings/personalization/dictionary-settings.tsx
 msgid "Aa"
@@ -134,17 +210,31 @@ msgstr "Aa"
 msgid "Accessibility"
 msgstr "Accessibility"
 
-#: src/settings/general/account.tsx
-msgid "Account"
-msgstr "Account"
+#: src/settings/index.tsx
+#: src/shared/command-palette/index.tsx
+#: src/sidebar/settings.tsx
+msgid "Account & Storage"
+msgstr "Account & Storage"
 
+#: src/main/series/index.tsx
+msgid "Action closed"
+msgstr "Action closed"
+
+#: src/main/action-items/index.tsx
 #: src/session/components/action-items/index.tsx
+#: src/session/meeting-detail.tsx
+#: src/shared/command-palette/index.tsx
+#: src/sidebar/index.tsx
 msgid "Action items"
 msgstr "Action items"
 
 #: src/settings/webhook/index.tsx
 msgid "Action items updated"
 msgstr "Action items updated"
+
+#: src/shared/command-palette/index.tsx
+msgid "Actions"
+msgstr "Actions"
 
 #: src/settings/ai/stt/select.tsx
 msgid "Activate"
@@ -173,11 +263,6 @@ msgstr "Add"
 #: src/session/components/note-input/transcript/renderer/speaker-assign.tsx
 msgid "Add \"{0}\""
 msgstr "Add \"{0}\""
-
-#. placeholder {0}: provider.displayName
-#: src/calendar/components/sidebar.tsx
-msgid "Add {0} account"
-msgstr "Add {0} account"
 
 #: src/snippets/index.tsx
 msgid "Add {pairs} to your dictionary?"
@@ -232,6 +317,10 @@ msgstr "Additional spoken languages"
 msgid "Advanced"
 msgstr "Advanced"
 
+#: src/settings/sync/index.tsx
+msgid "Advanced: manual fingerprint pairing"
+msgstr "Advanced: manual fingerprint pairing"
+
 #: src/settings/ai/llm/scoped-models.tsx
 msgid "Advanced: per-task models"
 msgstr "Advanced: per-task models"
@@ -239,6 +328,12 @@ msgstr "Advanced: per-task models"
 #: src/settings/ai/stt/select.tsx
 msgid "After recording"
 msgstr "After recording"
+
+#: src/settings/index.tsx
+#: src/shared/command-palette/index.tsx
+#: src/sidebar/settings.tsx
+msgid "AI & Speech"
+msgstr "AI & Speech"
 
 #: src/settings/dictation/index.tsx
 msgid "AI cleanup"
@@ -256,14 +351,24 @@ msgstr "AI cleanup isn't using a language model right now, so translation will f
 msgid "AI-generated summary of all interactions and notes with this contact will appear here. This will synthesize key discussion points, action items, and relationship context across all meetings and notes."
 msgstr "AI-generated summary of all interactions and notes with this contact will appear here. This will synthesize key discussion points, action items, and relationship context across all meetings and notes."
 
+#: src/main/meetings/index.tsx
+msgid "All"
+msgstr "All"
+
 #. placeholder {0}: sessions.length
 #: src/trash/index.tsx
 msgid "All {0} trashed items will be permanently deleted. This cannot be undone."
 msgstr "All {0} trashed items will be permanently deleted. This cannot be undone."
 
-#: src/shared/open-note-dialog.tsx
-msgid "All Notes"
-msgstr "All Notes"
+#: src/calendar/components/week-view.tsx
+#: src/sidebar/calendar.tsx
+msgid "All day"
+msgstr "All day"
+
+#: src/main/home/index.tsx
+#: src/shared/command-palette/index.tsx
+msgid "All meetings"
+msgstr "All meetings"
 
 #: src/onboarding/permissions.tsx
 msgid "Allow access"
@@ -297,18 +402,33 @@ msgstr "Analyzing structure..."
 msgid "Animals & Nature"
 msgstr "Animals & Nature"
 
+#: src/settings/sync/index.tsx
+msgid "Another computer opened your link. Compare the numbers below."
+msgstr "Another computer opened your link. Compare the numbers below."
+
 #: src/settings/ai/shared/index.tsx
 msgid "API Key"
 msgstr "API Key"
 
 #: src/settings/general/index.tsx
-#: src/sidebar/settings.tsx
 msgid "App"
 msgstr "App"
 
 #: src/settings/general/theme.tsx
 msgid "Appearance"
 msgstr "Appearance"
+
+#: src/settings/index.tsx
+msgid "Appearance & preferences"
+msgstr "Appearance & preferences"
+
+#: src/settings/account/index.tsx
+msgid "Application data"
+msgstr "Application data"
+
+#: src/settings/account/index.tsx
+msgid "Application data directory"
+msgstr "Application data directory"
 
 #: src/calendar/components/google/content.tsx
 msgid "Application type: <0>Desktop app</0> — not “Web application”."
@@ -322,22 +442,38 @@ msgstr "Applied to every generated or regenerated meeting summary."
 msgid "Apply to all"
 msgstr "Apply to all"
 
+#. placeholder {0}: deleteConfirmRecipe.title
+#: src/settings/recipes/index.tsx
+msgid "Are you sure you want to delete \"{0}\"? This action cannot be undone."
+msgstr "Are you sure you want to delete \"{0}\"? This action cannot be undone."
+
 #: src/chat/components/input/index.tsx
 msgid "Ask & search about anything, or be creative!"
 msgstr "Ask & search about anything, or be creative!"
 
-#: src/chat/components/input/index.tsx
-#: src/shared/chat-cta.tsx
-msgid "Ask anything"
-msgstr "Ask anything"
-
-#: src/shared/chat-cta.tsx
-msgid "Ask Notare anything"
-msgstr "Ask Notare anything"
+#: src/shared/dock/index.tsx
+msgid "Ask anything across your meetings…"
+msgstr "Ask anything across your meetings…"
 
 #: src/task/resource-view.tsx
 msgid "Assignees:"
 msgstr "Assignees:"
+
+#: src/session/meeting-detail.tsx
+msgid "At a glance"
+msgstr "At a glance"
+
+#: src/main/series/index.tsx
+msgid "Attendee joined"
+msgstr "Attendee joined"
+
+#: src/main/series/index.tsx
+msgid "Attendee left"
+msgstr "Attendee left"
+
+#: src/session/components/outer-header/overflow/schedule-followup.tsx
+msgid "Attendees"
+msgstr "Attendees"
 
 #: src/settings/general/permissions.tsx
 msgid "Audio"
@@ -346,10 +482,6 @@ msgstr "Audio"
 #: src/settings/general/storage/index.tsx
 msgid "Audio file retention"
 msgstr "Audio file retention"
-
-#: src/dictation/orb.tsx
-msgid "Aurora"
-msgstr "Aurora"
 
 #: src/instruction/index.tsx
 msgid "Authorize access in your browser, then return to Notare."
@@ -375,11 +507,23 @@ msgstr "Automatically start listening when an event-backed note reaches its sche
 msgid "Automatically stop listening when the meeting app releases the microphone."
 msgstr "Automatically stop listening when the meeting app releases the microphone."
 
+#: src/settings/ai/llm/briefs.tsx
+msgid "Automatically synthesize attendee background, previous meeting outcomes, open action items, and suggested questions before upcoming meetings."
+msgstr "Automatically synthesize attendee background, previous meeting outcomes, open action items, and suggested questions before upcoming meetings."
+
 #: src/calendar/components/apple/permission.tsx
 #: src/instruction/index.tsx
 #: src/sidebar/custom-sidebar-header.tsx
 msgid "Back"
 msgstr "Back"
+
+#: src/settings/sync/index.tsx
+msgid "Back up before turning on sync?"
+msgstr "Back up before turning on sync?"
+
+#: src/settings/account/index.tsx
+msgid "Back up your data and notes folders, then quit Notare before changing files."
+msgstr "Back up your data and notes folders, then quit Notare before changing files."
 
 #: src/settings/ai/stt/shared.tsx
 msgid "Balanced"
@@ -401,17 +545,25 @@ msgstr "Basic"
 msgid "Batch & final-pass model"
 msgstr "Batch & final-pass model"
 
+#: src/session/components/note-input/transcript/screens/empty.tsx
+msgid "Batch transcription failed"
+msgstr "Batch transcription failed"
+
 #: src/settings/ai/stt/select.tsx
 msgid "Batch transcription uses the live model. Pick a provider above to run the final pass on a different model."
 msgstr "Batch transcription uses the live model. Pick a provider above to run the final pass on a different model."
+
+#: src/settings/mcp/index.tsx
+msgid "Bearer Token"
+msgstr "Bearer Token"
 
 #: src/settings/ai/stt/shared.tsx
 msgid "Best quality"
 msgstr "Best quality"
 
-#: src/dictation/orb.tsx
-msgid "Bloom"
-msgstr "Bloom"
+#: src/settings/account/index.tsx
+msgid "Browse locally stored notes and recordings. Use Export in an individual meeting for a document export."
+msgstr "Browse locally stored notes and recordings. Use Export in an individual meeting for a document export."
 
 #: src/instruction/index.tsx
 msgid "Browser handoff not working? Paste the callback link instead"
@@ -421,11 +573,15 @@ msgstr "Browser handoff not working? Paste the callback link instead"
 msgid "Building the search index…"
 msgstr "Building the search index…"
 
+#: src/settings/recipes/index.tsx
+msgid "Built-in"
+msgstr "Built-in"
+
 #: src/calendar/components/sidebar.tsx
+#: src/session/components/outer-header/overflow/schedule-followup.tsx
 #: src/settings/general/permissions.tsx
 #: src/sidebar/calendar.tsx
-#: src/sidebar/settings.tsx
-#: src/sidebar/surface-nav.tsx
+#: src/sidebar/index.tsx
 msgid "Calendar"
 msgstr "Calendar"
 
@@ -433,16 +589,28 @@ msgstr "Calendar"
 msgid "Calendar connected"
 msgstr "Calendar connected"
 
+#: src/settings/index.tsx
+msgid "Calendar providers"
+msgstr "Calendar providers"
+
 #: src/settings/ai/stt/select.tsx
 msgid "Can transcribe while the meeting is happening."
 msgstr "Can transcribe while the meeting is happening."
 
+#: src/calendar/use-hide-series.ts
 #: src/onboarding/transcription.tsx
+#: src/session/components/note-input/header.tsx
+#: src/session/components/outer-header/overflow/schedule-followup.tsx
+#: src/settings/ai/llm/disclosure-modal.tsx
+#: src/settings/ai/llm/openrouter-sign-in.tsx
 #: src/settings/ai/llm/select.tsx
-#: src/settings/general/account.tsx
+#: src/settings/ai/llm/subscription-card.tsx
+#: src/settings/dictation/index.tsx
 #: src/settings/general/storage/legacy-cleanup.tsx
 #: src/settings/general/storage/notes-location.tsx
+#: src/settings/mcp/index.tsx
 #: src/settings/personalization/dictionary-settings.tsx
+#: src/settings/recipes/index.tsx
 #: src/settings/sync/index.tsx
 #: src/settings/todo/github.tsx
 #: src/snippets/entry-row.tsx
@@ -453,6 +621,10 @@ msgstr "Cancel"
 #: src/session/components/outer-header/metadata/date.tsx
 msgid "Cancel date edit"
 msgstr "Cancel date edit"
+
+#: src/main/action-items/index.tsx
+msgid "Carried over"
+msgstr "Carried over"
 
 #: src/settings/personalization/dictionary-settings.tsx
 msgid "Case-sensitive"
@@ -467,6 +639,10 @@ msgstr "Change"
 msgid "Change shortcut"
 msgstr "Change shortcut"
 
+#: src/session/meeting-detail.tsx
+msgid "Chapters"
+msgstr "Chapters"
+
 #: src/settings/ai/llm/scoped-models.tsx
 msgid "Chat"
 msgstr "Chat"
@@ -478,6 +654,14 @@ msgstr "Chat history"
 #: src/settings/ai/llm/scoped-models.tsx
 msgid "Chat model"
 msgstr "Chat model"
+
+#: src/chat/components/scope-selector.tsx
+msgid "Chat scope"
+msgstr "Chat scope"
+
+#: src/settings/sync/index.tsx
+msgid "Check again"
+msgstr "Check again"
 
 #: src/settings/general/app-settings.tsx
 msgid "Check for updates"
@@ -495,6 +679,10 @@ msgstr "Checking trial eligibility..."
 msgid "Checking…"
 msgstr "Checking…"
 
+#: src/session/components/outer-header/overflow/schedule-followup.tsx
+msgid "Choose a calendar"
+msgstr "Choose a calendar"
+
 #: src/session/components/outer-header/overflow/export-modal.tsx
 msgid "Choose a file format and what to include."
 msgstr "Choose a file format and what to include."
@@ -502,6 +690,10 @@ msgstr "Choose a file format and what to include."
 #: src/templates/template-icon-picker.tsx
 msgid "Choose custom color"
 msgstr "Choose custom color"
+
+#: src/settings/ai/stt/index.tsx
+msgid "Choose Hindi or Hinglish in Spoken languages, and use a multilingual Whisper model. Parakeet and English-only models do not cover Hindi."
+msgstr "Choose Hindi or Hinglish in Spoken languages, and use a multilingual Whisper model. Parakeet and English-only models do not cover Hindi."
 
 #: src/settings/general/theme.tsx
 msgid "Choose light, dark, or match your system setting."
@@ -519,9 +711,9 @@ msgstr "Choose storage location"
 msgid "Choose template icon"
 msgstr "Choose template icon"
 
-#: src/settings/general/app-settings.tsx
-msgid "Classic"
-msgstr "Classic"
+#: src/settings/mcp/index.tsx
+msgid "Claude Desktop (stdio bridge: notare-mcp)"
+msgstr "Claude Desktop (stdio bridge: notare-mcp)"
 
 #: src/settings/general/storage/legacy-cleanup.tsx
 msgid "Clean Up"
@@ -555,10 +747,26 @@ msgstr "Clear"
 msgid "Clear all"
 msgstr "Clear all"
 
+#: src/settings/dictation/index.tsx
+msgid "Clear all dictation history? This can't be undone."
+msgstr "Clear all dictation history? This can't be undone."
+
+#: src/settings/dictation/index.tsx
+msgid "Clear dictation history"
+msgstr "Clear dictation history"
+
 #: src/contacts/shared.tsx
 #: src/templates/template-sidebar.tsx
 msgid "Clear search"
 msgstr "Clear search"
+
+#: src/calendar/components/outlook/content.tsx
+msgid "Click Register, then copy the <0>Application (client) ID</0> and paste it below."
+msgstr "Click Register, then copy the <0>Application (client) ID</0> and paste it below."
+
+#: src/settings/mcp/index.tsx
+msgid "Client Configuration Snippets"
+msgstr "Client Configuration Snippets"
 
 #: src/shared/ui/resource-list/preview-header.tsx
 msgid "Clone"
@@ -566,7 +774,7 @@ msgstr "Clone"
 
 #: src/changelog/index.tsx
 #: src/session/components/note-input/search/bar.tsx
-#: src/shared/open-note-dialog.tsx
+#: src/shared/command-palette/index.tsx
 msgid "Close"
 msgstr "Close"
 
@@ -586,18 +794,6 @@ msgstr "Closed"
 msgid "Cloud providers won't appear here until you pick one as the default model above - an override can't reach the cloud on its own."
 msgstr "Cloud providers won't appear here until you pick one as the default model above - an override can't reach the cloud on its own."
 
-#: src/dictation/orb.tsx
-msgid "Cobalt"
-msgstr "Cobalt"
-
-#: src/dictation/orb.tsx
-msgid "Cobalt Halo"
-msgstr "Cobalt Halo"
-
-#: src/meeting-float/window.tsx
-msgid "Collapse live transcript"
-msgstr "Collapse live transcript"
-
 #: src/settings/dictation/index.tsx
 msgid "Collect and deliver when you stop"
 msgstr "Collect and deliver when you stop"
@@ -605,6 +801,10 @@ msgstr "Collect and deliver when you stop"
 #: src/settings/dictation/shortcut-recorder.tsx
 msgid "Combine at least one of Ctrl, Alt, Shift or Super with a key."
 msgstr "Combine at least one of Ctrl, Alt, Shift or Super with a key."
+
+#: src/main/home/index.tsx
+msgid "Coming up"
+msgstr "Coming up"
 
 #: src/task/resource-view.tsx
 msgid "comment"
@@ -622,17 +822,17 @@ msgstr "comments"
 msgid "Company"
 msgstr "Company"
 
-#: src/settings/general/account.tsx
-msgid "Compare Free and Pro before you sign in."
-msgstr "Compare Free and Pro before you sign in."
+#: src/settings/sync/index.tsx
+msgid "Compare the numbers shown on both devices."
+msgstr "Compare the numbers shown on both devices."
+
+#: src/settings/ai/llm/subscription-card.tsx
+msgid "Complete"
+msgstr "Complete"
 
 #: src/instruction/index.tsx
 msgid "Complete sign-in in your browser, then return to Notare."
 msgstr "Complete sign-in in your browser, then return to Notare."
-
-#: src/settings/general/account.tsx
-msgid "Complete the sign-in flow in your browser, then come back here if Notare does not reconnect automatically."
-msgstr "Complete the sign-in flow in your browser, then come back here if Notare does not reconnect automatically."
 
 #: src/instruction/index.tsx
 msgid "Complete your purchase"
@@ -643,15 +843,33 @@ msgstr "Complete your purchase"
 msgid "Configure"
 msgstr "Configure"
 
+#: src/settings/ai/llm/briefs.tsx
+msgid "Configure a local or cloud model above to enable automatic pre-meeting briefs."
+msgstr "Configure a local or cloud model above to enable automatic pre-meeting briefs."
+
 #: src/settings/ai/llm/configure.tsx
 #: src/settings/ai/stt/configure.tsx
 msgid "Configure Providers"
 msgstr "Configure Providers"
 
+#: src/settings/recipes/index.tsx
+msgid "Configure the title, scope, and prompt template for this recipe."
+msgstr "Configure the title, scope, and prompt template for this recipe."
+
 #: src/onboarding/folder-location.tsx
 #: src/session/components/note-input/transcript/renderer/speaker-assign.tsx
+#: src/settings/sync/index.tsx
 msgid "Confirm"
 msgstr "Confirm"
+
+#: src/settings/sync/index.tsx
+msgid "Confirm pairing"
+msgstr "Confirm pairing"
+
+#. placeholder {0}: deviceName || "the other device"
+#: src/settings/sync/index.tsx
+msgid "Confirm with {0}"
+msgstr "Confirm with {0}"
 
 #. placeholder {0}: config.displayName
 #. placeholder {0}: integration.displayName
@@ -659,6 +877,10 @@ msgstr "Confirm"
 #: src/settings/todo/provider-content.tsx
 msgid "Connect {0}"
 msgstr "Connect {0}"
+
+#: src/settings/gmail/index.tsx
+msgid "Connect Account"
+msgstr "Connect Account"
 
 #: src/onboarding/index.tsx
 msgid "Connect calendar"
@@ -668,26 +890,40 @@ msgstr "Connect calendar"
 msgid "Connect GitHub for private repos."
 msgstr "Connect GitHub for private repos."
 
+#: src/settings/gmail/index.tsx
+msgid "Connect your Google account to create follow-up email drafts directly in Gmail after meetings. This integration is separate from Google Calendar and uses its own OAuth client requesting only draft-creation permissions (<0>gmail.compose</0>). Notare never reads your inbox or sends emails automatically."
+msgstr "Connect your Google account to create follow-up email drafts directly in Gmail after meetings. This integration is separate from Google Calendar and uses its own OAuth client requesting only draft-creation permissions (<0>gmail.compose</0>). Notare never reads your inbox or sends emails automatically."
+
 #: src/instruction/index.tsx
 msgid "Connect your integration"
 msgstr "Connect your integration"
 
+#: src/calendar/components/google/content.tsx
 #: src/settings/ai/stt/select.tsx
 msgid "Connected"
 msgstr "Connected"
 
+#: src/calendar/components/google/content.tsx
+#: src/settings/gmail/index.tsx
+msgid "Connected Accounts"
+msgstr "Connected Accounts"
+
+#: src/settings/index.tsx
+msgid "Connected services"
+msgstr "Connected services"
+
+#: src/settings/gmail/index.tsx
+msgid "Connecting…"
+msgstr "Connecting…"
+
 #: src/sidebar/contacts.tsx
-#: src/sidebar/settings.tsx
-#: src/sidebar/surface-nav.tsx
+#: src/sidebar/index.tsx
 msgid "Contacts"
 msgstr "Contacts"
 
-#: src/sidebar/settings.tsx
-msgid "Context"
-msgstr "Context"
-
 #: src/onboarding/calendar.tsx
 #: src/onboarding/transcription.tsx
+#: src/settings/sync/index.tsx
 msgid "Continue"
 msgstr "Continue"
 
@@ -695,12 +931,17 @@ msgstr "Continue"
 msgid "Continuing without trial"
 msgstr "Continuing without trial"
 
+#: src/settings/mcp/index.tsx
+msgid "Copied"
+msgstr "Copied"
+
 #: src/settings/dictation/index.tsx
 #: src/settings/sync/index.tsx
 #: src/snippets/index.tsx
 msgid "Copied to clipboard"
 msgstr "Copied to clipboard"
 
+#: src/settings/mcp/index.tsx
 #: src/snippets/entry-row.tsx
 msgid "Copy"
 msgstr "Copy"
@@ -709,9 +950,17 @@ msgstr "Copy"
 msgid "Copy fingerprint"
 msgstr "Copy fingerprint"
 
+#: src/settings/mcp/index.tsx
+msgid "Copy JSON"
+msgstr "Copy JSON"
+
 #: src/session/components/note-input/header.tsx
 msgid "Copy latest live chunk"
 msgstr "Copy latest live chunk"
+
+#: src/settings/sync/index.tsx
+msgid "Copy link"
+msgstr "Copy link"
 
 #. placeholder {0}: shortcutHints.latest
 #. placeholder {1}: shortcutHints.full
@@ -735,13 +984,47 @@ msgstr "Corrupt"
 msgid "Could not connect."
 msgstr "Could not connect."
 
+#: src/settings/account/index.tsx
+msgid "Could not load the data directory."
+msgstr "Could not load the data directory."
+
+#: src/settings/account/index.tsx
+msgid "Could not load the notes folder."
+msgstr "Could not load the notes folder."
+
 #: src/onboarding/account/after-login.tsx
 msgid "Could not start trial"
 msgstr "Could not start trial"
 
+#: src/settings/sync/index.tsx
+msgid "Couldn't check for the other computer:"
+msgstr "Couldn't check for the other computer:"
+
+#: src/settings/dictation/index.tsx
+msgid "Couldn't clear dictation history"
+msgstr "Couldn't clear dictation history"
+
+#. placeholder {0}: clearSecret.error.message
+#: src/settings/webhook/index.tsx
+msgid "Couldn't clear the signing secret: {0}"
+msgstr "Couldn't clear the signing secret: {0}"
+
+#: src/settings/mcp/index.tsx
+#: src/settings/sync/index.tsx
+msgid "Couldn't copy to clipboard"
+msgstr "Couldn't copy to clipboard"
+
+#: src/settings/ai/llm/select.tsx
+msgid "Couldn't delete {name}"
+msgstr "Couldn't delete {name}"
+
 #: src/snippets/index.tsx
 msgid "Couldn't delete snippet"
 msgstr "Couldn't delete snippet"
+
+#: src/settings/ai/llm/select.tsx
+msgid "Couldn't download {name}"
+msgstr "Couldn't download {name}"
 
 #: src/snippets/index.tsx
 msgid "Couldn't insert text"
@@ -751,13 +1034,61 @@ msgstr "Couldn't insert text"
 msgid "Couldn't load history"
 msgstr "Couldn't load history"
 
+#. placeholder {0}: error.message
+#: src/settings/mcp/index.tsx
+msgid "Couldn't load MCP settings: {0}"
+msgstr "Couldn't load MCP settings: {0}"
+
+#. placeholder {0}: errorMessage(error)
+#: src/settings/sync/index.tsx
+msgid "Couldn't load sync status: {0}"
+msgstr "Couldn't load sync status: {0}"
+
+#. placeholder {0}: error.message
+#: src/settings/webhook/index.tsx
+msgid "Couldn't load webhook settings: {0}"
+msgstr "Couldn't load webhook settings: {0}"
+
+#: src/onboarding/final.tsx
+msgid "Couldn't open Notare. Please try again."
+msgstr "Couldn't open Notare. Please try again."
+
 #: src/dictation/host.tsx
 msgid "Couldn't paste the last dictation. Try again."
 msgstr "Couldn't paste the last dictation. Try again."
 
+#: src/main/home/index.tsx
+#: src/main/series/index.tsx
+msgid "Couldn't prepare the meeting note. Try again."
+msgstr "Couldn't prepare the meeting note. Try again."
+
+#. placeholder {0}: saveMutation.error.message
+#: src/settings/mcp/index.tsx
+msgid "Couldn't save MCP settings: {0}"
+msgstr "Couldn't save MCP settings: {0}"
+
 #: src/snippets/index.tsx
 msgid "Couldn't save snippet"
 msgstr "Couldn't save snippet"
+
+#. placeholder {0}: saveSecret.error.message
+#: src/settings/webhook/index.tsx
+msgid "Couldn't save the signing secret: {0}"
+msgstr "Couldn't save the signing secret: {0}"
+
+#. placeholder {0}: persist.error.message
+#: src/settings/webhook/index.tsx
+msgid "Couldn't save webhook settings: {0}"
+msgstr "Couldn't save webhook settings: {0}"
+
+#: src/session/components/note-input/raw.tsx
+msgid "Couldn't save your notes. Your latest changes are not saved yet."
+msgstr "Couldn't save your notes. Your latest changes are not saved yet."
+
+#. placeholder {0}: test.error.message
+#: src/settings/webhook/index.tsx
+msgid "Couldn't send the test event: {0}"
+msgstr "Couldn't send the test event: {0}"
 
 #: src/dictation/host.tsx
 msgid "Couldn't start dictation — the transcription engine is busy. If a recording is still transcribing, try again once it finishes."
@@ -781,9 +1112,18 @@ msgstr "Couldn't stop sync cleanly, so it's been turned back on: {0}"
 msgid "Couldn't update pin"
 msgstr "Couldn't update pin"
 
+#: src/main/action-items/index.tsx
+#: src/main/series/index.tsx
+msgid "Couldn't update the action item. Try again."
+msgstr "Couldn't update the action item. Try again."
+
 #: src/snippets/index.tsx
 msgid "Couldn't update the dictionary. Try again."
 msgstr "Couldn't update the dictionary. Try again."
+
+#: src/session/components/outer-header/overflow/schedule-followup.tsx
+msgid "Create a calendar event for the next meeting."
+msgstr "Create a calendar event for the next meeting."
 
 #: src/calendar/components/google/content.tsx
 msgid "Create a project in the Google Cloud console (any name, it's free)."
@@ -797,9 +1137,29 @@ msgstr "Create template"
 msgid "Created"
 msgstr "Created"
 
+#: src/session/components/outer-header/overflow/schedule-followup.tsx
+msgid "Creating event…"
+msgstr "Creating event…"
+
+#: src/settings/ai/shared/index.tsx
+msgid "Credentials stored in system keychain"
+msgstr "Credentials stored in system keychain"
+
+#: src/main/series/index.tsx
+msgid "Current"
+msgstr "Current"
+
+#: src/main/series/index.tsx
+msgid "Current meeting"
+msgstr "Current meeting"
+
 #: src/settings/general/app-settings.tsx
 msgid "Current version"
 msgstr "Current version"
+
+#: src/settings/mcp/index.tsx
+msgid "Cursor (HTTP SSE transport)"
+msgstr "Cursor (HTTP SSE transport)"
 
 #: src/settings/ai/stt/select.tsx
 msgid "Custom model identifier"
@@ -809,25 +1169,43 @@ msgstr "Custom model identifier"
 msgid "Dark"
 msgstr "Dark"
 
+#: src/settings/account/index.tsx
+msgid "Data controls"
+msgstr "Data controls"
+
+#: src/session/components/outer-header/overflow/schedule-followup.tsx
+msgid "Date & time"
+msgstr "Date & time"
+
 #: src/session/components/outer-header/metadata/date.tsx
 msgid "Date and time are required"
 msgstr "Date and time are required"
 
+#: src/session/meeting-detail.tsx
+msgid "Decision"
+msgstr "Decision"
+
+#: src/main/series/index.tsx
+msgid "Decision made"
+msgstr "Decision made"
+
+#: src/session/meeting-detail.tsx
+msgid "Decisions"
+msgstr "Decisions"
+
+#: src/session/components/note-input/header.tsx
 #: src/session/components/outer-header/overflow/delete.tsx
 #: src/settings/ai/llm/select.tsx
+#: src/settings/recipes/index.tsx
 #: src/snippets/entry-row.tsx
 #: src/templates/sections-editor.tsx
 #: src/templates/template-form.tsx
 msgid "Delete"
 msgstr "Delete"
 
-#: src/sidebar/timeline/item.tsx
-msgid "Delete All Recurring Events"
-msgstr "Delete All Recurring Events"
-
-#: src/sidebar/timeline/item.tsx
-msgid "Delete Event"
-msgstr "Delete Event"
+#: src/settings/ai/llm/select.tsx
+msgid "Delete {name}? You'll need to download it again to use it."
+msgstr "Delete {name}? You'll need to download it again to use it."
 
 #: src/trash/index.tsx
 msgid "Delete forever"
@@ -837,6 +1215,7 @@ msgstr "Delete forever"
 msgid "Delete history entry"
 msgstr "Delete history entry"
 
+#: src/settings/ai/llm/select.tsx
 #: src/settings/ai/stt/select.tsx
 msgid "Delete model"
 msgstr "Delete model"
@@ -845,6 +1224,11 @@ msgstr "Delete model"
 msgid "Delete Note"
 msgstr "Delete Note"
 
+#: src/settings/recipes/index.tsx
+msgid "Delete recipe"
+msgstr "Delete recipe"
+
+#: src/session/components/note-input/header.tsx
 #: src/session/components/outer-header/overflow/delete.tsx
 msgid "Delete recording"
 msgstr "Delete recording"
@@ -853,13 +1237,13 @@ msgstr "Delete recording"
 msgid "Delete Selected ({sessionCount})"
 msgstr "Delete Selected ({sessionCount})"
 
-#: src/sidebar/timeline/item.tsx
-msgid "Delete This Event"
-msgstr "Delete This Event"
-
 #: src/trash/index.tsx
 msgid "Delete this note forever?"
 msgstr "Delete this note forever?"
+
+#: src/session/components/note-input/header.tsx
+msgid "Delete this recording? The audio file will be permanently deleted. This can't be undone."
+msgstr "Delete this recording? The audio file will be permanently deleted. This can't be undone."
 
 #. placeholder {0}: format(deletedDate, "PPP p")
 #: src/trash/index.tsx
@@ -875,6 +1259,18 @@ msgstr "Deleting..."
 msgid "Describe the template purpose..."
 msgstr "Describe the template purpose..."
 
+#: src/session/components/outer-header/overflow/schedule-followup.tsx
+msgid "Description"
+msgstr "Description"
+
+#: src/settings/ai/llm/configure.tsx
+msgid "Detect"
+msgstr "Detect"
+
+#: src/settings/ai/llm/configure.tsx
+msgid "Detecting…"
+msgstr "Detecting…"
+
 #: src/settings/general/notification.tsx
 msgid "Detection delay"
 msgstr "Detection delay"
@@ -884,11 +1280,18 @@ msgid "Device label"
 msgstr "Device label"
 
 #: src/settings/sync/index.tsx
+msgid "Device paired"
+msgstr "Device paired"
+
+#: src/settings/sync/index.tsx
+msgid "Device sync is a preview. It keeps your notes in sync between your own computers using encrypted peer-to-peer connections, without a Notare account. Every computer you pair must run Notare 0.6.8 or later."
+msgstr "Device sync is a preview. It keeps your notes in sync between your own computers using encrypted peer-to-peer connections, without a Notare account. Every computer you pair must run Notare 0.6.8 or later."
+
+#: src/settings/sync/index.tsx
 msgid "Device sync isn't available in this build"
 msgstr "Device sync isn't available in this build"
 
 #: src/settings/sync/index.tsx
-#: src/sidebar/settings.tsx
 msgid "Devices"
 msgstr "Devices"
 
@@ -897,7 +1300,6 @@ msgid "Dictate in any language, insert the text in {targetLabel}. Requires AI cl
 msgstr "Dictate in any language, insert the text in {targetLabel}. Requires AI cleanup's language model; falls back to normal cleanup when no model is available."
 
 #: src/settings/dictation/index.tsx
-#: src/sidebar/settings.tsx
 #: src/snippets/entry-row.tsx
 msgid "Dictation"
 msgstr "Dictation"
@@ -927,13 +1329,27 @@ msgstr "Direct device-to-device sync isn't included in this build of Notare."
 msgid "Discarded"
 msgstr "Discarded"
 
+#: src/calendar/components/google/content.tsx
+#: src/settings/gmail/index.tsx
 #: src/settings/todo/provider-content.tsx
 msgid "Disconnect"
 msgstr "Disconnect"
 
+#: src/calendar/components/google/content.tsx
+msgid "Disconnect & remove client"
+msgstr "Disconnect & remove client"
+
+#: src/calendar/components/google/content.tsx
+msgid "Disconnect all"
+msgstr "Disconnect all"
+
 #: src/settings/todo/github.tsx
 msgid "Disconnect private repo access."
 msgstr "Disconnect private repo access."
+
+#: src/calendar/components/google/content.tsx
+msgid "Display Google Calendar events on the main calendar view"
+msgstr "Display Google Calendar events on the main calendar view"
 
 #: src/settings/general/storage/notes-location.tsx
 msgid "Don't move"
@@ -946,6 +1362,16 @@ msgstr "Don't save"
 #: src/settings/general/notification.tsx
 msgid "Don't show notifications when Do-Not-Disturb is enabled on your system"
 msgstr "Don't show notifications when Do-Not-Disturb is enabled on your system"
+
+#: src/main/action-items/index.tsx
+#: src/settings/account/index.tsx
+msgid "Done"
+msgstr "Done"
+
+#. placeholder {0}: doneItems.length
+#: src/main/action-items/index.tsx
+msgid "Done ({0})"
+msgstr "Done ({0})"
 
 #: src/onboarding/transcription.tsx
 #: src/settings/ai/llm/select.tsx
@@ -999,14 +1425,32 @@ msgstr "Downloading…"
 msgid "Downloading… {0}%"
 msgstr "Downloading… {0}%"
 
+#: src/session/components/outer-header/overflow/followup.tsx
+msgid "Drafting email…"
+msgstr "Drafting email…"
+
+#. placeholder {0}: dueDate && isValid(dueDate) ? format(dueDate, "MMM d") : item.due_at
+#: src/main/action-items/index.tsx
+msgid "Due {0}"
+msgstr "Due {0}"
+
 #: src/templates/details.tsx
 #: src/templates/template-form.tsx
 msgid "Duplicate"
 msgstr "Duplicate"
 
+#: src/settings/recipes/index.tsx
+msgid "Duplicate recipe"
+msgstr "Duplicate recipe"
+
 #: src/session/components/outer-header/overflow/export-modal.tsx
+#: src/session/components/outer-header/overflow/schedule-followup.tsx
 msgid "Duration"
 msgstr "Duration"
+
+#: src/settings/recipes/index.tsx
+msgid "e.g. Action items, Executive summary..."
+msgstr "e.g. Action items, Executive summary..."
 
 #: src/snippets/entry-row.tsx
 msgid "Edit"
@@ -1019,6 +1463,10 @@ msgstr "Edit {label}"
 #: src/session/components/outer-header/metadata/date.tsx
 msgid "Edit date"
 msgstr "Edit date"
+
+#: src/settings/recipes/index.tsx
+msgid "Edit recipe"
+msgstr "Edit recipe"
 
 #: src/settings/personalization/dictionary-settings.tsx
 msgid "Edit replacement text"
@@ -1039,10 +1487,6 @@ msgstr "Eligible for free trial"
 #: src/contacts/details.tsx
 msgid "Email"
 msgstr "Email"
-
-#: src/dictation/orb.tsx
-msgid "Ember"
-msgstr "Ember"
 
 #: src/templates/template-icon-picker.tsx
 msgid "Emojis"
@@ -1066,8 +1510,12 @@ msgid "Enable a local or cloud model"
 msgstr "Enable a local or cloud model"
 
 #: src/settings/sync/index.tsx
-msgid "Enable device sync (experimental)"
-msgstr "Enable device sync (experimental)"
+msgid "Enable device sync"
+msgstr "Enable device sync"
+
+#: src/settings/mcp/index.tsx
+msgid "Enable MCP Server"
+msgstr "Enable MCP Server"
 
 #: src/calendar/components/google/content.tsx
 msgid "Enable the Google Calendar API for that project."
@@ -1102,6 +1550,7 @@ msgid "Enter a valid 52-character fingerprint"
 msgstr "Enter a valid 52-character fingerprint"
 
 #: src/session/components/outer-header/metadata/date.tsx
+#: src/session/components/outer-header/overflow/schedule-followup.tsx
 msgid "Enter a valid date and time"
 msgstr "Enter a valid date and time"
 
@@ -1109,13 +1558,9 @@ msgstr "Enter a valid date and time"
 msgid "Enter template title"
 msgstr "Enter template title"
 
-#: src/settings/ai/shared/index.tsx
-msgid "Enter your API key"
-msgstr "Enter your API key"
-
-#: src/settings/ai/shared/index.tsx
-msgid "Enter your API key (optional)"
-msgstr "Enter your API key (optional)"
+#: src/settings/recipes/index.tsx
+msgid "Enter the instruction prompt for the model... (Use {{selection}} to insert selected text)"
+msgstr "Enter the instruction prompt for the model... (Use {{selection}} to insert selected text)"
 
 #: src/calendar/components/ics/content.tsx
 msgid "event"
@@ -1133,6 +1578,19 @@ msgstr "events"
 msgid "Events to send"
 msgstr "Events to send"
 
+#: src/settings/mcp/index.tsx
+msgid "Every client set up with the current token will stop connecting until you give it the new one."
+msgstr "Every client set up with the current token will stop connecting until you give it the new one."
+
+#: src/main/home/index.tsx
+#: src/session/meeting-detail.tsx
+msgid "Every two weeks"
+msgstr "Every two weeks"
+
+#: src/chat/components/scope-selector.tsx
+msgid "Everything"
+msgstr "Everything"
+
 #: src/settings/personalization/index.tsx
 msgid "Example: Start with a two-sentence overview, then list decisions and action items with owners. Do not use headings."
 msgstr "Example: Start with a two-sentence overview, then list decisions and action items with owners. Do not use headings."
@@ -1141,9 +1599,10 @@ msgstr "Example: Start with a two-sentence overview, then list decisions and act
 msgid "Exclude apps from detection"
 msgstr "Exclude apps from detection"
 
-#: src/meeting-float/window.tsx
-msgid "Expand live transcript"
-msgstr "Expand live transcript"
+#. placeholder {0}: formatCountdown(secondsRemaining)
+#: src/settings/sync/index.tsx
+msgid "Expires in {0}"
+msgstr "Expires in {0}"
 
 #: src/session/components/outer-header/overflow/export-modal.tsx
 #: src/session/components/outer-header/overflow/index.tsx
@@ -1159,6 +1618,10 @@ msgstr "Export failed: {exportError}"
 msgid "Exporting..."
 msgstr "Exporting..."
 
+#: src/settings/mcp/index.tsx
+msgid "Expose a read-only streamable HTTP MCP server inside Notare on loopback (<0>127.0.0.1</0>) so external AI clients (like Claude Desktop, Cursor, or CLI agents) can query meetings, summaries, notes, transcripts, recipes, and daily notes."
+msgstr "Expose a read-only streamable HTTP MCP server inside Notare on loopback (<0>127.0.0.1</0>) so external AI clients (like Claude Desktop, Cursor, or CLI agents) can query meetings, summaries, notes, transcripts, recipes, and daily notes."
+
 #: src/session/components/action-items/index.tsx
 msgid "Extract action items"
 msgstr "Extract action items"
@@ -1166,6 +1629,14 @@ msgstr "Extract action items"
 #: src/session/components/action-items/index.tsx
 msgid "Extraction failed. Please try again."
 msgstr "Extraction failed. Please try again."
+
+#: src/session/components/note-input/transcript/renderer/speaker-assign.tsx
+msgid "Failed to assign speaker"
+msgstr "Failed to assign speaker"
+
+#: src/session/components/note-input/header.tsx
+msgid "Failed to delete recording"
+msgstr "Failed to delete recording"
 
 #: src/calendar/components/ics/content.tsx
 msgid "Failed to load imported calendar files"
@@ -1182,6 +1653,10 @@ msgstr "Failed to load issue"
 #: src/task/resource-view.tsx
 msgid "Failed to load pull request"
 msgstr "Failed to load pull request"
+
+#: src/settings/ai/shared/index.tsx
+msgid "Failed to save"
+msgstr "Failed to save"
 
 #: src/settings/ai/stt/shared.tsx
 msgid "Fast"
@@ -1203,14 +1678,18 @@ msgstr "Favorite template"
 msgid "File format"
 msgstr "File format"
 
+#: src/main/action-items/index.tsx
+msgid "Filter action items"
+msgstr "Filter action items"
+
+#: src/main/meetings/index.tsx
+msgid "Filter meetings"
+msgstr "Filter meetings"
+
 #. placeholder {0}: (config.filterLabel ?? "repository").toLowerCase()
 #: src/settings/todo/provider-content.tsx
 msgid "Filter synced items by {0}."
 msgstr "Filter synced items by {0}."
-
-#: src/shared/open-note-dialog.tsx
-msgid "Find a note..."
-msgstr "Find a note..."
 
 #: src/search/page/index.tsx
 msgid "Find anything across your notes and transcripts — by keyword or by meaning."
@@ -1220,10 +1699,6 @@ msgstr "Find anything across your notes and transcripts — by keyword or by mea
 msgid "Finish checkout in your browser, then return to Notare."
 msgstr "Finish checkout in your browser, then return to Notare."
 
-#: src/settings/general/account.tsx
-msgid "Finish sign-in"
-msgstr "Finish sign-in"
-
 #: src/dictation/host.tsx
 msgid "Finish the current dictation before pasting the last one."
 msgstr "Finish the current dictation before pasting the last one."
@@ -1231,6 +1706,10 @@ msgstr "Finish the current dictation before pasting the last one."
 #: src/snippets/index.tsx
 msgid "Finished dictations show up here so you can find, reuse and pin them later."
 msgstr "Finished dictations show up here so you can find, reuse and pin them later."
+
+#: src/dictation/window.tsx
+msgid "Finishing dictation"
+msgstr "Finishing dictation"
 
 #: src/settings/webhook/index.tsx
 msgid "Fires when a note's action items change."
@@ -1248,17 +1727,21 @@ msgstr "First day of the week in the calendar view"
 msgid "Fix punctuation and remove fillers and false starts with your configured AI model. Falls back to basic cleanup when no model is available."
 msgstr "Fix punctuation and remove fillers and false starts with your configured AI model. Falls back to basic cleanup when no model is available."
 
+#: src/settings/ai/shared/index.tsx
+msgid "Fix the highlighted fields before saving"
+msgstr "Fix the highlighted fields before saving"
+
 #: src/templates/template-icon-picker.tsx
 msgid "Flags"
 msgstr "Flags"
 
-#: src/chat/components/toolbar-controls.tsx
-msgid "Float chat"
-msgstr "Float chat"
+#: src/session/components/outer-header/overflow/followup.tsx
+msgid "Follow-up email"
+msgstr "Follow-up email"
 
-#: src/settings/general/app-settings.tsx
-msgid "Floating bar look"
-msgstr "Floating bar look"
+#: src/session/components/outer-header/overflow/schedule-followup.tsx
+msgid "Follow-up scheduled"
+msgstr "Follow-up scheduled"
 
 #: src/templates/template-icon-picker.tsx
 msgid "Food & Drink"
@@ -1268,25 +1751,53 @@ msgstr "Food & Drink"
 msgid "For enabled notifications"
 msgstr "For enabled notifications"
 
+#: src/settings/ai/stt/index.tsx
+msgid "For live notes, try Whisper Small or Large Turbo. For a quality-first final pass, download Whisper Large v3 (Multilingual, Q5), about 1 GB. It runs locally with Metal on Apple Silicon, but uses more memory and takes longer than Turbo. Keep the recording for the final pass."
+msgstr "For live notes, try Whisper Small or Large Turbo. For a quality-first final pass, download Whisper Large v3 (Multilingual, Q5), about 1 GB. It runs locally with Metal on Apple Silicon, but uses more memory and takes longer than Turbo. Keep the recording for the final pass."
+
 #: src/settings/general/storage/index.tsx
 msgid "Forever"
 msgstr "Forever"
-
-#: src/settings/general/account.tsx
-msgid "Free"
-msgstr "Free"
 
 #: src/templates/template-icon-picker.tsx
 msgid "Frequently used"
 msgstr "Frequently used"
 
+#: src/sidebar/calendar.tsx
+msgid "Fri"
+msgstr "Fri"
+
+#. placeholder {0}: formatDateShort(item.source_started_at)
+#: src/main/series/index.tsx
+msgid "from {0}"
+msgstr "from {0}"
+
+#: src/main/action-items/index.tsx
+msgid "from {sourceDateFormatted} · {sourceTitle}"
+msgstr "from {sourceDateFormatted} · {sourceTitle}"
+
 #: src/calendar/components/google/content.tsx
+#: src/calendar/components/outlook/content.tsx
 msgid "Full setup guide"
 msgstr "Full setup guide"
 
+#: src/settings/ai/llm/configure.tsx
+msgid "Gateway found, but requires authentication. Run <0>omp auth-gateway token</0> to print your bearer token."
+msgstr "Gateway found, but requires authentication. Run <0>omp auth-gateway token</0> to print your bearer token."
+
+#: src/settings/index.tsx
+#: src/shared/command-palette/index.tsx
 #: src/sidebar/settings.tsx
-msgid "General"
-msgstr "General"
+msgid "General & System"
+msgstr "General & System"
+
+#: src/settings/sync/index.tsx
+msgid "Generate a new code"
+msgstr "Generate a new code"
+
+#: src/settings/ai/llm/briefs.tsx
+msgid "Generate pre-meeting briefs"
+msgstr "Generate pre-meeting briefs"
 
 #: src/session/components/note-input/enhanced/streaming.tsx
 #: src/session/components/title-input.tsx
@@ -1296,10 +1807,6 @@ msgstr "Generating title..."
 #: src/settings/general/notification.tsx
 msgid "Get notified 5 minutes before calendar events start"
 msgstr "Get notified 5 minutes before calendar events start"
-
-#: src/settings/general/account.tsx
-msgid "Get started"
-msgstr "Get started"
 
 #: src/onboarding/account/before-login.tsx
 msgid "Get started for free"
@@ -1312,6 +1819,14 @@ msgstr "Global shortcut that re-pastes your most recent dictation at the cursor,
 #: src/settings/dictation/shortcut-recorder.tsx
 msgid "Global shortcut that starts or stops dictation. Click the combo, then press the keys you want - at least one of Ctrl, Alt, Shift or Super plus a key."
 msgstr "Global shortcut that starts or stops dictation. Click the combo, then press the keys you want - at least one of Ctrl, Alt, Shift or Super plus a key."
+
+#: src/settings/gmail/index.tsx
+msgid "Gmail (beta)"
+msgstr "Gmail (beta)"
+
+#: src/settings/gmail/index.tsx
+msgid "Gmail OAuth client not configured in this build"
+msgstr "Gmail OAuth client not configured in this build"
 
 #: src/sidebar/timeline/index.tsx
 msgid "Go back to now"
@@ -1337,6 +1852,10 @@ msgstr "Go to previous section"
 msgid "Go to recent"
 msgstr "Go to recent"
 
+#: src/calendar/components/outlook/content.tsx
+msgid "Go to the Microsoft Entra admin center or Azure Portal → App registrations → New registration."
+msgstr "Go to the Microsoft Entra admin center or Azure Portal → App registrations → New registration."
+
 #: src/settings/ai/stt/shared.tsx
 msgid "Good accuracy at a moderate speed."
 msgstr "Good accuracy at a moderate speed."
@@ -1344,10 +1863,6 @@ msgstr "Good accuracy at a moderate speed."
 #: src/settings/dictation/index.tsx
 msgid "Grant access"
 msgstr "Grant access"
-
-#: src/dictation/orb.tsx
-msgid "Halo"
-msgstr "Halo"
 
 #: src/calendar/components/apple/permission.tsx
 msgid "Having trouble?"
@@ -1361,6 +1876,26 @@ msgstr "Help Notare listen to others"
 msgid "Help Notare listen to you"
 msgstr "Help Notare listen to you"
 
+#: src/calendar/components/sidebar.tsx
+msgid "Hidden providers: {names}"
+msgstr "Hidden providers: {names}"
+
+#: src/calendar/use-hide-series.ts
+msgid "Hide"
+msgstr "Hide"
+
+#. placeholder {0}: provider.displayName
+#: src/calendar/components/sidebar.tsx
+msgid "Hide {0}"
+msgstr "Hide {0}"
+
+#: src/calendar/components/event-chip.tsx
+#: src/calendar/components/week-view.tsx
+#: src/sidebar/calendar.tsx
+#: src/sidebar/timeline/item.tsx
+msgid "Hide all recurring events"
+msgstr "Hide all recurring events"
+
 #: src/meeting-float/window.tsx
 msgid "Hide captions"
 msgstr "Hide captions"
@@ -1369,9 +1904,31 @@ msgstr "Hide captions"
 msgid "Hide Deleted Events"
 msgstr "Hide Deleted Events"
 
-#: src/calendar/components/google/content.tsx
+#: src/calendar/components/event-chip.tsx
+#: src/calendar/components/week-view.tsx
+#: src/sidebar/calendar.tsx
+#: src/sidebar/timeline/item.tsx
+msgid "Hide event"
+msgstr "Hide event"
+
+#: src/calendar/use-hide-series.ts
+msgid "Hide every event in this recurring series? They stay in your calendar and are only hidden in Notare."
+msgstr "Hide every event in this recurring series? They stay in your calendar and are only hidden in Notare."
+
+#: src/calendar/use-hide-series.ts
+msgid "Hide recurring events"
+msgstr "Hide recurring events"
+
+#: src/calendar/components/outlook/content.tsx
 msgid "Hide setup steps"
 msgstr "Hide setup steps"
+
+#: src/calendar/components/event-chip.tsx
+#: src/calendar/components/week-view.tsx
+#: src/sidebar/calendar.tsx
+#: src/sidebar/timeline/item.tsx
+msgid "Hide this event"
+msgstr "Hide this event"
 
 #: src/session/components/action-items/index.tsx
 msgid "High"
@@ -1385,6 +1942,14 @@ msgstr "High confidence"
 msgid "Highest accuracy; needs the most compute."
 msgstr "Highest accuracy; needs the most compute."
 
+#: src/settings/ai/stt/index.tsx
+msgid "Hindi and Hinglish on Mac"
+msgstr "Hindi and Hinglish on Mac"
+
+#: src/settings/ai/stt/index.tsx
+msgid "Hinglish lets Whisper detect Hindi and English per audio chunk. Hindi text may be written in Devanagari; Romanized Hindi is not guaranteed."
+msgstr "Hinglish lets Whisper detect Hindi and English per audio chunk. Hindi text may be written in Devanagari; Romanized Hindi is not guaranteed."
+
 #: src/settings/dictation/index.tsx
 msgid "History"
 msgstr "History"
@@ -1397,9 +1962,21 @@ msgstr "Hold the dictation shortcut to talk; release to stop and deliver."
 msgid "Hold to talk"
 msgstr "Hold to talk"
 
+#: src/sidebar/index.tsx
+msgid "Home"
+msgstr "Home"
+
 #: src/calendar/components/google/content.tsx
 msgid "How do I get this file?"
 msgstr "How do I get this file?"
+
+#: src/calendar/components/outlook/content.tsx
+msgid "How do I register an app?"
+msgstr "How do I register an app?"
+
+#: src/settings/ai/llm/briefs.tsx
+msgid "How far in advance to generate briefs before events start."
+msgstr "How far in advance to generate briefs before events start."
 
 #: src/settings/general/notification.tsx
 msgid "How long the mic must be active before triggering"
@@ -1409,13 +1986,21 @@ msgstr "How long the mic must be active before triggering"
 msgid "Human"
 msgstr "Human"
 
+#: src/settings/ai/shared/index.tsx
+msgid "ℹ Status: Ready · Keychain protected"
+msgstr "ℹ Status: Ready · Keychain protected"
+
+#: src/settings/ai/llm/disclosure-modal.tsx
+msgid "I Understand and Accept"
+msgstr "I Understand and Accept"
+
 #: src/templates/template-icon-picker.tsx
 msgid "Icons"
 msgstr "Icons"
 
-#: src/settings/general/account.tsx
-msgid "If the browser does not reopen Notare, use the paste-link fallback in the sign-in instruction window."
-msgstr "If the browser does not reopen Notare, use the paste-link fallback in the sign-in instruction window."
+#: src/settings/ai/llm/subscription-card.tsx
+msgid "If the automatic callback did not complete, paste the authorization code from your browser below:"
+msgstr "If the automatic callback did not complete, paste the authorization code from your browser below:"
 
 #: src/calendar/components/google/content.tsx
 msgid "If you see redirect URI / JavaScript origin fields, you picked Web — choose Desktop app instead."
@@ -1469,22 +2054,35 @@ msgstr "Insert below"
 msgid "Installed"
 msgstr "Installed"
 
+#: src/settings/index.tsx
+#: src/shared/command-palette/index.tsx
 #: src/sidebar/settings.tsx
-msgid "Integrations"
-msgstr "Integrations"
+msgid "Integrations & Sync"
+msgstr "Integrations & Sync"
 
 #: src/settings/ai/llm/index.tsx
-#: src/sidebar/settings.tsx
 msgid "Intelligence"
 msgstr "Intelligence"
+
+#: src/settings/sync/index.tsx
+msgid "It stays off until you turn it on below. Removing a paired device is permanent: it can't reconnect with an old link and has to be paired again from scratch."
+msgstr "It stays off until you turn it on below. Removing a paired device is permanent: it can't reconnect with an old link and has to be paired again from scratch."
 
 #: src/contacts/details.tsx
 msgid "Job Title"
 msgstr "Job Title"
 
+#: src/settings/sync/index.tsx
+msgid "Join"
+msgstr "Join"
+
 #: src/session/components/outer-header/index.tsx
 msgid "Join & record"
 msgstr "Join & record"
+
+#: src/settings/sync/index.tsx
+msgid "Join from the other computer's link"
+msgstr "Join from the other computer's link"
 
 #: src/session/components/outer-header/index.tsx
 msgid "Join meeting and record"
@@ -1526,6 +2124,10 @@ msgstr "Keep the transcript exactly as recognized."
 msgid "Keeps the microphone open while idle so dictation starts instantly. Your system may show the mic-in-use indicator the whole time."
 msgstr "Keeps the microphone open while idle so dictation starts instantly. Your system may show the mic-in-use indicator the whole time."
 
+#: src/settings/ai/shared/index.tsx
+msgid "Keychain protected"
+msgstr "Keychain protected"
+
 #: src/settings/sync/index.tsx
 msgid "Label (optional), e.g. \"Work laptop\""
 msgstr "Label (optional), e.g. \"Work laptop\""
@@ -1538,15 +2140,22 @@ msgstr "Language & Region"
 msgid "Language for summaries, chats, and AI-generated responses"
 msgstr "Language for summaries, chats, and AI-generated responses"
 
+#: src/settings/index.tsx
+msgid "Language models"
+msgstr "Language models"
+
 #. placeholder {0}: formatDistanceToNow(new Date(peer.lastSeen * 1000), { addSuffix: true })
 #: src/settings/sync/index.tsx
 msgid "Last seen {0}"
 msgstr "Last seen {0}"
 
-#. placeholder {0}: formatDistanceToNow(new Date(status.lastSyncAtMs), { addSuffix: true })
-#: src/settings/sync/index.tsx
-msgid "Last synced {0}"
-msgstr "Last synced {0}"
+#: src/main/meetings/index.tsx
+msgid "Last week"
+msgstr "Last week"
+
+#: src/main/home/index.tsx
+msgid "Later this week"
+msgstr "Later this week"
 
 #: src/session/components/note-input/header.tsx
 #: src/stt/useLiveTranscriptCopyShortcuts.ts
@@ -1557,13 +2166,25 @@ msgstr "Latest transcript chunk copied"
 msgid "Learn how to fix this"
 msgstr "Learn how to fix this"
 
+#: src/settings/account/index.tsx
+msgid "Learn which local files to back up before a manual reset. No files are deleted by this action."
+msgstr "Learn which local files to back up before a manual reset. No files are deleted by this action."
+
 #: src/settings/general/storage/legacy-cleanup.tsx
 msgid "Legacy JSON and Markdown files were removed"
 msgstr "Legacy JSON and Markdown files were removed"
 
+#: src/sidebar/index.tsx
+msgid "Library"
+msgstr "Library"
+
 #: src/settings/general/theme.tsx
 msgid "Light"
 msgstr "Light"
+
+#: src/settings/sync/index.tsx
+msgid "Link copied"
+msgstr "Link copied"
 
 #: src/contacts/details.tsx
 msgid "LinkedIn"
@@ -1572,6 +2193,10 @@ msgstr "LinkedIn"
 #: src/meeting-float/window.tsx
 msgid "Listening..."
 msgstr "Listening..."
+
+#: src/settings/mcp/index.tsx
+msgid "Listens on loopback only. Requires bearer token authentication."
+msgstr "Listens on loopback only. Requires bearer token authentication."
 
 #: src/settings/ai/stt/select.tsx
 msgid "Live"
@@ -1607,10 +2232,30 @@ msgstr "Loading available models…"
 msgid "Loading calendars..."
 msgstr "Loading calendars..."
 
+#: src/settings/account/index.tsx
+msgid "Loading data directory…"
+msgstr "Loading data directory…"
+
+#: src/settings/gmail/index.tsx
+msgid "Loading Gmail settings"
+msgstr "Loading Gmail settings"
+
+#: src/settings/mcp/index.tsx
+msgid "Loading MCP settings..."
+msgstr "Loading MCP settings..."
+
 #: src/settings/ai/shared/model-combobox.tsx
 #: src/settings/ai/stt/select.tsx
 msgid "Loading models..."
 msgstr "Loading models..."
+
+#: src/settings/account/index.tsx
+msgid "Loading notes folder…"
+msgstr "Loading notes folder…"
+
+#: src/settings/recipes/index.tsx
+msgid "Loading recipes..."
+msgstr "Loading recipes..."
 
 #: src/settings/sync/index.tsx
 msgid "Loading sync status"
@@ -1626,9 +2271,25 @@ msgstr "Loading..."
 msgid "Loading…"
 msgstr "Loading…"
 
+#: src/settings/account/index.tsx
+msgid "Local application data on this device"
+msgstr "Local application data on this device"
+
+#: src/settings/index.tsx
+msgid "Local integrations"
+msgstr "Local integrations"
+
 #: src/settings/ai/llm/select.tsx
 msgid "Local models"
 msgstr "Local models"
+
+#: src/settings/account/index.tsx
+msgid "Local profile"
+msgstr "Local profile"
+
+#: src/settings/index.tsx
+msgid "Local system"
+msgstr "Local system"
 
 #: src/settings/ai/llm/routing.tsx
 msgid "Local-first: Notare prefers a local model (Ollama or LM Studio) and only uses a cloud provider when you explicitly select one above."
@@ -1650,17 +2311,25 @@ msgstr "Low confidence"
 msgid "Main language"
 msgstr "Main language"
 
+#: src/settings/sync/index.tsx
+msgid "Make sure this code matches on both devices."
+msgstr "Make sure this code matches on both devices."
+
 #: src/onboarding/permissions.tsx
 msgid "Manage"
 msgstr "Manage"
 
-#: src/settings/general/account.tsx
-msgid "Manage billing"
-msgstr "Manage billing"
+#: src/sidebar/calendar.tsx
+msgid "Manage calendars"
+msgstr "Manage calendars"
 
 #: src/settings/general/app-settings.tsx
 msgid "Manual"
 msgstr "Manual"
+
+#: src/settings/account/index.tsx
+msgid "Manual reset help"
+msgstr "Manual reset help"
 
 #: src/settings/personalization/dictionary-settings.tsx
 msgid "Mappings fix recurring misrecognitions in your dictated text — \"far eye\" always becomes \"FarEye\". Flat terms just bias the recognizer toward names or jargon while you speak, without rewriting anything."
@@ -1691,7 +2360,15 @@ msgstr "Medium confidence"
 msgid "Meeting"
 msgstr "Meeting"
 
+#: src/session/meeting-detail.tsx
+msgid "meetings"
+msgstr "meetings"
+
+#: src/main/meetings/index.tsx
+#: src/session/index.tsx
 #: src/settings/general/app-settings.tsx
+#: src/shared/command-palette/index.tsx
+#: src/sidebar/index.tsx
 msgid "Meetings"
 msgstr "Meetings"
 
@@ -1718,6 +2395,10 @@ msgstr "Merged"
 #: src/session/components/outer-header/overflow/export-modal.tsx
 msgid "Metadata"
 msgstr "Metadata"
+
+#: src/settings/ai/llm/select.tsx
+msgid "Metal GPU offload (macOS)"
+msgstr "Metal GPU offload (macOS)"
 
 #: src/onboarding/permissions.tsx
 #: src/settings/general/app-settings.tsx
@@ -1749,6 +2430,14 @@ msgstr "Migration needs attention"
 msgid "Migration status unavailable"
 msgstr "Migration status unavailable"
 
+#: src/main/action-items/index.tsx
+msgid "Mine"
+msgstr "Mine"
+
+#: src/sidebar/calendar.tsx
+msgid "Mini calendar"
+msgstr "Mini calendar"
+
 #: src/settings/dictation/index.tsx
 msgid "Model"
 msgstr "Model"
@@ -1757,13 +2446,22 @@ msgstr "Model"
 msgid "Model being used"
 msgstr "Model being used"
 
+#: src/settings/mcp/index.tsx
+msgid "Model Context Protocol (MCP)"
+msgstr "Model Context Protocol (MCP)"
+
+#: src/sidebar/calendar.tsx
+msgid "Mon"
+msgstr "Mon"
+
 #: src/settings/general/week-start.tsx
 msgid "Monday"
 msgstr "Monday"
 
-#: src/dictation/orb.tsx
-msgid "Mono"
-msgstr "Mono"
+#: src/main/home/index.tsx
+#: src/session/meeting-detail.tsx
+msgid "Monthly"
+msgstr "Monthly"
 
 #: src/session/components/floating/options-menu.tsx
 msgid "More options"
@@ -1793,6 +2491,10 @@ msgstr "Move up"
 msgid "Moving..."
 msgstr "Moving..."
 
+#: src/settings/recipes/index.tsx
+msgid "Multi-meeting"
+msgstr "Multi-meeting"
+
 #: src/settings/ai/stt/shared.tsx
 msgid "Multilingual"
 msgstr "Multilingual"
@@ -1802,6 +2504,10 @@ msgstr "Multilingual"
 msgid "Name"
 msgstr "Name"
 
+#: src/calendar/components/outlook/content.tsx
+msgid "Name: <0>Notare</0> (or any name)."
+msgstr "Name: <0>Notare</0> (or any name)."
+
 #: src/settings/sync/index.tsx
 msgid "Never connected"
 msgstr "Never connected"
@@ -1810,14 +2516,26 @@ msgstr "Never connected"
 msgid "New chat"
 msgstr "New chat"
 
-#: src/main/empty.tsx
-msgid "New Note"
-msgstr "New Note"
+#: src/calendar/components/calendar-view.tsx
+msgid "New meeting"
+msgstr "New meeting"
+
+#: src/shared/command-palette/index.tsx
+msgid "New note"
+msgstr "New note"
 
 #. placeholder {0}: displayPath(pendingPath ?? undefined, home)
 #: src/settings/general/storage/notes-location.tsx
 msgid "New notes will be saved to {0}. You can also move your existing notes there. If the folder already contains files, your notes are copied and the originals stay in place. The app will restart to apply the change."
 msgstr "New notes will be saved to {0}. You can also move your existing notes there. If the folder already contains files, your notes are copied and the originals stay in place. The app will restart to apply the change."
+
+#: src/settings/recipes/index.tsx
+msgid "New recipe"
+msgstr "New recipe"
+
+#: src/main/series/index.tsx
+msgid "New topic"
+msgstr "New topic"
 
 #: src/contacts/shared.tsx
 msgid "Newest"
@@ -1827,6 +2545,10 @@ msgstr "Newest"
 msgid "Next match"
 msgstr "Next match"
 
+#: src/sidebar/calendar.tsx
+msgid "Next month"
+msgstr "Next month"
+
 #: src/session/components/action-items/index.tsx
 msgid "No action items found in this meeting."
 msgstr "No action items found in this meeting."
@@ -1834,6 +2556,10 @@ msgstr "No action items found in this meeting."
 #: src/session/components/action-items/index.tsx
 msgid "No action items yet"
 msgstr "No action items yet"
+
+#: src/main/action-items/index.tsx
+msgid "No action items."
+msgstr "No action items."
 
 #: src/dictation/host.tsx
 msgid "No AI model is configured for dictation cleanup - used basic cleanup instead."
@@ -1847,13 +2573,17 @@ msgstr "No apps found."
 msgid "No calendars found"
 msgstr "No calendars found"
 
-#: src/changelog/index.tsx
-msgid "No changelog available for this version."
-msgstr "No changelog available for this version."
+#: src/main/series/index.tsx
+msgid "No changes to show."
+msgstr "No changes to show."
 
 #: src/templates/details.tsx
 msgid "No community templates available"
 msgstr "No community templates available"
+
+#: src/main/action-items/index.tsx
+msgid "No completed action items."
+msgstr "No completed action items."
 
 #: src/task/resource-view.tsx
 msgid "No content."
@@ -1883,6 +2613,14 @@ msgstr "No dictionary entries yet."
 msgid "No emoji found"
 msgstr "No emoji found"
 
+#: src/sidebar/calendar.tsx
+msgid "No events"
+msgstr "No events"
+
+#: src/settings/gmail/index.tsx
+msgid "No Gmail accounts connected yet."
+msgstr "No Gmail accounts connected yet."
+
 #: src/templates/template-icon-picker.tsx
 msgid "No icons found"
 msgstr "No icons found"
@@ -1899,6 +2637,10 @@ msgstr "No legacy JSON or Markdown files remain"
 msgid "No local transcription models are available."
 msgstr "No local transcription models are available."
 
+#: src/shared/command-palette/index.tsx
+msgid "No matching commands or notes."
+msgstr "No matching commands or notes."
+
 #: src/settings/general/main-language.tsx
 #: src/settings/general/spoken-languages.tsx
 msgid "No matching languages found"
@@ -1907,6 +2649,10 @@ msgstr "No matching languages found"
 #: src/session/components/note-input/transcript/renderer/speaker-assign.tsx
 msgid "No matching people"
 msgstr "No matching people"
+
+#: src/main/meetings/index.tsx
+msgid "No meetings found."
+msgstr "No meetings found."
 
 #: src/settings/ai/stt/select.tsx
 msgid "No models are available for this provider."
@@ -1920,9 +2666,25 @@ msgstr "No models available."
 msgid "No models ready to use."
 msgstr "No models ready to use."
 
-#: src/shared/open-note-dialog.tsx
-msgid "No notes found."
-msgstr "No notes found."
+#: src/settings/account/index.tsx
+msgid "No Notare account required"
+msgstr "No Notare account required"
+
+#: src/changelog/index.tsx
+msgid "No notes for this version yet."
+msgstr "No notes for this version yet."
+
+#: src/main/home/index.tsx
+msgid "No notes yet."
+msgstr "No notes yet."
+
+#: src/main/series/index.tsx
+msgid "No open actions"
+msgstr "No open actions"
+
+#: src/main/series/index.tsx
+msgid "No open items carried over."
+msgstr "No open items carried over."
 
 #: src/session/components/note-input/transcript/renderer/speaker-assign.tsx
 msgid "No people"
@@ -1935,6 +2697,18 @@ msgstr "No people in this organization"
 #: src/chat/components/toolbar-controls.tsx
 msgid "No recent chats"
 msgstr "No recent chats"
+
+#: src/settings/recipes/index.tsx
+msgid "No recipes match your search."
+msgstr "No recipes match your search."
+
+#: src/settings/recipes/index.tsx
+msgid "No recipes yet."
+msgstr "No recipes yet."
+
+#: src/session/index.tsx
+msgid "No recording audio available for this meeting."
+msgstr "No recording audio available for this meeting."
 
 #: src/contacts/details.tsx
 msgid "No related notes found"
@@ -1966,6 +2740,14 @@ msgstr "No transcript to extract from yet."
 msgid "None"
 msgstr "None"
 
+#: src/settings/ai/shared/index.tsx
+msgid "Not configured"
+msgstr "Not configured"
+
+#: src/settings/ai/llm/subscription-card.tsx
+msgid "Not connected"
+msgstr "Not connected"
+
 #: src/settings/ai/stt/select.tsx
 msgid "Not installed"
 msgstr "Not installed"
@@ -1973,10 +2755,6 @@ msgstr "Not installed"
 #: src/settings/dictation/shortcut-recorder.tsx
 msgid "Not set"
 msgstr "Not set"
-
-#: src/settings/general/app-settings.tsx
-msgid "Notare"
-msgstr "Notare"
 
 #: src/onboarding/permissions.tsx
 msgid "Notare can hear others"
@@ -2006,8 +2784,9 @@ msgstr "Notare will sync your calendar to get meeting reminders"
 msgid "Note breadcrumb"
 msgstr "Note breadcrumb"
 
+#: src/calendar/components/week-view.tsx
 #: src/contacts/details.tsx
-#: src/sidebar/surface-nav.tsx
+#: src/session/meeting-detail.tsx
 msgid "Notes"
 msgstr "Notes"
 
@@ -2023,9 +2802,18 @@ msgstr "Notes (summaries) model"
 msgid "Notes copied"
 msgstr "Notes copied"
 
+#: src/settings/account/index.tsx
 #: src/settings/general/storage/notes-location.tsx
 msgid "Notes folder"
 msgstr "Notes folder"
+
+#: src/main/meetings/index.tsx
+msgid "Notes only"
+msgstr "Notes only"
+
+#: src/settings/account/index.tsx
+msgid "Notes storage & audio retention"
+msgstr "Notes storage & audio retention"
 
 #: src/trash/index.tsx
 msgid "Notes you delete land here first and stay until you empty the trash."
@@ -2048,13 +2836,17 @@ msgstr "Nothing matched \"{trimmedQuery}\". Try different words."
 msgid "Nothing new to import — every entry already matched."
 msgstr "Nothing new to import — every entry already matched."
 
+#: src/main/home/index.tsx
+msgid "Nothing on the calendar."
+msgstr "Nothing on the calendar."
+
 #: src/session/components/note-input/header.tsx
 #: src/stt/useLiveTranscriptCopyShortcuts.ts
 msgid "Nothing transcribed yet"
 msgstr "Nothing transcribed yet"
 
 #: src/settings/general/index.tsx
-#: src/sidebar/settings.tsx
+#: src/settings/index.tsx
 msgid "Notifications"
 msgstr "Notifications"
 
@@ -2071,15 +2863,53 @@ msgstr "Objects"
 msgid "Off by default. Turning this on starts a background sync agent that publishes this device's id and network address to Number 0 (n0.computer)'s public discovery service for as long as it runs, so your other devices can find it. No note content or paired-device information is ever published — only where this device can be reached. Turning it off immediately stops advertising this device."
 msgstr "Off by default. Turning this on starts a background sync agent that publishes this device's id and network address to Number 0 (n0.computer)'s public discovery service for as long as it runs, so your other devices can find it. No note content or paired-device information is ever published — only where this device can be reached. Turning it off immediately stops advertising this device."
 
+#: src/settings/gmail/index.tsx
+msgid "Official builds include the second Gmail client credentials. In development or source builds without <0>NOTARE_GMAIL_CLIENT_ID</0>, follow-up email drafts seamlessly fall back to clipboard copy and your system email app (<1>mailto:</1>)."
+msgstr "Official builds include the second Gmail client credentials. In development or source builds without <0>NOTARE_GMAIL_CLIENT_ID</0>, follow-up email drafts seamlessly fall back to clipboard copy and your system email app (<1>mailto:</1>)."
+
+#: src/settings/ai/llm/select.tsx
+msgid "Offload model layers to Apple Silicon / Metal GPU for faster inference."
+msgstr "Offload model layers to Apple Silicon / Metal GPU for faster inference."
+
+#: src/main/meetings/index.tsx
+msgid "Older"
+msgstr "Older"
+
 #: src/contacts/shared.tsx
 msgid "Oldest"
 msgstr "Oldest"
+
+#: src/settings/ai/llm/configure.tsx
+msgid "omp gateway detected"
+msgstr "omp gateway detected"
+
+#: src/settings/ai/llm/configure.tsx
+msgid "omp gateway detected ({count} models)"
+msgstr "omp gateway detected ({count} models)"
+
+#: src/settings/ai/llm/configure.tsx
+msgid "omp gateway detected (bearer token required)"
+msgstr "omp gateway detected (bearer token required)"
+
+#: src/settings/ai/llm/configure.tsx
+msgid "omp gateway not detected"
+msgstr "omp gateway not detected"
+
+#: src/session/meeting-detail.tsx
+msgid "on"
+msgstr "on"
+
+#: src/settings/account/index.tsx
+msgid "On this device"
+msgstr "On this device"
 
 #: src/settings/todo/github.tsx
 msgid "Only public repositories are supported."
 msgstr "Only public repositories are supported."
 
 #: src/calendar/components/apple/permission.tsx
+#: src/main/action-items/index.tsx
+#: src/main/meetings/index.tsx
 #: src/task/resource-view.tsx
 msgid "Open"
 msgstr "Open"
@@ -2092,13 +2922,34 @@ msgstr "Open"
 msgid "Open {0} settings"
 msgstr "Open {0} settings"
 
+#: src/main/series/index.tsx
+msgid "Open action items"
+msgstr "Open action items"
+
+#: src/shared/command-palette/index.tsx
+msgid "Open Action items"
+msgstr "Open Action items"
+
+#: src/main/home/index.tsx
 #: src/sidebar/timeline/index.tsx
 msgid "Open calendar"
 msgstr "Open calendar"
 
+#: src/shared/command-palette/index.tsx
+msgid "Open Calendar"
+msgstr "Open Calendar"
+
 #: src/calendar/components/calendar-selection.tsx
 msgid "Open calendar account actions"
 msgstr "Open calendar account actions"
+
+#: src/settings/sync/index.tsx
+msgid "Open data folder"
+msgstr "Open data folder"
+
+#: src/calendar/components/outlook/content.tsx
+msgid "Open Entra admin center"
+msgstr "Open Entra admin center"
 
 #: src/session/components/outer-header/overflow/index.tsx
 msgid "Open floating panel"
@@ -2108,22 +2959,39 @@ msgstr "Open floating panel"
 msgid "Open Google Cloud console"
 msgstr "Open Google Cloud console"
 
+#: src/shared/command-palette/index.tsx
+msgid "Open Home"
+msgstr "Open Home"
+
 #: src/session/components/outer-header/overflow/index.tsx
 #: src/sidebar/timeline/item.tsx
 msgid "Open in New Window"
 msgstr "Open in New Window"
 
-#: src/chat/components/toolbar-controls.tsx
-msgid "Open in right panel"
-msgstr "Open in right panel"
-
 #: src/meeting-float/window.tsx
 msgid "Open main window"
 msgstr "Open main window"
 
+#: src/shared/command-palette/index.tsx
+msgid "Open Meetings"
+msgstr "Open Meetings"
+
 #: src/onboarding/final.tsx
 msgid "Open Notare"
 msgstr "Open Notare"
+
+#: src/calendar/components/week-view.tsx
+#: src/sidebar/calendar.tsx
+msgid "Open note"
+msgstr "Open note"
+
+#: src/main/home/index.tsx
+msgid "Open notes"
+msgstr "Open notes"
+
+#: src/settings/account/index.tsx
+msgid "Open notes folder"
+msgstr "Open notes folder"
 
 #: src/task/resource-view.tsx
 msgid "Open on GitHub"
@@ -2134,6 +3002,7 @@ msgid "Open repository on GitHub"
 msgstr "Open repository on GitHub"
 
 #: src/onboarding/permissions.tsx
+#: src/shared/command-palette/index.tsx
 msgid "Open settings"
 msgstr "Open settings"
 
@@ -2141,15 +3010,20 @@ msgstr "Open settings"
 msgid "Open Settings"
 msgstr "Open Settings"
 
+#: src/settings/sync/index.tsx
+msgid "Open this QR code's link on your other computer, or copy the link into its Devices settings. Keep this window open, then confirm the matching code on both computers."
+msgstr "Open this QR code's link on your other computer, or copy the link into its Devices settings. Keep this window open, then confirm the matching code on both computers."
+
 #: src/calendar/components/apple/permission.tsx
 #: src/settings/todo/provider-content.tsx
 msgid "or"
 msgstr "or"
 
-#: src/settings/dictation/index.tsx
-msgid "Orb style"
-msgstr "Orb style"
+#: src/settings/ai/llm/openrouter-sign-in.tsx
+msgid "Or enter an API key manually below."
+msgstr "Or enter an API key manually below."
 
+#: src/chat/components/scope-selector.tsx
 #: src/contacts/details.tsx
 msgid "Organization"
 msgstr "Organization"
@@ -2166,6 +3040,10 @@ msgstr "Others"
 msgid "Output"
 msgstr "Output"
 
+#: src/main/action-items/index.tsx
+msgid "Overdue"
+msgstr "Overdue"
+
 #: src/settings/ai/llm/scoped-models.tsx
 msgid "Override the model used for specific tasks. Anything left on \"Use default model\" falls back to the model selected above."
 msgstr "Override the model used for specific tasks. Anything left on \"Use default model\" falls back to the model selected above."
@@ -2175,25 +3053,45 @@ msgid "Override the timezone used for the sidebar timeline"
 msgstr "Override the timezone used for the sidebar timeline"
 
 #: src/settings/sync/index.tsx
-msgid "Pair another one of your devices to sync sessions between them directly, without going through a server. Both devices need to add each other's fingerprint before they'll sync."
-msgstr "Pair another one of your devices to sync sessions between them directly, without going through a server. Both devices need to add each other's fingerprint before they'll sync."
+msgid "Pair a device"
+msgstr "Pair a device"
+
+#: src/settings/sync/index.tsx
+msgid "Pair a device with QR"
+msgstr "Pair a device with QR"
+
+#: src/settings/sync/index.tsx
+msgid "Pair computers with QR or link"
+msgstr "Pair computers with QR or link"
 
 #: src/settings/sync/index.tsx
 msgid "Paired devices"
 msgstr "Paired devices"
+
+#: src/settings/sync/index.tsx
+msgid "Pairing link"
+msgstr "Pairing link"
+
+#: src/settings/sync/index.tsx
+msgid "Pairing QR code"
+msgstr "Pairing QR code"
 
 #: src/session/components/note-input/transcript/renderer/speaker-assign.tsx
 #: src/session/components/outer-header/overflow/export-modal.tsx
 msgid "Participants"
 msgstr "Participants"
 
-#: src/dictation/orb.tsx
-msgid "Particles"
-msgstr "Particles"
+#: src/settings/sync/index.tsx
+msgid "Paste a pairing link…"
+msgstr "Paste a pairing link…"
 
 #: src/settings/dictation/index.tsx
 msgid "Paste at cursor"
 msgstr "Paste at cursor"
+
+#: src/settings/ai/llm/subscription-card.tsx
+msgid "Paste authorization code here"
+msgstr "Paste authorization code here"
 
 #: src/settings/dictation/index.tsx
 msgid "Paste last dictation"
@@ -2228,12 +3126,15 @@ msgstr "Peer fingerprint"
 msgid "People"
 msgstr "People"
 
+#: src/settings/mcp/index.tsx
+msgid "Per-install secret token stored securely in your OS keychain. Required in the <0>Authorization: Bearer <token></0> header."
+msgstr "Per-install secret token stored securely in your OS keychain. Required in the <0>Authorization: Bearer <token></0> header."
+
 #: src/calendar/components/apple/permission.tsx
 msgid "permission panel."
 msgstr "permission panel."
 
 #: src/settings/general/index.tsx
-#: src/sidebar/settings.tsx
 msgid "Permissions"
 msgstr "Permissions"
 
@@ -2241,8 +3142,15 @@ msgstr "Permissions"
 msgid "Permissions granted"
 msgstr "Permissions granted"
 
+#: src/chat/components/scope-selector.tsx
+msgid "Person"
+msgstr "Person"
+
+#: src/settings/account/index.tsx
+msgid "Personal workspace"
+msgstr "Personal workspace"
+
 #: src/settings/personalization/index.tsx
-#: src/sidebar/settings.tsx
 msgid "Personalization"
 msgstr "Personalization"
 
@@ -2262,17 +3170,25 @@ msgstr "Pinned"
 msgid "Pinned snippets are always kept, no matter this setting."
 msgstr "Pinned snippets are always kept, no matter this setting."
 
-#: src/dictation/orb.tsx
-msgid "Pip"
-msgstr "Pip"
+#: src/settings/ai/llm/briefs.tsx
+msgid "Pre-Meeting Briefs"
+msgstr "Pre-Meeting Briefs"
 
-#: src/settings/general/account.tsx
-msgid "Plan & Billing"
-msgstr "Plan & Billing"
+#: src/settings/index.tsx
+msgid "Preferences"
+msgstr "Preferences"
 
-#: src/settings/general/account.tsx
-msgid "Plans"
-msgstr "Plans"
+#: src/settings/ai/llm/briefs.tsx
+msgid "Preparation window"
+msgstr "Preparation window"
+
+#: src/main/home/index.tsx
+msgid "Prepare"
+msgstr "Prepare"
+
+#: src/main/series/index.tsx
+msgid "Prepare next"
+msgstr "Prepare next"
 
 #: src/session/components/outer-header/overflow/export-modal.tsx
 msgid "Preparing transcript..."
@@ -2290,9 +3206,21 @@ msgstr "Press the shortcut once to start dictating, press it again to stop and d
 msgid "Press the shortcut, Esc cancels"
 msgstr "Press the shortcut, Esc cancels"
 
+#: src/settings/sync/index.tsx
+msgid "Preview"
+msgstr "Preview"
+
 #: src/session/components/note-input/search/bar.tsx
 msgid "Previous match"
 msgstr "Previous match"
+
+#: src/sidebar/calendar.tsx
+msgid "Previous month"
+msgstr "Previous month"
+
+#: src/sidebar/index.tsx
+msgid "Primary"
+msgstr "Primary"
 
 #: src/settings/ai/stt/shared.tsx
 msgid "Prioritizes speed over accuracy."
@@ -2302,13 +3230,17 @@ msgstr "Prioritizes speed over accuracy."
 msgid "Pro"
 msgstr "Pro"
 
-#: src/settings/general/account.tsx
-msgid "Pro trial"
-msgstr "Pro trial"
+#: src/settings/ai/llm/configure.tsx
+msgid "Probing omp gateway…"
+msgstr "Probing omp gateway…"
 
-#: src/dictation/orb.tsx
-msgid "Pulse"
-msgstr "Pulse"
+#: src/settings/recipes/index.tsx
+msgid "Prompt template"
+msgstr "Prompt template"
+
+#: src/settings/recipes/index.tsx
+msgid "Prompt templates for chat workflows and analysis."
+msgstr "Prompt templates for chat workflows and analysis."
 
 #: src/snippets/entry-row.tsx
 msgid "Raw transcript"
@@ -2318,11 +3250,16 @@ msgstr "Raw transcript"
 msgid "Re-transcribe with"
 msgstr "Re-transcribe with"
 
+#: src/settings/ai/shared/index.tsx
+#: src/shared/dock/index.tsx
+msgid "Ready"
+msgstr "Ready"
+
 #: src/onboarding/index.tsx
 msgid "Ready to go"
 msgstr "Ready to go"
 
-#: src/shared/open-note-dialog.tsx
+#: src/sidebar/index.tsx
 msgid "Recent"
 msgstr "Recent"
 
@@ -2330,11 +3267,20 @@ msgstr "Recent"
 msgid "Recent deliveries"
 msgstr "Recent deliveries"
 
+#: src/main/home/index.tsx
+msgid "Recent notes"
+msgstr "Recent notes"
+
+#: src/settings/index.tsx
+#: src/settings/recipes/index.tsx
+#: src/shared/command-palette/index.tsx
+msgid "Recipes"
+msgstr "Recipes"
+
 #: src/settings/dictation/index.tsx
 msgid "Recognized text is typed straight into the focused app while you talk."
 msgstr "Recognized text is typed straight into the focused app while you talk."
 
-#: src/calendar/components/oauth/status.tsx
 #: src/settings/todo/provider-content.tsx
 msgid "Reconnect required"
 msgstr "Reconnect required"
@@ -2343,25 +3289,74 @@ msgstr "Reconnect required"
 msgid "Record"
 msgstr "Record"
 
+#: src/session/meeting-detail.tsx
+msgid "Recording"
+msgstr "Recording"
+
 #: src/meeting-float/window.tsx
-msgid "Recording time"
-msgstr "Recording time"
+msgid "Recording time {time}"
+msgstr "Recording time {time}"
+
+#: src/meeting-float/window.tsx
+msgid "Recording time {time}, word count {wordCount}"
+msgstr "Recording time {time}, word count {wordCount}"
+
+#: src/settings/account/index.tsx
+msgid "Recordings, attachments, and Markdown files remain in the notes folder unless you remove them yourself. Do not delete an entire shared notes folder or unrelated user files."
+msgstr "Recordings, attachments, and Markdown files remain in the notes folder unless you remove them yourself. Do not delete an entire shared notes folder or unrelated user files."
+
+#: src/main/action-items/index.tsx
+#: src/main/meetings/index.tsx
+#: src/session/meeting-detail.tsx
+msgid "Recurring"
+msgstr "Recurring"
+
+#: src/calendar/components/event-chip.tsx
+#: src/calendar/components/week-view.tsx
+#: src/main/home/index.tsx
+#: src/sidebar/calendar.tsx
+msgid "Recurring event"
+msgstr "Recurring event"
+
+#: src/main/series/index.tsx
+msgid "Recurring meeting series"
+msgstr "Recurring meeting series"
+
+#: src/main/series/index.tsx
+msgid "Recurring series"
+msgstr "Recurring series"
+
+#: src/calendar/components/outlook/content.tsx
+msgid "Redirect URI: select platform <0>Mobile and desktop applications</0> and enter <1>http://localhost</1>."
+msgstr "Redirect URI: select platform <0>Mobile and desktop applications</0> and enter <1>http://localhost</1>."
 
 #: src/settings/general/app-settings.tsx
 msgid "Reduce background noise on your microphone before transcription. Applies to new sessions only; recordings are always saved unprocessed."
 msgstr "Reduce background noise on your microphone before transcription. Applies to new sessions only; recordings are always saved unprocessed."
 
-#: src/settings/general/account.tsx
-msgid "Refresh billing status"
-msgstr "Refresh billing status"
-
 #: src/calendar/components/calendar-selection.tsx
 msgid "Refresh calendars"
 msgstr "Refresh calendars"
 
+#: src/settings/mcp/index.tsx
+msgid "Regenerate"
+msgstr "Regenerate"
+
 #: src/chat/components/message/normal.tsx
 msgid "Regenerate message"
 msgstr "Regenerate message"
+
+#: src/settings/mcp/index.tsx
+msgid "Regenerate the bearer token?"
+msgstr "Regenerate the bearer token?"
+
+#: src/settings/mcp/index.tsx
+msgid "Regenerating..."
+msgstr "Regenerating..."
+
+#: src/settings/sync/index.tsx
+msgid "Reject"
+msgstr "Reject"
 
 #: src/contacts/details.tsx
 msgid "Related Notes"
@@ -2376,8 +3371,10 @@ msgstr "Reminders"
 msgid "Remove"
 msgstr "Remove"
 
+#. placeholder {0}: attendee.name
 #. placeholder {0}: file.title
 #: src/calendar/components/ics/content.tsx
+#: src/session/components/outer-header/overflow/schedule-followup.tsx
 msgid "Remove {0}"
 msgstr "Remove {0}"
 
@@ -2393,6 +3390,14 @@ msgstr "Remove repository"
 msgid "Remove this device?"
 msgstr "Remove this device?"
 
+#: src/settings/account/index.tsx
+msgid "Removing database files (app.db and its companion files) deletes the meetings, notes, transcripts, summaries, action items, and preferences stored in that database. Markdown files are not a full database backup."
+msgstr "Removing database files (app.db and its companion files) deletes the meetings, notes, transcripts, summaries, action items, and preferences stored in that database. Markdown files are not a full database backup."
+
+#: src/settings/account/index.tsx
+msgid "Removing settings.json only removes legacy settings stored in that file, not current database preferences. Remove saved API keys in provider settings if needed; deleting database files does not revoke credentials or clear system keychain entries."
+msgstr "Removing settings.json only removes legacy settings stored in that file, not current database preferences. Remove saved API keys in provider settings if needed; deleting database files does not revoke credentials or clear system keychain entries."
+
 #: src/settings/sync/index.tsx
 msgid "Removing..."
 msgstr "Removing..."
@@ -2404,10 +3409,6 @@ msgstr "Reopen checkout page"
 #: src/instruction/index.tsx
 msgid "Reopen in browser"
 msgstr "Reopen in browser"
-
-#: src/settings/general/account.tsx
-msgid "Reopen sign-in page"
-msgstr "Reopen sign-in page"
 
 #: src/session/components/note-input/search/bar.tsx
 msgid "Replace"
@@ -2463,6 +3464,10 @@ msgstr "Required to sync Apple Calendar events into Notare"
 msgid "Reset"
 msgstr "Reset"
 
+#: src/settings/account/index.tsx
+msgid "Reset instructions"
+msgstr "Reset instructions"
+
 #: src/settings/personalization/index.tsx
 msgid "Reset to default"
 msgstr "Reset to default"
@@ -2474,6 +3479,10 @@ msgstr "Reset to the default shortcut"
 #: src/settings/general/notification.tsx
 msgid "Respect Do-Not-Disturb mode"
 msgstr "Respect Do-Not-Disturb mode"
+
+#: src/settings/sync/index.tsx
+msgid "Restart Notare to try again. If it keeps happening, report it with the line above."
+msgstr "Restart Notare to try again. If it keeps happening, report it with the line above."
 
 #: src/main/update-banner.tsx
 #: src/settings/general/app-settings.tsx
@@ -2510,9 +3519,9 @@ msgstr "Retry update"
 msgid "Reuses the live model for batch transcription."
 msgstr "Reuses the live model for batch transcription."
 
-#: src/dictation/orb.tsx
-msgid "Ring"
-msgstr "Ring"
+#: src/settings/account/index.tsx
+msgid "Reveal in folder"
+msgstr "Reveal in folder"
 
 #: src/settings/webhook/index.tsx
 msgid "Rotate"
@@ -2521,6 +3530,10 @@ msgstr "Rotate"
 #: src/settings/ai/llm/routing.tsx
 msgid "Routing"
 msgstr "Routing"
+
+#: src/settings/mcp/index.tsx
+msgid "Running on port {port}"
+msgstr "Running on port {port}"
 
 #: src/settings/ai/shared/index.tsx
 #: src/settings/ai/stt/select.tsx
@@ -2531,8 +3544,14 @@ msgstr "Runs after the recording finishes, not during the meeting."
 msgid "Same as live model"
 msgstr "Same as live model"
 
+#: src/sidebar/calendar.tsx
+msgid "Sat"
+msgstr "Sat"
+
+#: src/settings/ai/shared/index.tsx
 #: src/settings/personalization/dictionary-settings.tsx
 #: src/settings/personalization/index.tsx
+#: src/settings/recipes/index.tsx
 #: src/settings/webhook/index.tsx
 #: src/snippets/entry-row.tsx
 msgid "Save"
@@ -2542,9 +3561,26 @@ msgstr "Save"
 msgid "Save date"
 msgstr "Save date"
 
-#: src/sidebar/surface-nav.tsx
-msgid "Search"
-msgstr "Search"
+#: src/settings/ai/shared/index.tsx
+msgid "Saved"
+msgstr "Saved"
+
+#: src/settings/ai/shared/index.tsx
+msgid "Saving…"
+msgstr "Saving…"
+
+#: src/session/components/outer-header/overflow/schedule-followup.tsx
+msgid "Schedule"
+msgstr "Schedule"
+
+#: src/session/components/outer-header/overflow/index.tsx
+#: src/session/components/outer-header/overflow/schedule-followup.tsx
+msgid "Schedule follow-up"
+msgstr "Schedule follow-up"
+
+#: src/settings/recipes/index.tsx
+msgid "Scope"
+msgstr "Scope"
 
 #: src/search/page/index.tsx
 msgid "Search across all your meetings..."
@@ -2558,13 +3594,9 @@ msgstr "Search contacts..."
 msgid "Search emoji..."
 msgstr "Search emoji..."
 
-#: src/shared/open-note-dialog.tsx
+#: src/shared/command-palette/index.tsx
 msgid "Search everything"
 msgstr "Search everything"
-
-#: src/shared/open-note-dialog.tsx
-msgid "Search everything for \"{trimmedQuery}\""
-msgstr "Search everything for \"{trimmedQuery}\""
 
 #: src/templates/template-icon-picker.tsx
 msgid "Search icons..."
@@ -2582,6 +3614,18 @@ msgstr "Search installed apps..."
 msgid "Search language..."
 msgstr "Search language..."
 
+#: src/main/meetings/index.tsx
+msgid "Search meetings"
+msgstr "Search meetings"
+
+#: src/sidebar/index.tsx
+msgid "Search notes and actions"
+msgstr "Search notes and actions"
+
+#: src/shared/command-palette/index.tsx
+msgid "Search notes, pages, and actions…"
+msgstr "Search notes, pages, and actions…"
+
 #: src/contacts/details.tsx
 msgid "Search or add company"
 msgstr "Search or add company"
@@ -2597,6 +3641,10 @@ msgstr "Search or type owner/repo"
 #: src/session/components/note-input/transcript/renderer/speaker-assign.tsx
 msgid "Search people"
 msgstr "Search people"
+
+#: src/settings/recipes/index.tsx
+msgid "Search recipes..."
+msgstr "Search recipes..."
 
 #: src/session/components/note-input/header.tsx
 #: src/templates/template-sidebar.tsx
@@ -2627,6 +3675,10 @@ msgstr "Search..."
 #: src/templates/sections-editor.tsx
 msgid "Section actions"
 msgstr "Section actions"
+
+#: src/changelog/index.tsx
+msgid "See all releases on GitHub"
+msgstr "See all releases on GitHub"
 
 #: src/session/components/note-input/header.tsx
 msgid "See all templates"
@@ -2678,9 +3730,14 @@ msgstr "Select timezone"
 msgid "Select..."
 msgstr "Select..."
 
+#: src/chat/components/scope-selector.tsx
 #: src/onboarding/transcription.tsx
 msgid "Selected"
 msgstr "Selected"
+
+#: src/sidebar/calendar.tsx
+msgid "Selected day events"
+msgstr "Selected day events"
 
 #: src/settings/general/app-settings.tsx
 msgid "Send anonymous usage analytics to help improve Notare."
@@ -2701,6 +3758,14 @@ msgstr "Send Notare events to an endpoint you control. Off by default — nothin
 #: src/settings/webhook/index.tsx
 msgid "Send test event"
 msgstr "Send test event"
+
+#: src/main/meetings/index.tsx
+msgid "Series"
+msgstr "Series"
+
+#: src/settings/mcp/index.tsx
+msgid "Server Port"
+msgstr "Server Port"
 
 #: src/session/components/action-items/index.tsx
 msgid "Session content is not available yet."
@@ -2730,11 +3795,15 @@ msgstr "Set as default"
 msgid "Set up the OAuth consent screen: audience <0>External</0>, then add your own Gmail address as a test user."
 msgstr "Set up the OAuth consent screen: audience <0>External</0>, then add your own Gmail address as a test user."
 
-#: src/main/empty.tsx
+#: src/settings/index.tsx
+#: src/sidebar/index.tsx
 #: src/sidebar/settings.tsx
-#: src/sidebar/surface-nav.tsx
 msgid "Settings"
 msgstr "Settings"
+
+#: src/session/components/outer-header/overflow/index.tsx
+msgid "Share"
+msgstr "Share"
 
 #: src/settings/sync/index.tsx
 msgid "Share this fingerprint with another device to pair it."
@@ -2743,6 +3812,14 @@ msgstr "Share this fingerprint with another device to pair it."
 #: src/settings/general/app-settings.tsx
 msgid "Share usage data"
 msgstr "Share usage data"
+
+#: src/calendar/components/sidebar.tsx
+msgid "Show"
+msgstr "Show"
+
+#: src/calendar/components/sidebar.tsx
+msgid "Show all"
+msgstr "Show all"
 
 #: src/sidebar/timeline/item.tsx
 msgid "Show All Recurring Events"
@@ -2777,6 +3854,10 @@ msgstr "Show floating bar"
 msgid "Show in {0}"
 msgstr "Show in {0}"
 
+#: src/calendar/components/google/content.tsx
+msgid "Show in Calendar"
+msgstr "Show in Calendar"
+
 #: src/settings/ai/stt/select.tsx
 msgid "Show in file manager"
 msgstr "Show in file manager"
@@ -2805,7 +3886,7 @@ msgstr "Show This Event"
 msgid "Show tray icon"
 msgstr "Show tray icon"
 
-#: src/settings/general/account.tsx
+#: src/settings/ai/llm/subscription-card.tsx
 msgid "Sign in"
 msgstr "Sign in"
 
@@ -2813,47 +3894,55 @@ msgstr "Sign in"
 msgid "Sign in for private repo access."
 msgstr "Sign in for private repo access."
 
-#: src/settings/general/account.tsx
-msgid "Sign in for Pro"
-msgstr "Sign in for Pro"
+#: src/settings/ai/llm/select.tsx
+msgid "Sign in in settings to use this provider."
+msgstr "Sign in in settings to use this provider."
 
 #. placeholder {0}: config.displayName
 #: src/settings/todo/provider-content.tsx
 msgid "Sign in to connect {0}"
 msgstr "Sign in to connect {0}"
 
-#: src/settings/general/account.tsx
-msgid "Sign in to Notare"
-msgstr "Sign in to Notare"
-
-#: src/settings/general/account.tsx
-msgid "Sign in to unlock cloud transcription and AI models, plus Pro features like sharing."
-msgstr "Sign in to unlock cloud transcription and AI models, plus Pro features like sharing."
-
 #: src/instruction/index.tsx
 msgid "Sign in to your account"
 msgstr "Sign in to your account"
 
-#: src/settings/general/account.tsx
+#: src/settings/ai/llm/openrouter-sign-in.tsx
+msgid "Sign in with OpenRouter"
+msgstr "Sign in with OpenRouter"
+
+#: src/settings/ai/llm/configure.tsx
+msgid "Sign in with your Claude, ChatGPT, or Google account to use your subscription directly without entering API keys."
+msgstr "Sign in with your Claude, ChatGPT, or Google account to use your subscription directly without entering API keys."
+
+#: src/settings/ai/llm/subscription-card.tsx
 msgid "Sign out"
 msgstr "Sign out"
 
 #: src/onboarding/account/after-login.tsx
-#: src/settings/general/account.tsx
+#: src/settings/ai/llm/subscription-card.tsx
 msgid "Signed in"
 msgstr "Signed in"
 
-#: src/settings/general/account.tsx
-msgid "Signing out..."
-msgstr "Signing out..."
+#: src/settings/ai/llm/subscription-card.tsx
+msgid "Signing in with your browser…"
+msgstr "Signing in with your browser…"
 
 #: src/settings/webhook/index.tsx
 msgid "Signing secret"
 msgstr "Signing secret"
 
-#: src/dictation/orb.tsx
-msgid "Silk"
-msgstr "Silk"
+#: src/session/meeting-detail.tsx
+msgid "since"
+msgstr "since"
+
+#: src/settings/recipes/index.tsx
+msgid "Single meeting"
+msgstr "Single meeting"
+
+#: src/settings/recipes/index.tsx
+msgid "Single-meeting"
+msgstr "Single-meeting"
 
 #: src/onboarding/shared.tsx
 msgid "Skip"
@@ -2863,17 +3952,9 @@ msgstr "Skip"
 msgid "Smileys & People"
 msgstr "Smileys & People"
 
-#: src/sidebar/surface-nav.tsx
+#: src/sidebar/index.tsx
 msgid "Snippets"
 msgstr "Snippets"
-
-#: src/dictation/orb.tsx
-msgid "Soft drifting color that brightens with your voice."
-msgstr "Soft drifting color that brightens with your voice."
-
-#: src/dictation/orb.tsx
-msgid "Soft lavender striations turning over a sphere."
-msgstr "Soft lavender striations turning over a sphere."
 
 #: src/contacts/details.tsx
 msgid "Software Engineer"
@@ -2899,6 +3980,10 @@ msgstr "Source"
 msgid "Speakers"
 msgstr "Speakers"
 
+#: src/settings/index.tsx
+msgid "Speech recognition"
+msgstr "Speech recognition"
+
 #: src/settings/general/storage/legacy-cleanup.tsx
 msgid "SQLite migration verification is incomplete"
 msgstr "SQLite migration verification is incomplete"
@@ -2911,9 +3996,18 @@ msgstr "Start dictation"
 msgid "Start Notare at login"
 msgstr "Start Notare at login"
 
-#: src/main/empty.tsx
-msgid "Start Recording"
-msgstr "Start Recording"
+#: src/shared/command-palette/index.tsx
+#: src/shared/dock/index.tsx
+msgid "Start recording"
+msgstr "Start recording"
+
+#: src/settings/ai/llm/configure.tsx
+msgid "Start the gateway with <0>omp auth-gateway serve --bind=127.0.0.1:4000</0>"
+msgstr "Start the gateway with <0>omp auth-gateway serve --bind=127.0.0.1:4000</0>"
+
+#: src/session/components/note-input/index.tsx
+msgid "Start typing your meeting notes. Changes are saved automatically."
+msgstr "Start typing your meeting notes. Changes are saved automatically."
 
 #: src/settings/general/app-settings.tsx
 msgid "Start when meeting begins"
@@ -2931,7 +4025,6 @@ msgstr "Starting sync…"
 msgid "Starting your trial..."
 msgstr "Starting your trial..."
 
-#: src/meeting-float/window.tsx
 #: src/session/components/outer-header/index.tsx
 msgid "Stop"
 msgstr "Stop"
@@ -2954,6 +4047,7 @@ msgid "Stop listening"
 msgstr "Stop listening"
 
 #: src/meeting-float/window.tsx
+#: src/shared/dock/index.tsx
 msgid "Stop recording"
 msgstr "Stop recording"
 
@@ -2968,6 +4062,10 @@ msgstr "Stop transcription"
 #: src/settings/general/app-settings.tsx
 msgid "Stop when meeting ends"
 msgstr "Stop when meeting ends"
+
+#: src/settings/mcp/index.tsx
+msgid "Stopped"
+msgstr "Stopped"
 
 #: src/settings/sync/index.tsx
 msgid "Stopping sync…"
@@ -2987,12 +4085,17 @@ msgstr "Storage configured"
 msgid "Storage Updated"
 msgstr "Storage Updated"
 
+#: src/settings/ai/shared/index.tsx
+msgid "Stored in system keychain"
+msgstr "Stored in system keychain"
+
 #: src/instruction/index.tsx
 msgid "Submit callback URL"
 msgstr "Submit callback URL"
 
 #: src/contacts/details.tsx
 #: src/session/components/outer-header/overflow/export-modal.tsx
+#: src/session/meeting-detail.tsx
 msgid "Summary"
 msgstr "Summary"
 
@@ -3000,9 +4103,17 @@ msgstr "Summary"
 msgid "Summary instructions"
 msgstr "Summary instructions"
 
+#: src/sidebar/calendar.tsx
+msgid "Sun"
+msgstr "Sun"
+
 #: src/settings/general/week-start.tsx
 msgid "Sunday"
 msgstr "Sunday"
+
+#: src/calendar/components/outlook/content.tsx
+msgid "Supported account types: choose <0>Accounts in any organizational directory and personal Microsoft accounts</0>."
+msgstr "Supported account types: choose <0>Accounts in any organizational directory and personal Microsoft accounts</0>."
 
 #: src/settings/ai/stt/shared.tsx
 msgid "Supports {languageCount} languages."
@@ -3012,13 +4123,25 @@ msgstr "Supports {languageCount} languages."
 msgid "Supports many languages."
 msgstr "Supports many languages."
 
-#: src/sidebar/surface-nav.tsx
-msgid "Switch view"
-msgstr "Switch view"
+#: src/settings/recipes/index.tsx
+msgid "Supports Markdown and"
+msgstr "Supports Markdown and"
+
+#: src/shared/command-palette/index.tsx
+msgid "Switch to dark theme"
+msgstr "Switch to dark theme"
+
+#: src/shared/command-palette/index.tsx
+msgid "Switch to light theme"
+msgstr "Switch to light theme"
 
 #: src/templates/template-icon-picker.tsx
 msgid "Symbols"
 msgstr "Symbols"
+
+#: src/settings/sync/index.tsx
+msgid "Sync engine not loaded on this build"
+msgstr "Sync engine not loaded on this build"
 
 #: src/settings/sync/index.tsx
 msgid "Sync idle"
@@ -3027,6 +4150,10 @@ msgstr "Sync idle"
 #: src/settings/sync/index.tsx
 msgid "Sync is off, so pairing won't do anything yet. Turn it on above first."
 msgstr "Sync is off, so pairing won't do anything yet. Turn it on above first."
+
+#: src/calendar/components/google/content.tsx
+msgid "Sync now"
+msgstr "Sync now"
 
 #: src/settings/sync/index.tsx
 msgid "Sync running"
@@ -3054,8 +4181,7 @@ msgstr "Template actions"
 msgid "Template content with Jinja2: {{ variable }}, {% if condition %}"
 msgstr "Template content with Jinja2: {{ variable }}, {% if condition %}"
 
-#: src/sidebar/settings.tsx
-#: src/sidebar/surface-nav.tsx
+#: src/sidebar/index.tsx
 #: src/templates/template-sidebar.tsx
 msgid "Templates"
 msgstr "Templates"
@@ -3077,25 +4203,21 @@ msgstr "That key cannot be part of a global shortcut."
 msgid "The app will restart after onboarding to apply your storage changes"
 msgstr "The app will restart after onboarding to apply your storage changes"
 
-#: src/settings/general/app-settings.tsx
-msgid "The compact parchment bar with a dancing waveform."
-msgstr "The compact parchment bar with a dancing waveform."
-
-#: src/settings/general/app-settings.tsx
-msgid "The default glass bar with the live orb and captions."
-msgstr "The default glass bar with the live orb and captions."
-
 #: src/settings/general/spoken-languages.tsx
 msgid "The main language is always included for transcription"
 msgstr "The main language is always included for transcription"
 
-#: src/dictation/orb.tsx
-msgid "The minimal glowing orb."
-msgstr "The minimal glowing orb."
-
 #: src/settings/general/storage/notes-location.tsx
 msgid "The new folder already contained files, so your notes were copied there. The originals were left at the old location."
 msgstr "The new folder already contained files, so your notes were copied there. The originals were left at the old location."
+
+#: src/settings/mcp/index.tsx
+msgid "The port must be a number from {MIN_PORT} to {MAX_PORT}."
+msgstr "The port must be a number from {MIN_PORT} to {MAX_PORT}."
+
+#: src/settings/sync/index.tsx
+msgid "The sync engine couldn't load, so sync can't be turned on."
+msgstr "The sync engine couldn't load, so sync can't be turned on."
 
 #: src/settings/general/app-settings.tsx
 msgid "The update failed to download."
@@ -3108,6 +4230,14 @@ msgstr "These instructions take priority over the selected template when they co
 #: src/chat/components/message/loading.tsx
 msgid "Thinking..."
 msgstr "Thinking..."
+
+#: src/settings/sync/index.tsx
+msgid "This changes how Notare stores notes so they can sync. Back up first?"
+msgstr "This changes how Notare stores notes so they can sync. Back up first?"
+
+#: src/settings/sync/index.tsx
+msgid "This code expired."
+msgstr "This code expired."
 
 #: src/settings/dictation/shortcut-recorder.tsx
 msgid "This combination cannot be used as a global shortcut. Try another one."
@@ -3129,6 +4259,18 @@ msgstr "This combination is already used by the paste-last-dictation shortcut be
 msgid "This device"
 msgstr "This device"
 
+#: src/settings/ai/llm/disclosure-modal.tsx
+msgid "This feature signs you in using OAuth client credentials intended for the vendor's own command-line tools (such as Claude Code, Codex, or Gemini CLI)."
+msgstr "This feature signs you in using OAuth client credentials intended for the vendor's own command-line tools (such as Claude Code, Codex, or Gemini CLI)."
+
+#: src/settings/account/index.tsx
+msgid "This is help only. Notare will not delete any files."
+msgstr "This is help only. Notare will not delete any files."
+
+#: src/chat/components/scope-selector.tsx
+msgid "This meeting"
+msgstr "This meeting"
+
 #: src/session/components/action-items/index.tsx
 msgid "This model can't produce structured output. Pick a different model."
 msgstr "This model can't produce structured output. Pick a different model."
@@ -3139,6 +4281,10 @@ msgstr "This model can't produce structured output. Pick a different model."
 msgid "This will remove {0} legacy files and free {1}. Your app data will not be affected because the migration to SQLite is complete."
 msgstr "This will remove {0} legacy files and free {1}. Your app data will not be affected because the migration to SQLite is complete."
 
+#: src/sidebar/calendar.tsx
+msgid "Thu"
+msgstr "Thu"
+
 #: src/settings/todo/index.tsx
 msgid "Ticket"
 msgstr "Ticket"
@@ -3146,6 +4292,10 @@ msgstr "Ticket"
 #: src/settings/dictation/index.tsx
 msgid "Tidy whitespace, capitalize sentences and drop trailing fragments. Instant and fully offline."
 msgstr "Tidy whitespace, capitalize sentences and drop trailing fragments. Instant and fully offline."
+
+#: src/main/series/index.tsx
+msgid "Timeline"
+msgstr "Timeline"
 
 #: src/settings/general/timezone.tsx
 msgid "Timezone"
@@ -3155,6 +4305,13 @@ msgstr "Timezone"
 msgid "Tip: The Notare team loves our users!"
 msgstr "Tip: The Notare team loves our users!"
 
+#: src/session/components/outer-header/overflow/schedule-followup.tsx
+#: src/settings/recipes/index.tsx
+msgid "Title"
+msgstr "Title"
+
+#: src/main/home/index.tsx
+#: src/main/meetings/index.tsx
 #: src/snippets/index.tsx
 msgid "Today"
 msgstr "Today"
@@ -3162,6 +4319,10 @@ msgstr "Today"
 #: src/session/components/action-items/index.tsx
 msgid "Toggle action item"
 msgstr "Toggle action item"
+
+#: src/shared/command-palette/index.tsx
+msgid "Toggle inspector"
+msgstr "Toggle inspector"
 
 #: src/settings/dictation/index.tsx
 msgid "Toggle press"
@@ -3171,9 +4332,25 @@ msgstr "Toggle press"
 msgid "Toggle shortcut"
 msgstr "Toggle shortcut"
 
+#: src/shared/command-palette/index.tsx
+msgid "Toggle theme"
+msgstr "Toggle theme"
+
+#: src/main/home/index.tsx
+msgid "Tomorrow"
+msgstr "Tomorrow"
+
+#: src/main/series/index.tsx
+msgid "Topic no longer active"
+msgstr "Topic no longer active"
+
 #: src/settings/general/app-settings.tsx
 msgid "Transcribe in real time during a meeting. Turn this off to transcribe only after you stop — lighter for long meetings, and audio is always recorded either way. Applies to new sessions only."
 msgstr "Transcribe in real time during a meeting. Turn this off to transcribe only after you stop — lighter for long meetings, and audio is always recorded either way. Applies to new sessions only."
+
+#: src/main/meetings/index.tsx
+msgid "Transcribed"
+msgstr "Transcribed"
 
 #: src/settings/ai/stt/shared.tsx
 msgid "Transcribes English only."
@@ -3185,12 +4362,12 @@ msgstr "Transcribes while the meeting is happening and powers the dictation orb.
 
 #: src/session/components/note-input/header.tsx
 #: src/session/components/outer-header/overflow/export-modal.tsx
+#: src/session/meeting-detail.tsx
 msgid "Transcript"
 msgstr "Transcript"
 
 #: src/settings/ai/stt/index.tsx
 #: src/settings/general/app-settings.tsx
-#: src/sidebar/settings.tsx
 msgid "Transcription"
 msgstr "Transcription"
 
@@ -3214,7 +4391,7 @@ msgstr "Translate to"
 msgid "Translation target language"
 msgstr "Translation target language"
 
-#: src/sidebar/surface-nav.tsx
+#: src/sidebar/index.tsx
 #: src/trash/index.tsx
 msgid "Trash"
 msgstr "Trash"
@@ -3227,17 +4404,21 @@ msgstr "Trash is empty"
 msgid "Travel & Places"
 msgstr "Travel & Places"
 
-#: src/settings/general/account.tsx
-msgid "Trial"
-msgstr "Trial"
-
 #: src/onboarding/account/after-login.tsx
 msgid "Trial activated - 14 days of Pro"
 msgstr "Trial activated - 14 days of Pro"
 
-#: src/dictation/orb.tsx
-msgid "Twin cobalt rings inside a soft glowing halo."
-msgstr "Twin cobalt rings inside a soft glowing halo."
+#: src/settings/sync/index.tsx
+msgid "Try again"
+msgstr "Try again"
+
+#: src/sidebar/calendar.tsx
+msgid "Tue"
+msgstr "Tue"
+
+#: src/settings/sync/index.tsx
+msgid "Turn on sync on both computers. Show a QR code here and open its pairing link on the other computer, or copy the link and paste it below on that computer. Compare and confirm the code on both screens. Notare doesn't scan QR codes with your webcam."
+msgstr "Turn on sync on both computers. Show a QR code here and open its pairing link on the other computer, or copy the link and paste it below on that computer. Compare and confirm the code on both screens. Notare doesn't scan QR codes with your webcam."
 
 #: src/settings/dictation/index.tsx
 msgid "Type as you speak"
@@ -3261,19 +4442,27 @@ msgstr "Unnamed"
 msgid "Unnamed device"
 msgstr "Unnamed device"
 
+#: src/settings/ai/llm/configure.tsx
+#: src/settings/ai/llm/subscription-card.tsx
+msgid "Unofficial"
+msgstr "Unofficial"
+
 #: src/snippets/entry-row.tsx
 msgid "Unpin"
 msgstr "Unpin"
 
-#: src/settings/sync/index.tsx
-msgid "Unsent changes pending"
-msgstr "Unsent changes pending"
-
+#: src/calendar/components/week-view.tsx
+#: src/main/action-items/index.tsx
+#: src/main/home/index.tsx
+#: src/main/meetings/index.tsx
+#: src/main/series/index.tsx
 #: src/search/page/index.tsx
 #: src/session/components/outer-header/overflow/export-modal.tsx
 #: src/session/components/title-input.tsx
-#: src/shared/open-note-dialog.tsx
+#: src/shared/command-palette/index.tsx
 #: src/shared/ui/resource-list/preview-header.tsx
+#: src/sidebar/calendar.tsx
+#: src/sidebar/index.tsx
 #: src/sidebar/timeline/item.tsx
 #: src/templates/details.tsx
 #: src/templates/sections-editor.tsx
@@ -3281,9 +4470,18 @@ msgstr "Unsent changes pending"
 msgid "Untitled"
 msgstr "Untitled"
 
+#: src/session/index.tsx
+#: src/session/meeting-detail.tsx
+msgid "Untitled meeting"
+msgstr "Untitled meeting"
+
 #: src/contacts/details.tsx
 msgid "Untitled Note"
 msgstr "Untitled Note"
+
+#: src/main/meetings/index.tsx
+msgid "Upcoming"
+msgstr "Upcoming"
 
 #. placeholder {0}: file.title
 #: src/calendar/components/ics/content.tsx
@@ -3319,15 +4517,6 @@ msgstr "Upgrade for private repos."
 msgid "Upgrade to connect"
 msgstr "Upgrade to connect"
 
-#: src/calendar/components/sidebar.tsx
-msgid "Upgrade to Pro"
-msgstr "Upgrade to Pro"
-
-#. placeholder {0}: provider.displayName
-#: src/calendar/components/sidebar.tsx
-msgid "Upgrade to Pro for {0}"
-msgstr "Upgrade to Pro for {0}"
-
 #: src/settings/ai/llm/select.tsx
 #: src/settings/ai/stt/select.tsx
 msgid "Upgrade to Pro to use this provider."
@@ -3355,6 +4544,15 @@ msgstr "Use"
 msgid "Use default model"
 msgstr "Use default model"
 
+#: src/settings/ai/llm/configure.tsx
+#: src/settings/ai/llm/select.tsx
+msgid "Use my subscription (unofficial)"
+msgstr "Use my subscription (unofficial)"
+
+#: src/settings/ai/llm/disclosure-modal.tsx
+msgid "Use Subscription Credentials (Unofficial)"
+msgstr "Use Subscription Credentials (Unofficial)"
+
 #: src/settings/ai/llm/routing.tsx
 msgid "Use the selected model for action items and other structured-output tasks even when its size can't be confirmed. Turn this on only if you trust your model's output quality; Notare still rejects malformed results downstream."
 msgstr "Use the selected model for action items and other structured-output tasks even when its size can't be confirmed. Turn this on only if you trust your model's output quality; Notare still rejects malformed results downstream."
@@ -3362,6 +4560,10 @@ msgstr "Use the selected model for action items and other structured-output task
 #: src/settings/ai/stt/select.tsx
 msgid "Used for the accurate pass after a recording ends, imported files, and re-transcription. Pick a larger on-device model, a custom self-hosted server, or a cloud provider — independent of the live model."
 msgstr "Used for the accurate pass after a recording ends, imported files, and re-transcription. Pick a larger on-device model, a custom self-hosted server, or a cloud provider — independent of the live model."
+
+#: src/settings/ai/llm/subscription-card.tsx
+msgid "Verification failed. Check the code and try again."
+msgstr "Verification failed. Check the code and try again."
 
 #: src/settings/general/storage/legacy-cleanup.tsx
 msgid "Verifying the SQLite migration status"
@@ -3390,22 +4592,39 @@ msgstr "View all in Snippets"
 msgid "View LinkedIn profile"
 msgstr "View LinkedIn profile"
 
-#: src/dictation/orb.tsx
-msgid "Warm petals that bloom and breathe with your voice."
-msgstr "Warm petals that bloom and breathe with your voice."
+#. placeholder {0}: selectedTarget.provider === "google" ? "Google" : "Outlook"
+#: src/session/components/outer-header/overflow/schedule-followup.tsx
+msgid "Waiting for {0}… finish sign-in in your browser if prompted"
+msgstr "Waiting for {0}… finish sign-in in your browser if prompted"
+
+#: src/settings/ai/llm/openrouter-sign-in.tsx
+msgid "Waiting for OpenRouter in your browser…"
+msgstr "Waiting for OpenRouter in your browser…"
 
 #: src/settings/webhook/index.tsx
-#: src/sidebar/settings.tsx
 msgid "Webhooks"
 msgstr "Webhooks"
+
+#: src/sidebar/calendar.tsx
+msgid "Wed"
+msgstr "Wed"
 
 #: src/settings/general/week-start.tsx
 msgid "Week starts on"
 msgstr "Week starts on"
 
+#: src/main/home/index.tsx
+#: src/session/meeting-detail.tsx
+msgid "Weekly"
+msgstr "Weekly"
+
 #: src/onboarding/index.tsx
 msgid "Welcome to Notare"
 msgstr "Welcome to Notare"
+
+#: src/main/series/index.tsx
+msgid "What changed since last time"
+msgstr "What changed since last time"
 
 #: src/changelog/index.tsx
 msgid "What's new in {version}?"
@@ -3423,6 +4642,7 @@ msgstr "Work on this task"
 msgid "Wrong text, or names/jargon to prefer"
 msgstr "Wrong text, or names/jargon to prefer"
 
+#: src/main/meetings/index.tsx
 #: src/snippets/index.tsx
 msgid "Yesterday"
 msgstr "Yesterday"
@@ -3467,13 +4687,9 @@ msgstr "You need to sign in to use Notare's language model"
 msgid "You're on a Pro trial"
 msgstr "You're on a Pro trial"
 
-#: src/settings/general/account.tsx
-msgid "You're on the <0>{planLabel}</0> plan"
-msgstr "You're on the <0>{planLabel}</0> plan"
-
-#: src/settings/general/account.tsx
-msgid "Your Account"
-msgstr "Your Account"
+#: src/main/meetings/index.tsx
+msgid "Your conversations, notes, and what comes next."
+msgstr "Your conversations, notes, and what comes next."
 
 #: src/session/components/note-input/enhanced/config-error.tsx
 msgid "Your Notare plan has expired. Configure another language model or renew your plan"
@@ -3482,6 +4698,10 @@ msgstr "Your Notare plan has expired. Configure another language model or renew 
 #: src/settings/general/storage/notes-location.tsx
 msgid "Your notes, transcripts, and recordings are saved here as plain files. Pick an Obsidian vault or any other folder."
 msgstr "Your notes, transcripts, and recordings are saved here as plain files. Pick an Obsidian vault or any other folder."
+
+#: src/settings/sync/index.tsx
+msgid "Your sessions, notes, transcripts, action items and tags are converted to a sync-ready format the first time sync starts. Turning sync off later doesn't undo this. To back up, open the data folder, quit Notare, and copy the folder somewhere safe."
+msgstr "Your sessions, notes, transcripts, action items and tags are converted to a sync-ready format the first time sync starts. Turning sync off later doesn't undo this. To back up, open the data folder, quit Notare, and copy the folder somewhere safe."
 
 #: src/templates/template-sidebar.tsx
 msgid "Z to A"

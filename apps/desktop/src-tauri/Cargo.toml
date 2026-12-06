@@ -51,9 +51,11 @@ tauri-plugin-hooks = { workspace = true }
 tauri-plugin-http = { workspace = true }
 tauri-plugin-icon = { workspace = true }
 tauri-plugin-js = { workspace = true }
+tauri-plugin-llm-auth = { workspace = true }
 tauri-plugin-local-llm = { workspace = true }
 tauri-plugin-local-stt = { workspace = true }
 tauri-plugin-mcp = { workspace = true }
+tauri-plugin-mcp-server = { workspace = true }
 tauri-plugin-messenger = { workspace = true }
 tauri-plugin-misc = { workspace = true }
 tauri-plugin-notification = { workspace = true }
@@ -167,13 +169,9 @@ local-llm-vulkan = ["tauri-plugin-local-llm/local-llm-vulkan"]
 tauri-plugin-local-stt = { workspace = true, features = ["whisper-cpp", "parakeet-onnx", "voxtral-llama"] }
 
 # SYNC-5: P2P sync on the app's CI-proven sync-platform gate — linux/x86_64,
-# macOS (aarch64/x86_64), windows/x86_64 (§22 widening of the original
-# linux/x86_64-only gate; see plugins/db/Cargo.toml and
-# build-support/sync_app_gate.rs). The from-source cloudsync build the `sync`
-# feature enables panics on any target outside `crates/cloudsync/build.rs`'s
-# `supported()`, and this app gate is a strict subset of that (excludes
-# linux/aarch64, which `supported()` admits but which has no CI proof yet —
-# see docs/internal/sync-p2p.md §21.7/§22).
+# macOS (aarch64/x86_64), windows/x86_64: the four targets
+# `crates/crsqlite/vendor/` carries a prebuilt cr-sqlite engine for (see
+# plugins/db/Cargo.toml and build-support/sync_app_gate.rs).
 #
 # Cargo target tables cannot reference the `sync_platform` cfg emitted by
 # `build.rs` (dependency resolution happens before any build script runs),
@@ -194,6 +192,8 @@ tauri-plugin-local-stt = { workspace = true, features = ["whisper-cpp", "parakee
 tauri-plugin-db = { workspace = true, features = ["sync"], optional = true }
 
 [target.'cfg(target_os = "macos")'.dependencies]
+# Include multilingual Whisper in the Mac catalog, accelerated by Metal.
+tauri-plugin-local-stt = { workspace = true, features = ["metal"] }
 tauri-plugin-automation = { version = "0.1", optional = true }
 hypr-intercept = { workspace = true }
 # Legacy Hyprnote-data importer: pulls libsql (own bundled sqlite fork) which

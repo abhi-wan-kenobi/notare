@@ -15,7 +15,7 @@
 # (docs/stt-server-design.md §7) — not built here.
 
 # --- builder -----------------------------------------------------------
-FROM rust:1.94-bookworm AS builder
+FROM rust:1.99-bookworm AS builder
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
     build-essential \
@@ -24,6 +24,10 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     libclang-dev \
     pkg-config \
     libssl-dev \
+    libasound2-dev \
+    libudev-dev \
+    libpulse-dev \
+    libpipewire-0.3-dev \
     ca-certificates \
     && rm -rf /var/lib/apt/lists/*
 

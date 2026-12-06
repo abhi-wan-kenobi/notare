@@ -12,8 +12,6 @@ export type CalendarProvider = {
   badge?: string | null;
   platform?: "macos" | "all";
   docsPath?: string;
-  /** Legacy cloud (Nango) integration id — dead in Notare, kept for Outlook. */
-  nangoIntegrationId?: string;
   /** Direct integration using the user's own OAuth client (no cloud). */
   direct?: boolean;
   /** Local imported `.ics` calendar files (no network at all). */
@@ -34,7 +32,6 @@ const _PROVIDERS = [
       />
     ),
     platform: "macos",
-    nangoIntegrationId: undefined,
   },
   {
     disabled: false,
@@ -45,7 +42,17 @@ const _PROVIDERS = [
     platform: "all",
     docsPath:
       "https://github.com/abhi-wan-kenobi/notare/blob/main/docs/GOOGLE-CALENDAR.md",
-    nangoIntegrationId: undefined,
+    direct: true,
+  },
+  {
+    disabled: false,
+    id: "outlook",
+    displayName: "Outlook",
+    badge: "",
+    icon: <OutlookIcon size={16} />,
+    platform: "all",
+    docsPath:
+      "https://github.com/abhi-wan-kenobi/notare/blob/main/docs/OUTLOOK-CALENDAR.md",
     direct: true,
   },
   {
@@ -57,24 +64,8 @@ const _PROVIDERS = [
     platform: "all",
     docsPath:
       "https://github.com/abhi-wan-kenobi/notare/blob/main/docs/ICS-IMPORT.md",
-    nangoIntegrationId: undefined,
     ics: true,
-  },
-  {
-    disabled: false,
-    id: "outlook",
-    displayName: "Outlook",
-    badge: "",
-    icon: <OutlookIcon size={16} />,
-    platform: "all",
-    nangoIntegrationId: "outlook",
   },
 ] as const satisfies readonly CalendarProvider[];
 
-// "outlook" (the dead upstream Nango/Pro cloud integration) is hidden from the
-// UI — same treatment as the "hyprnote" cloud LLM provider. Unlike Google it
-// has no direct BYO-OAuth path yet. The entry stays in _PROVIDERS so ids/types
-// stay intact for persisted settings; unhide it here once a direct path exists.
-export const PROVIDERS = _PROVIDERS.filter(
-  (provider) => provider.id !== "outlook",
-);
+export const PROVIDERS = _PROVIDERS;

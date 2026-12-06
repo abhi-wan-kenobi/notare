@@ -10,7 +10,7 @@ import { ShellProvider } from "~/contexts/shell";
 import { ToolRegistryProvider } from "~/contexts/tool";
 import { useStoreBackedTaskStorage } from "~/editor-bridge/task-storage";
 import { SearchEngineProvider } from "~/search/contexts/engine";
-import { OpenNoteDialogProvider } from "~/shared/open-note-dialog";
+import { OpenNoteDialogProvider } from "~/shared/command-palette";
 
 export function ClassicMainLayout({
   children,
@@ -31,8 +31,9 @@ export function ClassicMainLayout({
   return (
     <SearchEngineProvider>
       <TaskStorageProvider storage={taskStorage}>
-        <OpenNoteDialogProvider>
-          <ShellProvider>
+        {/* ShellProvider stays outside: the palette OpenNoteDialogProvider renders calls useShell(). */}
+        <ShellProvider>
+          <OpenNoteDialogProvider>
             <ToolRegistryProvider registry={toolRegistry}>
               <AITaskProvider store={aiTaskStore}>
                 <NotificationProvider>
@@ -41,8 +42,8 @@ export function ClassicMainLayout({
                 </NotificationProvider>
               </AITaskProvider>
             </ToolRegistryProvider>
-          </ShellProvider>
-        </OpenNoteDialogProvider>
+          </OpenNoteDialogProvider>
+        </ShellProvider>
       </TaskStorageProvider>
     </SearchEngineProvider>
   );

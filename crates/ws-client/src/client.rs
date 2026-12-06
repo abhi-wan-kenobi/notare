@@ -19,9 +19,12 @@ type BoxedOutputStream<O> = Pin<Box<dyn Stream<Item = Result<O, crate::Error>> +
 
 /// A mid-stream transport failure we can recover from by reconnecting: a
 /// dropped/reset socket or a stalled path surfaced as a transport-level error.
-/// Deliberately narrow — a remote *Close* frame (`RemoteClosed`), a payload
-/// `ParseError`, or an auth failure is a deliberate server decision, not a
-/// blip, so reconnecting would just loop.
+/// Deliberately narrow — a remote *Close* frame that carries an error
+/// (`RemoteClosed`), a payload `ParseError`, or an auth failure is a
+/// deliberate server decision, not a blip, so reconnecting would just loop.
+/// The one exception is an error-free stream end the supervisor sees while the
+/// caller's audio is still open and not finalizing: it is mapped to
+/// `ConnectionClosed` there (issue #39) and bounded by `max_cycles`.
 fn is_reconnectable_transport_error(error: &crate::Error) -> bool {
     matches!(error, crate::Error::Connection(_))
 }
@@ -137,15 +140,18 @@ impl WebSocketClient {
         T::Output: Send + 'static,
     {
         if let Some(policy) = self.reconnect.clone() {
-            self.from_audio_reconnecting::<T, S>(initial_message, audio_stream, policy)
+            self.stream_audio_reconnecting::<T, S>(initial_message, audio_stream, policy)
                 .await
         } else {
-            self.from_audio_single::<T, S>(initial_message, audio_stream)
+            self.stream_audio_single::<T, S>(initial_message, audio_stream)
                 .await
         }
     }
 
-    async fn from_audio_single<T: WebSocketIO, S: Stream<Item = T::Data> + Send + Unpin + 'static>(
+    async fn stream_audio_single<
+        T: WebSocketIO,
+        S: Stream<Item = T::Data> + Send + Unpin + 'static,
+    >(
         &self,
         initial_message: Option<Message>,
         mut audio_stream: S,
@@ -351,7 +357,7 @@ impl WebSocketClient {
         Ok((Box::pin(output_stream), handle))
     }
 
-    /// Reconnecting wrapper around `from_audio_single`. It owns the caller's
+    /// Reconnecting wrapper around `stream_audio_single`. It owns the caller's
     /// audio stream and forwards it into a fresh single-connection inner client
     /// for each connection cycle. The inner connection's send/keepalive/finalize
     /// semantics are unchanged (this layer never touches the socket directly);
@@ -364,7 +370,7 @@ impl WebSocketClient {
     /// current utterance — is dropped. VAD chunks are independent server-side,
     /// so only that one partial utterance is lost; streaming resumes cleanly on
     /// the next chunk. Logged at `warn`.
-    async fn from_audio_reconnecting<
+    async fn stream_audio_reconnecting<
         T: WebSocketIO,
         S: Stream<Item = T::Data> + Send + Unpin + 'static,
     >(
@@ -391,7 +397,7 @@ impl WebSocketClient {
         // to the caller at call time, exactly like the non-reconnecting path.
         let (first_tx, first_rx) = tokio::sync::mpsc::channel::<T::Data>(AUDIO_FWD_BUFFER);
         let (mut inner_out, mut inner_handle) = initial_client
-            .from_audio_single::<T, _>(
+            .stream_audio_single::<T, _>(
                 initial_message.clone(),
                 tokio_stream::wrappers::ReceiverStream::new(first_rx),
             )
@@ -440,64 +446,68 @@ impl WebSocketClient {
                     }
 
                     item = inner_out.next() => {
-                        match item {
+                        let error = match item {
                             Some(Ok(output)) => {
                                 if out_tx.send(Ok(output)).is_err() {
                                     break;
                                 }
+                                continue;
                             }
-                            Some(Err(error)) => {
-                                let should_reconnect = audio_open
-                                    && !finalizing
-                                    && cycles_used < policy.max_cycles
-                                    && is_reconnectable_transport_error(&error);
-
-                                if !should_reconnect {
-                                    let _ = out_tx.send(Err(error));
-                                    break;
-                                }
-
-                                cycles_used += 1;
-                                reconnect_count += 1;
-                                tracing::warn!(
-                                    attempt = cycles_used,
-                                    max_cycles = policy.max_cycles,
-                                    cause = ?error,
-                                    "ws_reconnect: mid-stream transport drop, reconnecting"
-                                );
-
-                                let (tx, rx) =
-                                    tokio::sync::mpsc::channel::<T::Data>(AUDIO_FWD_BUFFER);
-                                match reconnect_client
-                                    .from_audio_single::<T, _>(
-                                        initial_message.clone(),
-                                        tokio_stream::wrappers::ReceiverStream::new(rx),
-                                    )
-                                    .await
-                                {
-                                    Ok((new_out, new_handle)) => {
-                                        inner_out = new_out;
-                                        inner_handle = new_handle;
-                                        audio_tx = Some(tx);
-                                        audio_paused = false;
-                                        tracing::warn!(
-                                            reconnect_count,
-                                            "ws_reconnect_resumed: fresh server session; \
-                                             in-flight audio tail (a partial utterance) was lost"
-                                        );
-                                    }
-                                    Err(connect_error) => {
-                                        tracing::error!(
-                                            attempt = cycles_used,
-                                            error = ?connect_error,
-                                            "ws_reconnect_failed: surfacing terminal error"
-                                        );
-                                        let _ = out_tx.send(Err(connect_error));
-                                        break;
-                                    }
-                                }
-                            }
+                            Some(Err(error)) => error,
+                            None if audio_open && !finalizing => crate::Error::Connection(
+                                tokio_tungstenite::tungstenite::Error::ConnectionClosed,
+                            ),
                             None => break,
+                        };
+
+                        let should_reconnect = audio_open
+                            && !finalizing
+                            && cycles_used < policy.max_cycles
+                            && is_reconnectable_transport_error(&error);
+
+                        if !should_reconnect {
+                            let _ = out_tx.send(Err(error));
+                            break;
+                        }
+
+                        cycles_used += 1;
+                        reconnect_count += 1;
+                        tracing::warn!(
+                            attempt = cycles_used,
+                            max_cycles = policy.max_cycles,
+                            cause = ?error,
+                            "ws_reconnect: mid-stream transport drop, reconnecting"
+                        );
+
+                        let (tx, rx) =
+                            tokio::sync::mpsc::channel::<T::Data>(AUDIO_FWD_BUFFER);
+                        match reconnect_client
+                            .stream_audio_single::<T, _>(
+                                initial_message.clone(),
+                                tokio_stream::wrappers::ReceiverStream::new(rx),
+                            )
+                            .await
+                        {
+                            Ok((new_out, new_handle)) => {
+                                inner_out = new_out;
+                                inner_handle = new_handle;
+                                audio_tx = Some(tx);
+                                audio_paused = false;
+                                tracing::warn!(
+                                    reconnect_count,
+                                    "ws_reconnect_resumed: fresh server session; \
+                                     in-flight audio tail (a partial utterance) was lost"
+                                );
+                            }
+                            Err(connect_error) => {
+                                tracing::error!(
+                                    attempt = cycles_used,
+                                    error = ?connect_error,
+                                    "ws_reconnect_failed: surfacing terminal error"
+                                );
+                                let _ = out_tx.send(Err(connect_error));
+                                break;
+                            }
                         }
                     }
 

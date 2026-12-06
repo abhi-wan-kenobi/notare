@@ -5,6 +5,7 @@ import {
   PredefinedMenuItem,
   Submenu,
 } from "@tauri-apps/api/menu";
+import { ask } from "@tauri-apps/plugin-dialog";
 import {
   AlignLeftIcon,
   AudioLinesIcon,
@@ -16,7 +17,7 @@ import {
   SparklesIcon,
   XIcon,
 } from "lucide-react";
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { json2md, parseJsonContent } from "@hypr/editor/markdown";
 import { DancingSticks } from "@hypr/ui/components/ui/dancing-sticks";
@@ -556,8 +557,7 @@ function HeaderViewEnhancedActive({
       type="button"
       aria-label={viewTitle}
       aria-current="page"
-      aria-disabled={isGenerating}
-      tabIndex={isGenerating ? -1 : 0}
+      disabled={isGenerating}
       onClick={(event) => event.stopPropagation()}
       onPointerDown={(event) => event.stopPropagation()}
       onContextMenu={showContextMenu}
@@ -592,6 +592,7 @@ function HeaderViewEnhancedActive({
 
   return (
     <TemplatePickerPopover
+      disabled={isGenerating}
       onSelectTemplate={handleSelectTemplate}
       trigger={templateMenuTrigger}
     />
@@ -792,9 +793,27 @@ function HeaderViewTranscriptActive({
       sonnerToast.error("Failed to copy transcript");
     }
   }, [transcriptExportRequest]);
-  const handleDeleteRecording = useCallback(() => {
-    void deleteRecording();
-  }, [deleteRecording]);
+  const handleDeleteRecording = useCallback(async () => {
+    try {
+      const confirmed = await ask(
+        t`Delete this recording? The audio file will be permanently deleted. This can't be undone.`,
+        {
+          title: t`Delete recording`,
+          kind: "warning",
+          okLabel: t`Delete`,
+          cancelLabel: t`Cancel`,
+        },
+      );
+      if (!confirmed) {
+        return;
+      }
+
+      await deleteRecording();
+    } catch (error) {
+      console.error("Failed to delete recording", error);
+      sonnerToast.error(t`Failed to delete recording`);
+    }
+  }, [deleteRecording, t]);
   const handleCopyLiveTranscript = useCallback(
     async (kind: LiveTranscriptCopyKind) => {
       const result = await copyLiveTranscript(kind);
@@ -855,7 +874,9 @@ function HeaderViewTranscriptActive({
       items.push({
         id: `delete-recording-${sessionId}`,
         text: "Delete recording",
-        action: handleDeleteRecording,
+        action: () => {
+          void handleDeleteRecording();
+        },
         disabled: isDeletingRecording,
       });
     }
@@ -973,9 +994,11 @@ function useOpenTemplatesTab() {
 }
 
 function TemplatePickerPopover({
+  disabled = false,
   onSelectTemplate,
   trigger,
 }: {
+  disabled?: boolean;
   onSelectTemplate: (selection: TemplateSelection) => void;
   trigger: React.ReactNode;
 }) {
@@ -1009,16 +1032,37 @@ function TemplatePickerPopover({
     [onSelectTemplate],
   );
 
-  const handleOpenChange = useCallback((nextOpen: boolean) => {
-    setOpen(nextOpen);
-    if (!nextOpen) {
+  const handleOpenChange = useCallback(
+    (nextOpen: boolean) => {
+      if (nextOpen && disabled) {
+        return;
+      }
+
+      setOpen(nextOpen);
+      if (!nextOpen) {
+        setSearch("");
+        resultRefs.current = [];
+      }
+    },
+    [disabled],
+  );
+
+  // Generation can start while the picker is already open; close it so a
+  // template can't be picked (or created) that would then not be applied.
+  useEffect(() => {
+    if (disabled) {
+      setOpen(false);
       setSearch("");
       resultRefs.current = [];
     }
-  }, []);
+  }, [disabled]);
 
   const handleWebTemplateClick = useCallback(
     async (template: WebTemplate) => {
+      if (disabled) {
+        return;
+      }
+
       const templateId = await createTemplate({
         title: template.title,
         description: template.description,
@@ -1036,7 +1080,7 @@ function TemplatePickerPopover({
         title: template.title || "Untitled",
       });
     },
-    [createTemplate, handleUseTemplate],
+    [createTemplate, disabled, handleUseTemplate],
   );
 
   const handleCreateTemplate = useCallback(
@@ -1128,6 +1172,7 @@ function TemplatePickerPopover({
       key: string;
       title: string;
       icon: TemplateIcon;
+      category?: string;
       isFavorite?: boolean;
       onClick: () => void;
     }>
@@ -1136,6 +1181,7 @@ function TemplatePickerPopover({
       key: template.id,
       title: template.title || "Untitled",
       icon: template.icon,
+      category: template.category,
       isFavorite: true,
       onClick: () =>
         handleUseTemplate({
@@ -1148,6 +1194,7 @@ function TemplatePickerPopover({
       key: template.id,
       title: template.title || "Untitled",
       icon: template.icon,
+      category: template.category,
       onClick: () =>
         handleUseTemplate({
           templateId: template.id,
@@ -1159,9 +1206,9 @@ function TemplatePickerPopover({
       key: template.slug || `library-${index}`,
       title: template.title || "Untitled",
       icon: template.icon,
+      category: template.category,
       onClick: () => handleWebTemplateClick(template),
     }));
-
     const otherItems = [...userItems, ...webItems].sort((a, b) =>
       a.title.localeCompare(b.title),
     );
@@ -1186,6 +1233,7 @@ function TemplatePickerPopover({
         key: string;
         title: string;
         icon: TemplateIcon;
+        category?: string;
         isFavorite?: boolean;
         onClick: () => void;
       }>;
@@ -1310,7 +1358,7 @@ function TemplatePickerPopover({
   let resultIndex = 0;
 
   return (
-    <Popover open={open} onOpenChange={handleOpenChange}>
+    <Popover open={open && !disabled} onOpenChange={handleOpenChange}>
       <PopoverTrigger asChild>{trigger}</PopoverTrigger>
       <PopoverContent variant="app" className="w-80" align="start">
         <div className="flex flex-col gap-1">
@@ -1369,6 +1417,7 @@ function TemplatePickerPopover({
                               }}
                               title={item.title}
                               icon={item.icon}
+                              category={item.category}
                               isFavorite={item.isFavorite}
                               onClick={item.onClick}
                               onKeyDown={(e) =>
@@ -1636,6 +1685,7 @@ function TemplateResultButton({
   buttonRef,
   title,
   icon,
+  category,
   isFavorite = false,
   onClick,
   onKeyDown,
@@ -1643,6 +1693,7 @@ function TemplateResultButton({
   buttonRef?: React.Ref<HTMLButtonElement>;
   title: string;
   icon: TemplateIcon;
+  category?: string;
   isFavorite?: boolean;
   onClick: () => void;
   onKeyDown?: (e: React.KeyboardEvent<HTMLButtonElement>) => void;
@@ -1658,9 +1709,14 @@ function TemplateResultButton({
       onKeyDown={onKeyDown}
     >
       <TemplateIconGlyph icon={icon} className="size-4 text-sm" />
-      <span className="text-foreground min-w-0 truncate text-sm font-medium">
+      <span className="text-foreground min-w-0 flex-1 truncate text-sm font-medium">
         {title}
       </span>
+      {category ? (
+        <span className="text-muted-foreground shrink-0 text-xs capitalize">
+          {category}
+        </span>
+      ) : null}
       {isFavorite ? (
         <HeartIcon
           aria-hidden

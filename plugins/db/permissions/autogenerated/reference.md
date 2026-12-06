@@ -23,6 +23,16 @@ Default permissions for the plugin
 - `allow-sync-remove-peer`
 - `allow-sync-start`
 - `allow-sync-stop`
+- `allow-pairing-create-offer`
+- `allow-pairing-join`
+- `allow-pairing-status`
+- `allow-pairing-confirm`
+- `allow-sync-revoke-peer`
+- `allow-get-legacy-import-report`
+- `allow-run-legacy-import`
+- `allow-list-recipes`
+- `allow-upsert-recipe`
+- `allow-delete-recipe`
 
 ## Permission Table
 
@@ -55,6 +65,32 @@ Enables the cleanup_legacy_files command without any pre-configured scope.
 <td>
 
 Denies the cleanup_legacy_files command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`db:allow-delete-recipe`
+
+</td>
+<td>
+
+Enables the delete_recipe command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`db:deny-delete-recipe`
+
+</td>
+<td>
+
+Denies the delete_recipe command without any pre-configured scope.
 
 </td>
 </tr>
@@ -296,6 +332,136 @@ Denies the list_meetings command without any pre-configured scope.
 <tr>
 <td>
 
+`db:allow-list-recipes`
+
+</td>
+<td>
+
+Enables the list_recipes command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`db:deny-list-recipes`
+
+</td>
+<td>
+
+Denies the list_recipes command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`db:allow-pairing-confirm`
+
+</td>
+<td>
+
+Enables the pairing_confirm command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`db:deny-pairing-confirm`
+
+</td>
+<td>
+
+Denies the pairing_confirm command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`db:allow-pairing-create-offer`
+
+</td>
+<td>
+
+Enables the pairing_create_offer command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`db:deny-pairing-create-offer`
+
+</td>
+<td>
+
+Denies the pairing_create_offer command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`db:allow-pairing-join`
+
+</td>
+<td>
+
+Enables the pairing_join command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`db:deny-pairing-join`
+
+</td>
+<td>
+
+Denies the pairing_join command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`db:allow-pairing-status`
+
+</td>
+<td>
+
+Enables the pairing_status command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`db:deny-pairing-status`
+
+</td>
+<td>
+
+Denies the pairing_status command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
 `db:allow-run-legacy-import`
 
 </td>
@@ -419,6 +585,32 @@ Enables the sync_remove_peer command without any pre-configured scope.
 <td>
 
 Denies the sync_remove_peer command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`db:allow-sync-revoke-peer`
+
+</td>
+<td>
+
+Enables the sync_revoke_peer command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`db:deny-sync-revoke-peer`
+
+</td>
+<td>
+
+Denies the sync_revoke_peer command without any pre-configured scope.
 
 </td>
 </tr>
@@ -575,6 +767,32 @@ Enables the unsubscribe command without any pre-configured scope.
 <td>
 
 Denies the unsubscribe command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`db:allow-upsert-recipe`
+
+</td>
+<td>
+
+Enables the upsert_recipe command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`db:deny-upsert-recipe`
+
+</td>
+<td>
+
+Denies the upsert_recipe command without any pre-configured scope.
 
 </td>
 </tr>

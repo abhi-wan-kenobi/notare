@@ -1,12 +1,20 @@
+#[cfg(all(feature = "sync", sync_platform))]
+pub mod change_source;
 mod commands;
 mod error;
 mod import;
+#[cfg(all(feature = "sync", sync_platform))]
+mod pairing;
 mod runtime;
 #[cfg(all(feature = "sync", sync_platform))]
 pub mod sync;
 
+pub use commands::{Recipe, UpsertRecipeInput, list_recipes_db};
 pub use error::{Error, Result};
-pub use runtime::{PluginDbRuntime, cloudsync_available, open_app_db, open_app_db_with_cloudsync};
+pub use runtime::{
+    PluginDbRuntime, crsqlite_available, open_app_db, open_app_db_with_crsqlite,
+    set_sync_engine_load_error, sync_engine_load_error,
+};
 use tauri::Manager;
 
 const PLUGIN_NAME: &str = "db";
@@ -145,6 +153,14 @@ fn make_specta_builder<R: tauri::Runtime>() -> tauri_specta::Builder<R> {
             commands::sync_remove_peer,
             commands::sync_start,
             commands::sync_stop,
+            commands::pairing_create_offer,
+            commands::pairing_join,
+            commands::pairing_status,
+            commands::pairing_confirm,
+            commands::sync_revoke_peer,
+            commands::list_recipes,
+            commands::upsert_recipe,
+            commands::delete_recipe,
         ])
         .error_handling(tauri_specta::ErrorHandlingMode::Result)
 }
@@ -158,11 +174,38 @@ pub fn init<R: tauri::Runtime>(
         .invoke_handler(specta_builder.invoke_handler())
         .setup(move |app, _| {
             hypr_tauri_utils::block_on(hypr_db_app::prepare_schema(db.as_ref()))?;
+            #[cfg(all(feature = "sync", sync_platform))]
+            hypr_tauri_utils::block_on(log_sync_engine_load(db.as_ref()));
             hypr_tauri_utils::block_on(import::import_legacy_data(app.app_handle(), db.pool()))?;
             app.manage(std::sync::Arc::new(runtime::PluginDbRuntime::new(db)));
             Ok(())
         })
         .build()
+}
+
+/// The db is opened before the tracing plugin exists, so the engine load is
+/// reported here. The probe runs `crsql_site_id()` on a pooled connection —
+/// proof the extension is callable, not just that a path was extracted. It
+/// converts no table. Never fails setup: a broken engine is logged and sync
+/// start reports it later.
+#[cfg(all(feature = "sync", sync_platform))]
+async fn log_sync_engine_load(db: &hypr_db_core::Db) {
+    let Some(path) = db.crsqlite_path() else {
+        tracing::info!("cr-sqlite sync engine not loaded; device sync is unavailable");
+        return;
+    };
+    match hypr_crsqlite::load_probe(db.pool()).await {
+        Ok(true) => tracing::info!(
+            "cr-sqlite sync engine loaded (v{}): {}",
+            hypr_crsqlite::CRSQLITE_VERSION,
+            path.display()
+        ),
+        Ok(false) => tracing::error!(
+            "cr-sqlite sync engine extracted but not callable: {}",
+            path.display()
+        ),
+        Err(error) => tracing::error!("cr-sqlite sync engine load probe failed: {error}"),
+    }
 }
 
 #[cfg(test)]
@@ -191,6 +234,34 @@ mod test {
 
         let content = std::fs::read_to_string(OUTPUT_FILE).unwrap();
         std::fs::write(OUTPUT_FILE, format!("// @ts-nocheck\n{content}")).unwrap();
+    }
+
+    /// Every command the frontend can invoke must be allowed by the plugin's
+    /// default permission set, or Tauri's ACL rejects it at runtime with
+    /// "command plugin:db|<name> not allowed by ACL". 0.6.6–0.6.9 shipped the
+    /// five pairing commands without permissions, so QR / link pairing never
+    /// worked in a release (reported 2026-11-05).
+    #[test]
+    fn every_command_has_a_default_permission() {
+        let bindings = std::fs::read_to_string("./js/bindings.gen.ts").unwrap();
+        let invoked: std::collections::BTreeSet<String> = bindings
+            .match_indices("TAURI_INVOKE(\"plugin:db|")
+            .map(|(i, _)| {
+                let rest = &bindings[i + "TAURI_INVOKE(\"plugin:db|".len()..];
+                rest[..rest.find('"').unwrap()].to_string()
+            })
+            .collect();
+        assert!(!invoked.is_empty());
+
+        let defaults = std::fs::read_to_string("./permissions/default.toml").unwrap();
+        let missing: Vec<&String> = invoked
+            .iter()
+            .filter(|cmd| !defaults.contains(&format!("\"allow-{}\"", cmd.replace('_', "-"))))
+            .collect();
+        assert!(
+            missing.is_empty(),
+            "commands without a default permission (add to plugins/db/build.rs COMMANDS and permissions/default.toml): {missing:?}"
+        );
     }
 
     fn capture_channel() -> (Channel<QueryEvent>, Arc<Mutex<Vec<QueryEvent>>>) {
@@ -229,7 +300,6 @@ mod test {
         let db_path = dir.path().join("app.db");
         let db = hypr_db_core::Db::open(hypr_db_core::DbOpenOptions {
             storage: hypr_db_core::DbStorage::Local(&db_path),
-            cloudsync_enabled: false,
             journal_mode_wal: true,
             foreign_keys: true,
             max_connections: Some(4),
@@ -246,7 +316,6 @@ mod test {
         let db_path = dir.path().join("app.db");
         let db = hypr_db_core::Db::open(hypr_db_core::DbOpenOptions {
             storage: hypr_db_core::DbStorage::Local(&db_path),
-            cloudsync_enabled: false,
             journal_mode_wal: true,
             foreign_keys: true,
             max_connections: Some(4),
@@ -482,5 +551,62 @@ mod test {
 
         let event = next_event(&events, 0).await.unwrap();
         assert!(matches!(event, QueryEvent::Error(_)));
+    }
+
+    #[tokio::test]
+    async fn recipe_crud_and_builtin_delete_protection() {
+        let (_dir, runtime) = setup_runtime().await;
+
+        let builtin = commands::upsert_recipe_db(
+            runtime.pool(),
+            commands::UpsertRecipeInput {
+                id: "builtin-action-items".to_string(),
+                title: "Action items".to_string(),
+                prompt: "Extract action items {{selection}}".to_string(),
+                scope: "single".to_string(),
+                builtin: true,
+            },
+        )
+        .await
+        .unwrap();
+
+        assert_eq!(builtin.id, "builtin-action-items");
+        assert!(builtin.builtin);
+
+        let user = commands::upsert_recipe_db(
+            runtime.pool(),
+            commands::UpsertRecipeInput {
+                id: "user-custom".to_string(),
+                title: "Custom summary".to_string(),
+                prompt: "Summarize this".to_string(),
+                scope: "single".to_string(),
+                builtin: false,
+            },
+        )
+        .await
+        .unwrap();
+
+        assert_eq!(user.id, "user-custom");
+        assert!(!user.builtin);
+
+        let list = commands::list_recipes_db(runtime.pool()).await.unwrap();
+        assert_eq!(list.len(), 2);
+        assert_eq!(list[0].id, "builtin-action-items");
+        assert_eq!(list[1].id, "user-custom");
+
+        let del_builtin =
+            commands::delete_recipe_db(runtime.pool(), "builtin-action-items".to_string()).await;
+        assert!(del_builtin.is_err());
+        assert_eq!(
+            del_builtin.unwrap_err(),
+            "Built-in recipes cannot be deleted"
+        );
+
+        let del_user = commands::delete_recipe_db(runtime.pool(), "user-custom".to_string()).await;
+        assert!(del_user.is_ok());
+
+        let list_after = commands::list_recipes_db(runtime.pool()).await.unwrap();
+        assert_eq!(list_after.len(), 1);
+        assert_eq!(list_after[0].id, "builtin-action-items");
     }
 }

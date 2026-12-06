@@ -1,4 +1,4 @@
-mod convert;
+pub mod convert;
 mod error;
 mod fetch;
 pub mod runtime;
@@ -35,6 +35,9 @@ pub struct ProviderConnectionIds {
 /// integration. There is exactly one Google connection at a time.
 pub const GOOGLE_DIRECT_CONNECTION_ID: &str = "google-direct";
 
+/// The synthetic connection id used for the direct Outlook integration.
+pub const OUTLOOK_DIRECT_CONNECTION_ID: &str = "outlook-direct";
+
 /// The single synthetic connection id for imported `.ics` calendar files.
 pub const ICS_CONNECTION_ID: &str = "ics";
 
@@ -62,10 +65,12 @@ pub async fn list_connection_ids(
     access_token: Option<&str>,
     apple_authorized: bool,
     google_connected: bool,
+    outlook_connected: bool,
     ics_connected: bool,
 ) -> Result<Vec<ProviderConnectionIds>, Error> {
     use std::collections::HashMap;
 
+    let _ = (api_base_url, access_token);
     let mut map: HashMap<CalendarProviderType, Vec<String>> = HashMap::new();
 
     #[cfg(target_os = "macos")]
@@ -90,6 +95,15 @@ pub async fn list_connection_ids(
         );
     }
 
+    // Outlook runs directly against Microsoft Graph — no cloud connection involved.
+    map.entry(CalendarProviderType::Outlook).or_default();
+    if outlook_connected {
+        map.insert(
+            CalendarProviderType::Outlook,
+            vec![OUTLOOK_DIRECT_CONNECTION_ID.to_string()],
+        );
+    }
+
     // Imported .ics files are fully local; a single synthetic connection
     // carries all of them (each file = one calendar).
     map.entry(CalendarProviderType::Ics).or_default();
@@ -98,33 +112,6 @@ pub async fn list_connection_ids(
             CalendarProviderType::Ics,
             vec![ICS_CONNECTION_ID.to_string()],
         );
-    }
-
-    if let Some(token) = access_token.filter(|t| !t.is_empty()) {
-        match fetch::list_all_connection_ids(api_base_url, token).await {
-            Ok(all) => {
-                // empty vec = provider is available but has no connections (vs absent = unavailable)
-                map.entry(CalendarProviderType::Outlook).or_default();
-                for (integration_id, connection_ids) in all {
-                    let provider = match integration_id.as_str() {
-                        "outlook" => CalendarProviderType::Outlook,
-                        _ => continue,
-                    };
-                    map.insert(provider, connection_ids);
-                }
-            }
-            Err(e) => {
-                if is_local_api_base_url(api_base_url) {
-                    tracing::debug!(
-                        "failed to fetch remote connection ids from local API: {e}; continuing with local providers only"
-                    );
-                } else {
-                    tracing::warn!(
-                        "failed to fetch remote connection ids: {e}; continuing with local providers only"
-                    );
-                }
-            }
-        }
     }
 
     Ok(map
@@ -136,6 +123,7 @@ pub async fn list_connection_ids(
         .collect())
 }
 
+#[allow(dead_code)]
 fn is_local_api_base_url(api_base_url: &str) -> bool {
     reqwest::Url::parse(api_base_url)
         .ok()
@@ -151,6 +139,7 @@ pub async fn is_provider_enabled(
     access_token: Option<&str>,
     apple_authorized: bool,
     google_connected: bool,
+    outlook_connected: bool,
     ics_connected: bool,
     provider: CalendarProviderType,
 ) -> Result<bool, Error> {
@@ -159,6 +148,7 @@ pub async fn is_provider_enabled(
         access_token,
         apple_authorized,
         google_connected,
+        outlook_connected,
         ics_connected,
     )
     .await?;
@@ -168,7 +158,7 @@ pub async fn is_provider_enabled(
 }
 
 pub async fn list_calendars(
-    api_base_url: &str,
+    _api_base_url: &str,
     access_token: &str,
     provider: CalendarProviderType,
     connection_id: &str,
@@ -188,8 +178,9 @@ pub async fn list_calendars(
             Ok(convert::convert_google_calendars(calendars))
         }
         CalendarProviderType::Outlook => {
+            let _ = connection_id;
             let calendars =
-                fetch::list_outlook_calendars(api_base_url, access_token, connection_id).await?;
+                fetch::list_outlook_calendars_direct(fetch::MS_GRAPH_BASE, access_token).await?;
             Ok(convert::convert_outlook_calendars(calendars))
         }
         CalendarProviderType::Ics => {
@@ -201,7 +192,7 @@ pub async fn list_calendars(
 }
 
 pub async fn list_events(
-    api_base_url: &str,
+    _api_base_url: &str,
     access_token: &str,
     provider: CalendarProviderType,
     connection_id: &str,
@@ -222,9 +213,10 @@ pub async fn list_events(
             Ok(convert::convert_google_events(events, &calendar_id))
         }
         CalendarProviderType::Outlook => {
+            let _ = connection_id;
             let calendar_id = filter.calendar_tracking_id.clone();
             let events =
-                fetch::list_outlook_events(api_base_url, access_token, connection_id, filter)
+                fetch::list_outlook_events_direct(fetch::MS_GRAPH_BASE, access_token, filter)
                     .await?;
             Ok(convert::convert_outlook_events(events, &calendar_id))
         }
@@ -289,64 +281,6 @@ pub fn parse_meeting_link(text: &str) -> Option<String> {
     URL_RE.find(text).map(|m| m.as_str().to_string())
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn ics_is_available_on_every_platform() {
-        assert!(available_providers().contains(&CalendarProviderType::Ics));
-    }
-
-    #[test]
-    fn detects_local_api_base_urls() {
-        assert!(is_local_api_base_url("http://localhost:3001"));
-        assert!(is_local_api_base_url("http://127.0.0.1:3001"));
-        assert!(is_local_api_base_url("http://[::1]:3001"));
-        assert!(!is_local_api_base_url("https://api.example.com"));
-        assert!(!is_local_api_base_url("not a url"));
-    }
-
-    #[test]
-    fn parse_meeting_link_real_world() {
-        let cases = vec![
-            (
-                "cal.com",
-                "Where:\nhttps://app.cal.com/video/d713v9w1d2krBptPtwUAnJ\nNeed to reschedule?",
-                "https://app.cal.com/video/d713v9w1d2krBptPtwUAnJ",
-            ),
-            (
-                "zoom with pwd",
-                "Where:\nhttps://us05web.zoom.us/j/87636383039?pwd=NOWbxkY9GNblR0yaLKaIzcy76IWRoj.1\nDescription",
-                "https://us05web.zoom.us/j/87636383039?pwd=NOWbxkY9GNblR0yaLKaIzcy76IWRoj.1",
-            ),
-            (
-                "google meet",
-                "https://meet.google.com/xhv-ubut-zph\ntel:+1%20650-817-8427",
-                "https://meet.google.com/xhv-ubut-zph",
-            ),
-            (
-                "zoom in html",
-                "<p>Join Zoom Meeting<br/>https://hyprnote.zoom.us/j/86746313244?pwd=zFIICnVHzPim44QcYGbLCAAqtBrGzx.1<br/></p>",
-                "https://hyprnote.zoom.us/j/86746313244?pwd=zFIICnVHzPim44QcYGbLCAAqtBrGzx.1",
-            ),
-            (
-                "korean google meet",
-                "Google Meet으로 참석: https://meet.google.com/xkf-xcmo-rwh\n또는 다음 전화번호로",
-                "https://meet.google.com/xkf-xcmo-rwh",
-            ),
-        ];
-
-        for (name, input, expected) in cases {
-            assert_eq!(
-                parse_meeting_link(input),
-                Some(expected.to_string()),
-                "failed: {name}"
-            );
-        }
-    }
-}
-
 // --- Apple helpers ---
 
 #[cfg(target_os = "macos")]
@@ -398,6 +332,15 @@ fn list_apple_events(
 
 #[cfg(target_os = "macos")]
 fn create_apple_event(input: CreateEventInput) -> Result<String, Error> {
+    if input.attendees.as_ref().is_some_and(|a| !a.is_empty()) {
+        // Apple's EventKit create path has no attendee/guest API, so silently
+        // dropping them here would invite nobody while reporting success.
+        return Err(Error::UnsupportedOperation {
+            operation: "create_event with attendees",
+            provider: CalendarProviderType::Apple,
+        });
+    }
+
     let handle = hypr_apple_calendar::Handle::new();
 
     let start_date = parse_datetime(&input.started_at, "started_at")?;
@@ -457,4 +400,62 @@ fn create_apple_event(_input: CreateEventInput) -> Result<String, Error> {
     Err(Error::ProviderUnavailable {
         provider: CalendarProviderType::Apple,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn ics_is_available_on_every_platform() {
+        assert!(available_providers().contains(&CalendarProviderType::Ics));
+    }
+
+    #[test]
+    fn detects_local_api_base_urls() {
+        assert!(is_local_api_base_url("http://localhost:3001"));
+        assert!(is_local_api_base_url("http://127.0.0.1:3001"));
+        assert!(is_local_api_base_url("http://[::1]:3001"));
+        assert!(!is_local_api_base_url("https://api.example.com"));
+        assert!(!is_local_api_base_url("not a url"));
+    }
+
+    #[test]
+    fn parse_meeting_link_real_world() {
+        let cases = vec![
+            (
+                "cal.com",
+                "Where:\nhttps://app.cal.com/video/d713v9w1d2krBptPtwUAnJ\nNeed to reschedule?",
+                "https://app.cal.com/video/d713v9w1d2krBptPtwUAnJ",
+            ),
+            (
+                "zoom with pwd",
+                "Where:\nhttps://us05web.zoom.us/j/87636383039?pwd=NOWbxkY9GNblR0yaLKaIzcy76IWRoj.1\nDescription",
+                "https://us05web.zoom.us/j/87636383039?pwd=NOWbxkY9GNblR0yaLKaIzcy76IWRoj.1",
+            ),
+            (
+                "google meet",
+                "https://meet.google.com/xhv-ubut-zph\ntel:+1%20650-817-8427",
+                "https://meet.google.com/xhv-ubut-zph",
+            ),
+            (
+                "zoom in html",
+                "<p>Join Zoom Meeting<br/>https://hyprnote.zoom.us/j/86746313244?pwd=zFIICnVHzPim44QcYGbLCAAqtBrGzx.1<br/></p>",
+                "https://hyprnote.zoom.us/j/86746313244?pwd=zFIICnVHzPim44QcYGbLCAAqtBrGzx.1",
+            ),
+            (
+                "korean google meet",
+                "Google Meet으로 참석: https://meet.google.com/xkf-xcmo-rwh\n또는 다음 전화번호로",
+                "https://meet.google.com/xkf-xcmo-rwh",
+            ),
+        ];
+
+        for (name, input, expected) in cases {
+            assert_eq!(
+                parse_meeting_link(input),
+                Some(expected.to_string()),
+                "failed: {name}"
+            );
+        }
+    }
 }

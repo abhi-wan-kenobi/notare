@@ -12,6 +12,9 @@ import type { CharTask } from "@hypr/api-client";
 import type { AIProviderStorage } from "@hypr/store";
 
 import { createAuthFetch } from "../auth-fetch";
+import { createAnthropicSubscriptionModel } from "../providers/anthropic-subscription";
+import { createGeminiSubscriptionModel } from "../providers/gemini-subscription";
+import { createOpenAICodexSubscriptionModel } from "../providers/openai-codex-subscription";
 import {
   isCloudProvider,
   type LlmScope,
@@ -323,11 +326,22 @@ const resolveLLMConnection = (params: {
     config: { base_url: baseUrl, api_key: apiKey },
   };
 
-  const blockers = getProviderSelectionBlockers(
+  const rawBlockers = getProviderSelectionBlockers(
     providerDefinition.requirements,
     context,
   );
-
+  // Provider 'omp' gateway bearer token is optional (e.g. gateway running with --no-auth).
+  const blockers = rawBlockers
+    .map((blocker) => {
+      if (providerId === "omp" && blocker.code === "missing_config") {
+        const nonApiKeyFields = blocker.fields.filter((f) => f !== "api_key");
+        return nonApiKeyFields.length > 0
+          ? { ...blocker, fields: nonApiKeyFields }
+          : null;
+      }
+      return blocker;
+    })
+    .filter((b): b is NonNullable<typeof b> => b !== null);
   if (blockers.length > 0) {
     const blocker = blockers[0];
     if (blocker.code === "requires_auth" && providerId === "hyprnote") {
@@ -373,7 +387,13 @@ const resolveLLMConnection = (params: {
   };
 };
 
-const wrapWithThinkingMiddleware = (
+/**
+ * Moves `<think>…</think>` / `<thinking>…</thinking>` blocks out of the text
+ * stream into reasoning parts, so summaries, titles and chat never show a
+ * reasoning model's scratchpad. Every model the app builds must go through
+ * this — including the embedded local server (`services/llm-router`).
+ */
+export const wrapWithThinkingMiddleware = (
   model: LanguageModelV3,
 ): LanguageModelV3 => {
   return wrapLanguageModel({
@@ -475,7 +495,25 @@ const createLanguageModel = (
       });
       return wrapWithThinkingMiddleware(provider.chatModel(conn.modelId));
     }
+    case "anthropic_subscription": {
+      return wrapWithThinkingMiddleware(
+        createAnthropicSubscriptionModel(conn.modelId),
+      );
+    }
 
+    case "openai_subscription": {
+      return wrapWithThinkingMiddleware(
+        createOpenAICodexSubscriptionModel(conn.modelId),
+      );
+    }
+
+    case "gemini_subscription": {
+      return wrapWithThinkingMiddleware(
+        createGeminiSubscriptionModel(conn.modelId),
+      );
+    }
+
+    case "omp":
     default: {
       const config: Parameters<typeof createOpenAICompatible>[0] = {
         fetch: tauriFetch,

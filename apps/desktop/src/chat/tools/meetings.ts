@@ -6,7 +6,67 @@ import {
   getMeetingTranscript,
   getRecurringMeetingHistory,
   listMeetings,
+  type MeetingPage,
 } from "@hypr/plugin-db";
+
+import { resolveAllowedSessionIds } from "./scope-resolver";
+import type { ToolDependencies } from "./types";
+
+import type { ToolScopeFilter } from "~/chat/state/chat-scope";
+
+const MAX_SCOPE_PAGE_WALK = 10;
+
+/**
+ * Pages through the unfiltered meeting list until `limit` in-scope meetings
+ * are collected (or the source is exhausted). `pagination.next_offset` stays a
+ * raw-list offset so the model can keep paging; `total` is unknown under a
+ * filter and reported as null.
+ */
+export async function collectMeetingsInScope(
+  fetchPage: (params: {
+    offset?: number;
+    limit?: number;
+  }) => Promise<MeetingPage>,
+  params: { offset?: number; limit?: number },
+  allowedSessionIds: readonly string[],
+): Promise<MeetingPage> {
+  const allowed = new Set(allowedSessionIds);
+  const limit = params.limit ?? 20;
+  const startOffset = params.offset ?? 0;
+  const collected: MeetingPage["meetings"] = [];
+  let offset = startOffset;
+  let nextOffset: number | null = startOffset;
+
+  for (let walk = 0; walk < MAX_SCOPE_PAGE_WALK; walk += 1) {
+    if (allowed.size === 0) {
+      nextOffset = null;
+      break;
+    }
+    const page = await fetchPage({ ...params, offset, limit });
+    for (const meeting of page.meetings) {
+      if (allowed.has(meeting.id)) {
+        collected.push(meeting);
+      }
+    }
+    nextOffset = page.pagination.next_offset;
+    if (collected.length >= limit || nextOffset === null) {
+      break;
+    }
+    offset = nextOffset;
+  }
+
+  const meetings = collected.slice(0, limit);
+  return {
+    meetings,
+    pagination: {
+      offset: startOffset,
+      limit,
+      returned: meetings.length,
+      total: null,
+      next_offset: nextOffset,
+    },
+  };
+}
 
 const listLimitSchema = z
   .number()
@@ -38,7 +98,10 @@ const historyOffsetSchema = z
   .optional()
   .describe("Number of meetings to skip; defaults to 0");
 
-export const buildListMeetingsTool = () =>
+export const buildListMeetingsTool = (
+  deps?: ToolDependencies,
+  scopeFilterOverride?: ToolScopeFilter | (() => ToolScopeFilter | undefined),
+) =>
   tool({
     description:
       "List recent Notare meetings with pagination metadata. Use query to narrow by title or meeting id, then pass next_offset as offset to continue.",
@@ -51,7 +114,29 @@ export const buildListMeetingsTool = () =>
       limit: listLimitSchema,
       offset: offsetSchema,
     }),
-    execute: listMeetings,
+    execute: async (params) => {
+      const activeFilter =
+        typeof scopeFilterOverride === "function"
+          ? scopeFilterOverride()
+          : (scopeFilterOverride ??
+            (typeof deps?.scopeFilter === "function"
+              ? deps.scopeFilter()
+              : deps?.scopeFilter));
+
+      const allowedSessionIds = await resolveAllowedSessionIds(
+        activeFilter,
+        deps,
+      );
+      if (allowedSessionIds === null) {
+        return listMeetings(params);
+      }
+
+      return collectMeetingsInScope(
+        (page) => listMeetings({ ...params, ...page }),
+        params,
+        allowedSessionIds,
+      );
+    },
   });
 
 export const buildGetMeetingTool = () =>

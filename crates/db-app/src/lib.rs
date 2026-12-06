@@ -2,20 +2,19 @@
 
 mod calendar_ops;
 mod calendar_types;
-mod cloudsync;
 mod event_ops;
 mod event_types;
 mod id_backfill;
 mod legacy_import;
 mod session_ops;
 mod session_types;
+mod sync_tables;
 mod template_ops;
 mod template_types;
 mod voice_profile_ops;
 
 pub use calendar_ops::*;
 pub use calendar_types::*;
-pub use cloudsync::*;
 pub use event_ops::*;
 pub use event_types::*;
 pub use id_backfill::{
@@ -26,6 +25,7 @@ pub use id_backfill::{
 pub use legacy_import::*;
 pub use session_ops::*;
 pub use session_types::*;
+pub use sync_tables::*;
 pub use template_ops::*;
 pub use template_types::*;
 pub use voice_profile_ops::*;
@@ -101,12 +101,42 @@ pub const APP_MIGRATION_STEPS: &[hypr_db_migrate::MigrationStep] = &[
         scope: hypr_db_migrate::MigrationScope::Plain,
         sql: include_str!("../migrations/20260731000000_dictation_history_snippets.sql"),
     },
+    hypr_db_migrate::MigrationStep {
+        id: "20261102000000_recipes",
+        scope: hypr_db_migrate::MigrationScope::Plain,
+        sql: include_str!("../migrations/20261102000000_recipes.sql"),
+    },
+    hypr_db_migrate::MigrationStep {
+        id: "20261102010000_session_briefs",
+        scope: hypr_db_migrate::MigrationScope::Plain,
+        sql: include_str!("../migrations/20261102010000_session_briefs.sql"),
+    },
+    hypr_db_migrate::MigrationStep {
+        id: "20261103000000_sync_peer_cursors",
+        scope: hypr_db_migrate::MigrationScope::Plain,
+        sql: include_str!("../migrations/20261103000000_sync_peer_cursors.sql"),
+    },
+    hypr_db_migrate::MigrationStep {
+        id: "20261105010000_session_decisions",
+        scope: hypr_db_migrate::MigrationScope::Plain,
+        sql: include_str!("../migrations/20261105010000_session_decisions.sql"),
+    },
+    hypr_db_migrate::MigrationStep {
+        id: "20261105090000_series_backfill",
+        scope: hypr_db_migrate::MigrationScope::Plain,
+        sql: include_str!("../migrations/20261105090000_series_backfill.sql"),
+    },
+    hypr_db_migrate::MigrationStep {
+        id: "20261117000000_scoped_series",
+        scope: hypr_db_migrate::MigrationScope::Plain,
+        sql: include_str!("../migrations/20261117000000_scoped_series.sql"),
+    },
 ];
 
 pub fn schema() -> hypr_db_migrate::DbSchema {
     hypr_db_migrate::DbSchema {
         steps: APP_MIGRATION_STEPS,
-        validate_cloudsync_table: cloudsync_alter_guard_required,
+        validate_crr_table: crr_alter_guard_required,
     }
 }
 
@@ -202,7 +232,6 @@ mod tests {
     async fn test_db() -> Db {
         let db = Db::open(hypr_db_core::DbOpenOptions {
             storage: hypr_db_core::DbStorage::Memory,
-            cloudsync_enabled: false,
             journal_mode_wal: true,
             foreign_keys: true,
             max_connections: Some(1),
@@ -216,7 +245,6 @@ mod tests {
     async fn test_db_without_default_templates() -> Db {
         let db = Db::open(hypr_db_core::DbOpenOptions {
             storage: hypr_db_core::DbStorage::Memory,
-            cloudsync_enabled: false,
             journal_mode_wal: true,
             foreign_keys: true,
             max_connections: Some(1),
@@ -227,7 +255,7 @@ mod tests {
             &db,
             hypr_db_migrate::DbSchema {
                 steps: &APP_MIGRATION_STEPS[..2],
-                validate_cloudsync_table: cloudsync_alter_guard_required,
+                validate_crr_table: crr_alter_guard_required,
             },
         )
         .await
@@ -242,7 +270,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn schema_declares_legacy_migrations_and_cloudsync_registry() {
+    async fn schema_declares_legacy_migrations() {
         let db = test_db().await;
 
         let tables: Vec<String> = sqlx::query_scalar(
@@ -305,12 +333,16 @@ mod tests {
                 "migration_import_runs",
                 "migration_import_targets",
                 "organizations",
+                "recipes",
                 "session_attachments",
+                "session_briefs",
+                "session_decisions",
                 "session_documents",
                 "session_participants",
                 "session_tags",
                 "sessions",
                 "storage_migration_state",
+                "sync_peer_cursors",
                 "tags",
                 "templates",
                 "transcripts",
@@ -334,7 +366,7 @@ mod tests {
             &db,
             hypr_db_migrate::DbSchema {
                 steps: &APP_MIGRATION_STEPS[..snippets_index],
-                validate_cloudsync_table: cloudsync_alter_guard_required,
+                validate_crr_table: crr_alter_guard_required,
             },
         )
         .await
@@ -457,7 +489,7 @@ mod tests {
             &db,
             hypr_db_migrate::DbSchema {
                 steps: &APP_MIGRATION_STEPS[..repair_index],
-                validate_cloudsync_table: cloudsync_alter_guard_required,
+                validate_crr_table: crr_alter_guard_required,
             },
         )
         .await
@@ -508,7 +540,7 @@ mod tests {
             &db,
             hypr_db_migrate::DbSchema {
                 steps: &APP_MIGRATION_STEPS[..3],
-                validate_cloudsync_table: cloudsync_alter_guard_required,
+                validate_crr_table: crr_alter_guard_required,
             },
         )
         .await
@@ -563,7 +595,7 @@ mod tests {
             &db,
             hypr_db_migrate::DbSchema {
                 steps: &APP_MIGRATION_STEPS[..3],
-                validate_cloudsync_table: cloudsync_alter_guard_required,
+                validate_crr_table: crr_alter_guard_required,
             },
         )
         .await
@@ -584,16 +616,12 @@ mod tests {
     }
 
     #[test]
-    fn cloudsync_registry_enables_only_the_proven_tables() {
-        let registry = cloudsync_table_registry();
-
+    fn sync_table_registry_enables_only_the_proven_tables() {
+        let registry: std::collections::BTreeSet<&str> =
+            SYNC_TABLE_REGISTRY.iter().copied().collect();
         assert_eq!(registry.len(), 17);
 
-        let enabled: std::collections::BTreeSet<&str> = registry
-            .iter()
-            .filter(|table| table.enabled)
-            .map(|table| table.table_name.as_str())
-            .collect();
+        let enabled: std::collections::BTreeSet<&str> = SYNCED_TABLES.iter().copied().collect();
         assert_eq!(
             enabled,
             std::collections::BTreeSet::from([
@@ -606,31 +634,53 @@ mod tests {
             ])
         );
 
-        assert!(
-            !registry
-                .iter()
-                .any(|table| table.table_name == "migration_import_runs")
+        assert!(!registry.contains("migration_import_runs"));
+        for table in SYNCED_TABLES {
+            assert!(crr_alter_guard_required(table), "{table} is synced");
+        }
+
+        // §25/§26: proven unsafe (concurrent creation duplicates the
+        // entity), not merely unproven. Pinned so a later batch cannot
+        // enable them because "a proof example exists".
+        assert_eq!(
+            NO_GO_TABLES,
+            ["humans", "session_participants", "calendars", "events"]
         );
-        assert!(cloudsync_alter_guard_required("sessions"));
-        assert!(cloudsync_alter_guard_required("session_documents"));
-        assert!(cloudsync_alter_guard_required("transcripts"));
-        assert!(cloudsync_alter_guard_required("action_items"));
-        assert!(cloudsync_alter_guard_required("tags"));
-        assert!(cloudsync_alter_guard_required("session_tags"));
-        assert!(!cloudsync_alter_guard_required("calendars"));
+        for table in NO_GO_TABLES {
+            assert!(!crr_alter_guard_required(table), "{table} is NO-GO");
+        }
+
+        // Enabled, eligible-pending-proof and NO-GO are pairwise disjoint,
+        // and every one of them is a registered table.
+        let eligible: std::collections::BTreeSet<&str> =
+            ELIGIBLE_PENDING_PROOF.iter().copied().collect();
+        let no_go: std::collections::BTreeSet<&str> = NO_GO_TABLES.iter().copied().collect();
+        assert!(enabled.is_disjoint(&eligible), "enabled before its proof");
+        assert!(enabled.is_disjoint(&no_go), "a NO-GO table was enabled");
+        assert!(
+            eligible.is_disjoint(&no_go),
+            "a NO-GO table was marked eligible"
+        );
+        for table in enabled.iter().chain(&eligible).chain(&no_go) {
+            assert!(
+                registry.contains(table),
+                "{table} is not a registered table"
+            );
+        }
+        assert!(!registry.contains("sync_peer_cursors"));
     }
 
     #[tokio::test]
-    async fn registered_tables_match_cloudsync_schema_requirements() {
+    async fn registered_tables_match_crr_schema_requirements() {
         let db = test_db().await;
 
-        for table in cloudsync_table_registry() {
+        for table in SYNC_TABLE_REGISTRY {
             let rows = sqlx::query(
                 "SELECT name, type, \"notnull\", dflt_value, pk
                  FROM pragma_table_info(?)
                  ORDER BY cid",
             )
-            .bind(&table.table_name)
+            .bind(table)
             .fetch_all(db.pool())
             .await
             .unwrap();
@@ -639,22 +689,16 @@ mod tests {
                 .iter()
                 .filter(|row| row.get::<i64, _>("pk") > 0)
                 .collect();
-            assert_eq!(
-                pk_columns.len(),
-                1,
-                "{} must have one primary key",
-                table.table_name
-            );
+            assert_eq!(pk_columns.len(), 1, "{table} must have one primary key");
 
             let pk = pk_columns[0];
-            assert_eq!(pk.get::<String, _>("name"), "id", "{}", table.table_name);
+            assert_eq!(pk.get::<String, _>("name"), "id", "{table}");
             assert_eq!(
                 pk.get::<String, _>("type").to_uppercase(),
                 "TEXT",
-                "{}",
-                table.table_name
+                "{table}"
             );
-            assert_eq!(pk.get::<i64, _>("notnull"), 1, "{}", table.table_name);
+            assert_eq!(pk.get::<i64, _>("notnull"), 1, "{table}");
 
             for row in rows
                 .iter()
@@ -662,8 +706,7 @@ mod tests {
             {
                 assert!(
                     row.get::<Option<String>, _>("dflt_value").is_some(),
-                    "{}.{} must define a DEFAULT value for SQLite Sync compatibility",
-                    table.table_name,
+                    "{table}.{} must define a DEFAULT value: crsql_as_crr rejects NOT NULL columns without one",
                     row.get::<String, _>("name")
                 );
             }
@@ -774,7 +817,7 @@ mod tests {
             &db,
             hypr_db_migrate::DbSchema {
                 steps: &APP_MIGRATION_STEPS[..1],
-                validate_cloudsync_table: cloudsync_alter_guard_required,
+                validate_crr_table: crr_alter_guard_required,
             },
         )
         .await
@@ -1015,5 +1058,70 @@ mod tests {
         assert_eq!(row.category, None);
         assert_eq!(row.targets_json, None);
         assert_eq!(row.sections_json, "[]");
+    }
+
+    #[tokio::test]
+    async fn series_backfill_migration_adds_column_and_populates_series_id() {
+        let db = Db::connect_memory_plain().await.unwrap();
+        let backfill_index = APP_MIGRATION_STEPS
+            .iter()
+            .position(|step| step.id == "20261105090000_series_backfill")
+            .unwrap();
+
+        // Migrate up to the step before series_backfill
+        hypr_db_migrate::migrate(
+            &db,
+            hypr_db_migrate::DbSchema {
+                steps: &APP_MIGRATION_STEPS[..backfill_index],
+                validate_crr_table: crr_alter_guard_required,
+            },
+        )
+        .await
+        .unwrap();
+
+        // Column does not exist yet
+        let col_before: bool = sqlx::query_scalar(
+            "SELECT COUNT(*) > 0 FROM pragma_table_info('action_items') WHERE name = 'carried_from_session_id'",
+        )
+        .fetch_one(db.pool())
+        .await
+        .unwrap();
+        assert!(!col_before);
+
+        // Insert an event with recurrence_series_id
+        sqlx::query(
+            "INSERT INTO events (id, calendar_id, title, started_at, ended_at, recurrence_series_id)
+             VALUES ('ev-1', 'cal-1', 'Weekly 1:1', '2026-11-01T10:00:00Z', '2026-11-01T10:30:00Z', 'series-123')",
+        )
+        .execute(db.pool())
+        .await
+        .unwrap();
+
+        // Insert a session referencing ev-1 with empty series_id and empty event_json
+        sqlx::query(
+            "INSERT INTO sessions (id, title, event_id, series_id, started_at, created_at, event_json)
+             VALUES ('sess-1', 'Weekly 1:1', 'ev-1', '', '2026-11-01T10:00:00Z', '2026-11-01T10:00:00Z', '')",
+        )
+        .execute(db.pool())
+        .await
+        .unwrap();
+
+        // Now run the full migration including series_backfill
+        hypr_db_migrate::migrate(&db, schema()).await.unwrap();
+
+        let col_after: bool = sqlx::query_scalar(
+            "SELECT COUNT(*) > 0 FROM pragma_table_info('action_items') WHERE name = 'carried_from_session_id'",
+        )
+        .fetch_one(db.pool())
+        .await
+        .unwrap();
+        assert!(col_after);
+
+        let series_id: String =
+            sqlx::query_scalar("SELECT series_id FROM sessions WHERE id = 'sess-1'")
+                .fetch_one(db.pool())
+                .await
+                .unwrap();
+        assert_eq!(series_id, r#"calendar-series:["","cal-1","series-123"]"#);
     }
 }

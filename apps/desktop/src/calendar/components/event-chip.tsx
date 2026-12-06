@@ -1,4 +1,6 @@
+import { useLingui } from "@lingui/react/macro";
 import { format } from "date-fns";
+import { RepeatIcon } from "lucide-react";
 import { useCallback, useMemo } from "react";
 
 import { Button } from "@hypr/ui/components/ui/button";
@@ -12,6 +14,8 @@ import { cn } from "@hypr/utils";
 
 import { toTz, useTimezone } from "~/calendar/hooks";
 import { useIgnoredEvents } from "~/calendar/ignored-events";
+import { useHideRecurringSeries } from "~/calendar/use-hide-series";
+import { BriefCard } from "~/services/briefs";
 import { EventDisplay } from "~/session/components/outer-header/metadata";
 import { getOrCreateSessionForEventId } from "~/session/queries";
 import {
@@ -24,12 +28,18 @@ import { useTabs } from "~/store/zustand/tabs";
 export function EventChip({
   eventId,
   event,
+  className,
+  showTime = true,
 }: {
   eventId: string;
   event: TimelineEventRow | undefined;
+  className?: string;
+  showTime?: boolean;
 }) {
+  const { t } = useLingui();
   const tz = useTimezone();
-  const { ignoreEvent, ignoreSeries } = useIgnoredEvents();
+  const { ignoreEvent } = useIgnoredEvents();
+  const hideSeries = useHideRecurringSeries();
   const title = event?.title ?? undefined;
   const trackingId = event?.tracking_id_event ?? undefined;
   const recurrenceSeriesId = event?.recurrence_series_id ?? undefined;
@@ -48,19 +58,16 @@ export function EventChip({
     ignoreEvent(trackingId);
   }, [trackingId, ignoreEvent]);
 
-  const handleIgnoreSeries = useCallback(() => {
-    if (!recurrenceSeriesId) {
-      return;
-    }
-
-    ignoreSeries(recurrenceSeriesId);
-  }, [recurrenceSeriesId, ignoreSeries]);
+  const handleIgnoreSeries = useCallback(
+    () => hideSeries(recurrenceSeriesId),
+    [recurrenceSeriesId, hideSeries],
+  );
 
   const contextMenu = useMemo<MenuItemDef[]>(() => {
     const menu: MenuItemDef[] = [
       {
         id: "ignore",
-        text: recurrenceSeriesId ? "Delete This Event" : "Delete Event",
+        text: recurrenceSeriesId ? t`Hide this event` : t`Hide event`,
         action: handleIgnore,
       },
     ];
@@ -68,13 +75,13 @@ export function EventChip({
     if (recurrenceSeriesId) {
       menu.push({
         id: "ignore-series",
-        text: "Delete All Recurring Events",
+        text: t`Hide all recurring events`,
         action: handleIgnoreSeries,
       });
     }
 
     return menu;
-  }, [recurrenceSeriesId, handleIgnore, handleIgnoreSeries]);
+  }, [recurrenceSeriesId, handleIgnore, handleIgnoreSeries, t]);
   const showContextMenu = useNativeContextMenu(contextMenu);
 
   if (!event || !title) {
@@ -86,29 +93,40 @@ export function EventChip({
       <PopoverTrigger asChild>
         {isAllDay ? (
           <button
-            className={cn([
+            className={cn(
               "text-primary-foreground w-full truncate rounded px-1.5 py-0.5 text-left text-xs leading-tight",
               "cursor-pointer select-none hover:opacity-80",
-            ])}
-            style={{ backgroundColor: color }}
+              className,
+            )}
+            style={{ backgroundColor: color, borderLeftColor: color }}
             onContextMenu={showContextMenu}
           >
             {title}
           </button>
         ) : (
           <button
-            className={cn([
+            className={cn(
               "flex w-full items-center gap-1 rounded pl-0.5 text-left text-xs leading-tight",
               "cursor-pointer select-none hover:opacity-80",
-            ])}
+              className,
+            )}
+            style={{ borderLeftColor: color }}
             onContextMenu={showContextMenu}
           >
             <div
               className="w-[2.5px] shrink-0 self-stretch rounded-full"
               style={{ backgroundColor: color }}
             />
-            <span className="truncate">{title}</span>
-            {startedAt && (
+            <span className="min-w-0 flex-1 truncate">{title}</span>
+            {recurrenceSeriesId && (
+              <span
+                title={t`Recurring event`}
+                className="text-muted-foreground shrink-0"
+              >
+                <RepeatIcon className="size-3" />
+              </span>
+            )}
+            {showTime && startedAt && (
               <span className="text-muted-foreground ml-auto shrink-0 font-mono">
                 {startedAt}
               </span>
@@ -161,7 +179,9 @@ function EventPopoverContent({
           description: event.description ?? undefined,
           calendarId: event.calendar_id ?? undefined,
         }}
-      />
+      >
+        <BriefCard eventId={eventId} />
+      </EventDisplay>
       <Button
         size="sm"
         className="bg-primary text-primary-foreground hover:bg-primary/90 min-h-8 w-full"

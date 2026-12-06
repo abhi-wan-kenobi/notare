@@ -42,8 +42,10 @@
     "store:default",
     "store2:default",
     "process:default",
+    "llm-auth:default",
     "local-llm:default",
     "local-stt:default",
+    "embedding-search:default",
     "dialog:default",
     "hooks:default",
     "icon:default",
@@ -80,6 +82,7 @@
     "shortcut:default",
     "dictation:default",
     "webhook:default",
+    "mcp-server:default",
     {
       "identifier": "http:default",
       "deny": [],
