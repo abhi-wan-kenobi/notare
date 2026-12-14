@@ -22,6 +22,8 @@ import {
   type RemoteMeeting,
 } from "~/session/hooks/useRemoteMeeting";
 import { useSessionEvent } from "~/session/hooks/useSessionEvent";
+import { useConfigValue } from "~/shared/config";
+import { useTabs } from "~/store/zustand/tabs";
 import type { EditorView } from "~/store/zustand/tabs/schema";
 import { useListener } from "~/stt/contexts";
 import { useStartListening } from "~/stt/useStartListening";
@@ -146,7 +148,27 @@ function HeaderMeetingActionPill({
   const ended = !!endedAt && endedAt.getTime() <= now.getTime();
   const hasTranscript = useHasTranscript(sessionId);
   const { t } = useLingui();
-  const countdown = useEventCountdown(sessionId);
+  const autoStart = useConfigValue("record_open_meeting_on_start");
+  const isCurrent = useTabs(
+    (state) =>
+      state.currentTab?.type === "sessions" &&
+      state.currentTab.id === sessionId,
+  );
+  const countdown = useEventCountdown(sessionId, {
+    onExpire: () => {
+      if (
+        autoStart &&
+        isCurrent &&
+        isMainWebviewWindow() &&
+        sessionMode === "inactive" &&
+        !hasTranscript &&
+        !ended &&
+        document.visibilityState === "visible"
+      ) {
+        void startListening();
+      }
+    },
+  });
   const start = useCallback(() => {
     if (!isMainWebviewWindow()) {
       void requestMainListenerControl("start", sessionId);

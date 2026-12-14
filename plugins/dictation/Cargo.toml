@@ -54,6 +54,7 @@ tokio-stream = { workspace = true }
 # Default features pull in `async-io` + `blocking-api`, which enable the
 # `zbus::blocking` module this module uses (sync calls inside spawn_blocking).
 zbus = "5"
+x11rb = "0.13"
 
 [target.'cfg(target_os = "windows")'.dependencies]
 windows = { workspace = true, features = ["Media_Control", "Foundation", "Foundation_Collections", "Win32_System_Com"] }

@@ -108,6 +108,12 @@ const createSessionEventHandlers = <T extends LiveStore>(
     if (payload.type === "started") {
       const currentLive = get().live;
 
+      if (
+        currentLive.sessionId !== targetSessionId ||
+        currentLive.status === "finalizing"
+      )
+        return;
+
       if (currentLive.status === "active" && currentLive.intervalId) {
         setLiveState(set, (live) => {
           live.degraded = payload.degraded ?? null;
@@ -318,13 +324,32 @@ export const startLiveSession = <T extends LiveStore>(
       },
     });
 
+    if (get().live.stopRequested) {
+      clearLiveEventUnlisteners(unlisteners);
+      setLiveState(set, (live) => {
+        delete live.eventUnlistenersBySession[targetSessionId];
+        markLiveInactive(live, null);
+      });
+      return false;
+    }
     yield* startSessionEffect(params);
 
-    setLiveState(set, (live) => {
-      live.status = "active";
-      live.loading = false;
-      live.sessionId = targetSessionId;
-    });
+    // Lifecycle events may precede the IPC reply. Never resurrect a session
+    // that has already stopped or overwrite the next meeting.
+    const current = get().live;
+    if (
+      current.sessionId !== targetSessionId ||
+      current.status === "finalizing"
+    )
+      return;
+    if (current.status === "inactive") {
+      setLiveState(set, (live) => {
+        live.status = "active";
+        live.loading = false;
+      });
+    }
+    if (current.stopRequested) stopLiveSession(set, get);
+    return true;
   });
 
   return Effect.runPromiseExit(program).then((exit) =>
@@ -332,6 +357,7 @@ export const startLiveSession = <T extends LiveStore>(
       onFailure: (cause) => {
         console.error(JSON.stringify(cause));
         const currentLive = get().live;
+        if (currentLive.sessionId !== targetSessionId) return false;
         clearLiveInterval(currentLive.intervalId);
         clearLiveEventUnlisteners(
           currentLive.eventUnlistenersBySession[targetSessionId],
@@ -342,7 +368,7 @@ export const startLiveSession = <T extends LiveStore>(
         });
         return false;
       },
-      onSuccess: () => true,
+      onSuccess: (started) => started !== false,
     }),
   );
 };
@@ -478,7 +504,14 @@ export const stopLiveSession = <T extends GeneralState>(
   set: StoreApi<T>["setState"],
   get: StoreApi<T>["getState"],
 ) => {
-  const sessionId = get().live.sessionId;
+  const { sessionId, status, loading } = get().live;
+  if (status === "finalizing") return;
+  if (sessionId && status === "inactive" && loading) {
+    setLiveState(set, (live) => {
+      live.stopRequested = true;
+    });
+    return;
+  }
 
   if (sessionId) {
     setLiveState(set, (live) => {

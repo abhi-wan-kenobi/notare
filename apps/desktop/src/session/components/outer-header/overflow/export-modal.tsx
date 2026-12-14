@@ -19,7 +19,7 @@ import { formatDate, formatDuration } from "./export-utils";
 
 import { useTranscriptExportSegments } from "~/session/components/note-input/transcript/export-data";
 import {
-  useEnhancedNote,
+  useEnhancedNoteRecords,
   useSession,
   useSessionParticipants,
 } from "~/session/queries";
@@ -56,6 +56,15 @@ function markdownToOrg(content: string): string {
     .trim();
 }
 
+function documentMarkdown(content: string | null | undefined): string {
+  if (!content) return "";
+  try {
+    return json2md(JSON.parse(content)).trim();
+  } catch {
+    return "";
+  }
+}
+
 export function ExportModal({
   sessionId,
   currentView,
@@ -69,8 +78,8 @@ export function ExportModal({
 }) {
   const { t } = useLingui();
   const [format, setFormat] = useState<FileFormat>("pdf");
-  const [includeMemo, setIncludeMemo] = useState(false);
-  const [includeSummary, setIncludeSummary] = useState(true);
+  const [memoSelected, setIncludeMemo] = useState<boolean | null>(null);
+  const [summarySelected, setIncludeSummary] = useState<boolean | null>(null);
   const [includeTranscript, setIncludeTranscript] = useState(false);
 
   const session = useSession(sessionId);
@@ -80,8 +89,13 @@ export function ExportModal({
   const eventTitle = event?.title;
   const rawMd = session?.raw_md;
 
-  const enhancedNoteId = currentView.type === "enhanced" ? currentView.id : "";
-  const enhancedNoteContent = useEnhancedNote(enhancedNoteId)?.content;
+  const notes = useEnhancedNoteRecords(open ? sessionId : "");
+  const selectedNote =
+    currentView.type === "enhanced"
+      ? notes.find((note) => note.id === currentView.id)
+      : (notes.find((note) => !note.templateId && note.content) ??
+        notes.find((note) => note.content));
+  const enhancedNoteContent = selectedNote?.content;
   const participants = useSessionParticipants(sessionId);
 
   const participantNames = useMemo(
@@ -119,25 +133,16 @@ export function ExportModal({
     return null;
   }, [transcripts]);
 
-  const getMemoMd = (): string => {
-    if (!rawMd) return "";
-    try {
-      const parsed = JSON.parse(rawMd);
-      return json2md(parsed);
-    } catch {
-      return "";
-    }
-  };
-
-  const getSummaryMd = (): string => {
-    if (!enhancedNoteContent) return "";
-    try {
-      const parsed = JSON.parse(enhancedNoteContent);
-      return json2md(parsed);
-    } catch {
-      return "";
-    }
-  };
+  const memoMd = useMemo(
+    () => (open ? documentMarkdown(rawMd) : ""),
+    [open, rawMd],
+  );
+  const summaryMd = useMemo(
+    () => documentMarkdown(enhancedNoteContent),
+    [enhancedNoteContent],
+  );
+  const includeSummary = Boolean(summaryMd) && (summarySelected ?? true);
+  const includeMemo = Boolean(memoMd) && (memoSelected ?? !summaryMd);
 
   const getTranscriptText = (): string => {
     if (transcriptItems.length === 0) return "";
@@ -167,7 +172,7 @@ export function ExportModal({
     }
 
     if (includeMemo) {
-      const memo = getMemoMd();
+      const memo = memoMd;
       if (memo) {
         sections.push("");
         sections.push(`## ${t`Memo`}`);
@@ -176,7 +181,7 @@ export function ExportModal({
     }
 
     if (includeSummary) {
-      const summary = getSummaryMd();
+      const summary = summaryMd;
       if (summary) {
         sections.push("");
         sections.push(`## ${t`Summary`}`);
@@ -215,7 +220,7 @@ export function ExportModal({
     }
 
     if (includeMemo) {
-      const memo = getMemoMd();
+      const memo = memoMd;
       if (memo) {
         sections.push("");
         sections.push(t`Memo`);
@@ -225,7 +230,7 @@ export function ExportModal({
     }
 
     if (includeSummary) {
-      const summary = getSummaryMd();
+      const summary = summaryMd;
       if (summary) {
         sections.push("");
         sections.push(t`Summary`);
@@ -272,7 +277,7 @@ export function ExportModal({
     }
 
     if (includeMemo) {
-      const memo = getMemoMd();
+      const memo = memoMd;
       if (memo) {
         sections.push("");
         sections.push(`* ${t`Memo`}`);
@@ -281,7 +286,7 @@ export function ExportModal({
     }
 
     if (includeSummary) {
-      const summary = getSummaryMd();
+      const summary = summaryMd;
       if (summary) {
         sections.push("");
         sections.push(`* ${t`Summary`}`);
@@ -315,22 +320,9 @@ export function ExportModal({
       duration: transcriptDuration,
     };
 
-    let memoMd: string | null = null;
-    if (includeMemo) {
-      const memo = getMemoMd();
-      if (memo) memoMd = memo;
-    }
-
-    const parts: string[] = [];
-
-    if (includeSummary) {
-      const summary = getSummaryMd();
-      if (summary) parts.push(summary);
-    }
-
     return {
-      enhancedMd: parts.join("\n\n"),
-      memoMd,
+      enhancedMd: includeSummary ? summaryMd : "",
+      memoMd: includeMemo ? memoMd : null,
       transcript:
         includeTranscript && transcriptItems.length > 0
           ? { items: transcriptItems }
@@ -386,7 +378,9 @@ export function ExportModal({
   });
 
   const hasAnyContentSelected =
-    includeMemo || includeSummary || includeTranscript;
+    includeMemo ||
+    includeSummary ||
+    (includeTranscript && transcriptItems.length > 0);
   const isTranscriptPending = includeTranscript && isTranscriptLoading;
   if (!open) {
     return null;
@@ -474,6 +468,13 @@ export function ExportModal({
                     <input
                       type="checkbox"
                       checked={checked}
+                      disabled={
+                        id === "memo"
+                          ? !memoMd
+                          : id === "summary"
+                            ? !summaryMd
+                            : !transcriptItems.length
+                      }
                       onChange={(e) => setter(e.target.checked)}
                       className="accent-primary"
                     />

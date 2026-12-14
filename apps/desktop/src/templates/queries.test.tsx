@@ -3,15 +3,18 @@ import { act, renderHook, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { executeProxy, subscribe } from "@hypr/plugin-db";
+import { executeProxy, executeTransaction, subscribe } from "@hypr/plugin-db";
 
 import {
   getTemplateById,
   useCreateTemplate,
+  useDeleteTemplate,
   useUserTemplate,
   useUserTemplates,
 } from "./queries";
 import { DEFAULT_TEMPLATE_ICON } from "./template-icon";
+
+import { createMigratedDb, execAll } from "~/calendar/test-sqlite";
 
 type SubscribeOptions<T> = {
   onData: (rows: T[]) => void;
@@ -43,6 +46,38 @@ describe("template queries", () => {
     vi.clearAllMocks();
     executeProxyMock.mockResolvedValue({ rows: [] });
     subscribeMock.mockResolvedValue(async () => {});
+  });
+
+  it("clears the default only when deleting that template", async () => {
+    const db = createMigratedDb();
+    try {
+      db.exec(`INSERT INTO templates (id, created_at, updated_at) VALUES ('a','now','now'),('b','now','now');
+        INSERT INTO app_settings (id, value_json, updated_at) VALUES ('selected_template_id','"a"','now')`);
+      vi.mocked(executeTransaction).mockImplementation(async (statements) => {
+        execAll(db, statements);
+        return [];
+      });
+      const { result } = renderHook(() => useDeleteTemplate(), {
+        wrapper: createWrapper(),
+      });
+      const current = db.prepare(
+        "SELECT value_json FROM app_settings WHERE id='selected_template_id'",
+      );
+      await act(async () => {
+        await result.current("b");
+      });
+      expect(current.get()?.value_json).toBe('"a"');
+      await act(async () => {
+        await result.current("a");
+      });
+      expect(current.get()).toBeUndefined();
+      expect(
+        db.prepare("SELECT id FROM templates WHERE id IN ('a', 'b')").all(),
+      ).toEqual([]);
+    } finally {
+      vi.mocked(executeTransaction).mockReset().mockResolvedValue([]);
+      db.close();
+    }
   });
 
   it("maps live query rows that use raw SQLite field names", async () => {

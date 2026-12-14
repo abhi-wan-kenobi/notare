@@ -195,6 +195,20 @@ export function SettingsDictation() {
         </h2>
         <div className="flex flex-col gap-4">
           <OutputModeGroup value={outputMode} onChange={setOutputMode} />
+          {dictation_enabled &&
+          modelReady &&
+          (outputMode === "type" || dictation_paste_at_cursor) ? (
+            <label className="flex flex-col gap-2 text-sm font-medium">
+              <Trans>Try dictation</Trans>
+              <textarea
+                rows={3}
+                spellCheck={false}
+                autoComplete="off"
+                placeholder={t`Click here, then use the dictation shortcut or orb.`}
+                className="border-border bg-background focus-visible:ring-ring w-full resize-y rounded-lg border p-3 font-normal focus-visible:ring-2"
+              />
+            </label>
+          ) : null}
           {outputMode === "batch" ? (
             <SettingRow
               title={<Trans>Paste at cursor</Trans>}

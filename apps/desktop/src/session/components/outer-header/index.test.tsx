@@ -1,4 +1,10 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+} from "@testing-library/react";
 import type { ReactElement } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -22,6 +28,8 @@ const mocks = vi.hoisted(() => ({
   stopTranscription: vi.fn(),
   requestMainListenerControl: vi.fn(),
   isMainWebviewWindow: true,
+  autoStart: false,
+  currentId: "session-1",
   hasTranscriptBySession: {} as Record<string, boolean>,
   overflowProps: [] as Array<{
     allowListening?: boolean;
@@ -81,9 +89,12 @@ vi.mock("~/session/hooks/useSessionEvent", () => ({
     mocks.sessionEvents[sessionId] ?? null,
 }));
 
+vi.mock("~/shared/config", () => ({ useConfigValue: () => mocks.autoStart }));
+
 vi.mock("~/store/zustand/tabs", () => ({
   useTabs: vi.fn((selector: (state: unknown) => unknown) =>
     selector({
+      currentTab: { type: "sessions", id: mocks.currentId },
       canGoBack: mocks.canGoBack,
       canGoNext: mocks.canGoNext,
       goBack: mocks.goBack,
@@ -131,6 +142,8 @@ describe("OuterHeader", () => {
     mocks.stopTranscription.mockClear();
     mocks.requestMainListenerControl.mockClear();
     mocks.isMainWebviewWindow = true;
+    mocks.autoStart = false;
+    mocks.currentId = "session-1";
     mocks.hasTranscriptBySession = {};
     mocks.overflowProps = [];
   });
@@ -392,6 +405,33 @@ describe("OuterHeader", () => {
       null,
     );
     expect(mocks.startListening).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    "enabled",
+    "disabled",
+    "background",
+    "standalone",
+    "recorded",
+    "late",
+  ])("handles scheduled recording: %s", (scenario) => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-06-05T09:59:58Z"));
+    mocks.autoStart = scenario !== "disabled";
+    if (scenario === "background") mocks.currentId = "other";
+    if (scenario === "standalone") mocks.isMainWebviewWindow = false;
+    if (scenario === "recorded")
+      mocks.hasTranscriptBySession["session-1"] = true;
+    mocks.sessionEvents["session-1"] = {
+      started_at: "2026-06-05T10:00:00Z",
+      ended_at: "2026-06-05T10:30:00Z",
+    };
+    render(<OuterHeader sessionId="session-1" currentView={{ type: "raw" }} />);
+    if (scenario === "late") vi.setSystemTime(new Date("2026-06-05T10:10:00Z"));
+    act(() => vi.advanceTimersByTime(4000));
+    expect(mocks.startListening).toHaveBeenCalledTimes(
+      scenario === "enabled" ? 1 : 0,
+    );
   });
 
   it("shows the meeting countdown to the left of the header action", () => {

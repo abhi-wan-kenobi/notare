@@ -55,15 +55,43 @@ const AMPLITUDE_FAST_INTERVAL: Duration = Duration::from_millis(33);
 const FINALIZE_TIMEOUT: Duration = Duration::from_secs(30);
 
 pub struct ActiveSession {
-    stop_tx: tokio::sync::oneshot::Sender<()>,
+    stop_tx: Option<tokio::sync::oneshot::Sender<()>>,
 }
 
 #[derive(Default)]
 pub struct SessionState(Mutex<Option<ActiveSession>>);
 
 impl SessionState {
-    fn take(&self) -> Option<ActiveSession> {
-        self.0.lock().unwrap_or_else(|e| e.into_inner()).take()
+    fn reserve(&self) -> Option<tokio::sync::oneshot::Receiver<()>> {
+        let mut slot = self.0.lock().unwrap_or_else(|e| e.into_inner());
+        if slot.is_some() {
+            return None;
+        }
+        let (tx, rx) = tokio::sync::oneshot::channel();
+        *slot = Some(ActiveSession { stop_tx: Some(tx) });
+        Some(rx)
+    }
+
+    fn stop(&self) {
+        let mut slot = self.0.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(tx) = slot.as_mut().and_then(|session| session.stop_tx.take()) {
+            let _ = tx.send(());
+        }
+    }
+}
+
+// Reserve before the first await. Both failed startup and normal task exit
+// release exactly one slot; Stop alone must not release it during the flush.
+struct SessionLease(tauri::AppHandle<tauri::Wry>);
+
+impl Drop for SessionLease {
+    fn drop(&mut self) {
+        self.0
+            .state::<SessionState>()
+            .0
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .take();
     }
 }
 
@@ -80,15 +108,10 @@ pub async fn start(
 ) -> Result<(), Error> {
     let app = orb::app_handle()?.clone();
 
-    {
-        let state = app.state::<SessionState>();
-        let guard = state.0.lock().unwrap_or_else(|e| e.into_inner());
-        if guard.is_some() {
-            // Toggle races (hotkey + click) can double-start; make it a no-op.
-            tracing::debug!("dictation session already running; ignoring start");
-            return Ok(());
-        }
-    }
+    let Some(stop_rx) = app.state::<SessionState>().reserve() else {
+        return Err(Error::Session("dictation already active".into()));
+    };
+    let lease = SessionLease(app.clone());
 
     let audio = app
         .state::<std::sync::Arc<dyn hypr_audio::AudioProvider>>()
@@ -135,8 +158,6 @@ pub async fn start(
         tokio::sync::mpsc::channel::<MixedMessage<bytes::Bytes, ControlMessage>>(32);
     let outbound = tokio_stream::wrappers::ReceiverStream::new(audio_rx);
 
-    let (stop_tx, stop_rx) = tokio::sync::oneshot::channel::<()>();
-
     let connect_started = std::time::Instant::now();
     match resolve_soniqo_model(&base_url, &model)? {
         Some(soniqo_model) => {
@@ -162,7 +183,7 @@ pub async fn start(
                 audio_tx,
                 listen_stream,
                 ws_handle,
-                stop_tx,
+                lease,
                 stop_rx,
                 mode,
             );
@@ -211,7 +232,7 @@ pub async fn start(
                 audio_tx,
                 listen_stream,
                 ws_handle,
-                stop_tx,
+                lease,
                 stop_rx,
                 mode,
             );
@@ -221,10 +242,6 @@ pub async fn start(
     Ok(())
 }
 
-/// Shared tail of `start()` once a listen stream + finalize handle have been
-/// obtained (from either serving path): register the session so `stop()`/
-/// `is_running()` see it, flip the orb to listening and hand the stream off
-/// to `run_session`.
 /// Where the session's mic capture stream comes from: a Lane B2 warm handoff
 /// (already open, cold-open skipped) or a cold `spawn_blocking` open running
 /// concurrently with the STT connect. `resolve()` yields the `CaptureStream`
@@ -262,24 +279,10 @@ fn commit_and_run<E: std::fmt::Debug + Send + 'static>(
     audio_tx: tokio::sync::mpsc::Sender<MixedMessage<bytes::Bytes, ControlMessage>>,
     listen_stream: impl futures_util::Stream<Item = Result<StreamResponse, E>> + Send + 'static,
     ws_handle: impl owhisper_client::FinalizeHandle + 'static,
-    stop_tx: tokio::sync::oneshot::Sender<()>,
+    lease: SessionLease,
     stop_rx: tokio::sync::oneshot::Receiver<()>,
     mode: DictationOutputMode,
 ) {
-    {
-        let state = app.state::<SessionState>();
-        let mut guard = state.0.lock().unwrap_or_else(|e| e.into_inner());
-        // D3 instrumentation: two concurrent starts can both pass the early
-        // is-running check (it runs before the async mic/WS setup) - the
-        // second commit would drop the first session's stop_tx and kill it.
-        // Log it loudly before deciding whether that TOCTOU needs a real
-        // slot-reservation fix.
-        if guard.is_some() {
-            tracing::warn!("dictation double-start: overwriting a live session (TOCTOU)");
-        }
-        *guard = Some(ActiveSession { stop_tx });
-    }
-
     emit_state(&app, DictationPhase::Listening, 0.0, mode);
 
     tauri::async_runtime::spawn(run_session(
@@ -290,6 +293,7 @@ fn commit_and_run<E: std::fmt::Debug + Send + 'static>(
         ws_handle,
         stop_rx,
         mode,
+        lease,
     ));
 }
 
@@ -321,13 +325,10 @@ fn resolve_soniqo_model(
 }
 
 pub fn stop(app: &tauri::AppHandle<tauri::Wry>) {
-    let state = app.state::<SessionState>();
-    if let Some(session) = state.take() {
-        // The session task observes the sender drop even if send fails.
-        let _ = session.stop_tx.send(());
-    }
+    app.state::<SessionState>().stop();
 }
 
+#[allow(clippy::too_many_arguments)]
 async fn run_session<E: std::fmt::Debug>(
     app: tauri::AppHandle<tauri::Wry>,
     mut mic: hypr_audio::CaptureStream,
@@ -336,12 +337,25 @@ async fn run_session<E: std::fmt::Debug>(
     ws_handle: impl owhisper_client::FinalizeHandle,
     mut stop_rx: tokio::sync::oneshot::Receiver<()>,
     mode: DictationOutputMode,
+    lease: SessionLease,
 ) {
     futures_util::pin_mut!(listen_stream);
 
     let mut finalizing = false;
     let mut failed = false;
-    let mut typed_any = false;
+    let live = mode == DictationOutputMode::Type;
+    let copy_only = live && crate::inject::strategy().is_clipboard_only();
+    // A slow target must not stall mic polling or Stop. One worker preserves
+    // order and coalesces any backlog into the next insertion.
+    let (mut output, worker) = if live && !copy_only {
+        let (tx, rx) = std::sync::mpsc::channel();
+        let worker = tauri::async_runtime::spawn_blocking(move || {
+            deliver_segments(rx, crate::inject::type_text)
+        });
+        (Some(tx), Some(worker))
+    } else {
+        (None, None)
+    };
     // The raw transcript of the whole session. In batch mode this is the
     // text delivered at the end; in type mode it is what the history entry
     // is built from (segments were already typed live).
@@ -450,9 +464,7 @@ async fn run_session<E: std::fmt::Debug>(
                 match response {
                     Some(Ok(response)) => {
                         listen_msgs += 1;
-                        let from_finalize =
-                            handle_response(&app, response, mode, &mut typed_any, &mut transcript)
-                                .await;
+                        let from_finalize = handle_response(&app, response, &mut output, &mut transcript);
                         if from_finalize && finalizing {
                             end_reason = "finalized";
                             break;
@@ -461,7 +473,7 @@ async fn run_session<E: std::fmt::Debug>(
                     Some(Err(error)) => {
                         tracing::error!(?error, "dictation listen stream error");
                         end_reason = "listen_error";
-                        failed = !finalizing;
+                        failed = true;
                         break;
                     }
                     None => {
@@ -475,6 +487,7 @@ async fn run_session<E: std::fmt::Debug>(
             _ = &mut finalize_deadline, if finalizing => {
                 tracing::warn!("dictation finalize timed out waiting for the server flush");
                 end_reason = "finalize_timeout";
+                failed = true;
                 break;
             }
             _ = mic_watchdog.tick(), if !finalizing => {
@@ -490,6 +503,27 @@ async fn run_session<E: std::fmt::Debug>(
         }
     }
 
+    drop(audio_tx);
+    drop(mic);
+    if let Some(worker) = worker {
+        failed |= output.is_none();
+        drop(output);
+        if !matches!(worker.await, Ok(Ok(()))) {
+            tracing::warn!("live dictation delivery failed");
+            failed = true;
+        }
+    }
+    if copy_only && !transcript.is_empty() {
+        let text = transcript.clone();
+        let copy = tauri::async_runtime::spawn_blocking(move || crate::inject::copy_text(&text));
+        if !matches!(copy.await, Ok(Ok(()))) {
+            tracing::warn!("copy-only dictation delivery failed");
+        }
+        // No cursor insertion was possible. Keep this in recovery, not
+        // among the phrases available to the paste-last shortcut.
+        failed = true;
+    }
+
     tracing::warn!(
         reason = end_reason,
         failed,
@@ -501,8 +535,6 @@ async fn run_session<E: std::fmt::Debug>(
         elapsed_ms = session_started.elapsed().as_millis() as u64,
         "dictation_session_end"
     );
-
-    drop(audio_tx);
 
     // Hand the accumulated raw transcript to the main window, which finishes
     // the job (cleanup per settings, batch delivery via `deliver_text`,
@@ -517,14 +549,10 @@ async fn run_session<E: std::fmt::Debug>(
         .emit(&app);
     }
 
-    // Clear the slot (a normal stop already cleared it; error paths land here
-    // with the slot still occupied).
-    let state = app.state::<SessionState>();
-    let _ = state.take();
-
     for phase in terminal_phases(failed) {
         emit_state(&app, *phase, 0.0, mode);
     }
+    drop(lease);
 }
 
 /// The ordered orb phases emitted when a session ends. A clean finish
@@ -543,11 +571,10 @@ fn terminal_phases(failed: bool) -> &'static [DictationPhase] {
 /// Processes one server message: accumulates final transcript segments into
 /// the session transcript and, in `type` mode, also injects them into the
 /// focused app. Returns whether this was the post-Finalize flush marker.
-async fn handle_response(
+fn handle_response(
     app: &tauri::AppHandle<tauri::Wry>,
     response: StreamResponse,
-    mode: DictationOutputMode,
-    typed_any: &mut bool,
+    output: &mut Option<std::sync::mpsc::Sender<String>>,
     transcript: &mut String,
 ) -> bool {
     let StreamResponse::TranscriptResponse {
@@ -560,45 +587,48 @@ async fn handle_response(
     };
     let (is_final, from_finalize) = (*is_final, *from_finalize);
 
-    let text = response.text().unwrap_or_default().trim().to_string();
-
+    let text = response.text().unwrap_or_default().trim();
     if is_final && !text.is_empty() {
-        if !transcript.is_empty() {
-            transcript.push(' ');
+        let segment = append_segment(transcript, text);
+        if let Some(tx) = output
+            && tx.send(segment.to_owned()).is_err()
+        {
+            tracing::warn!("live dictation output closed");
+            *output = None;
         }
-        transcript.push_str(&text);
-
-        if mode == DictationOutputMode::Batch {
-            let _ = DictationTranscriptEvent { text }.emit(app);
-            return from_finalize;
+        let _ = DictationTranscriptEvent {
+            text: text.to_owned(),
         }
-
-        // Join consecutive segments with a single space; the first segment is
-        // typed as-is so dictation continues cleanly from the caret.
-        let to_type = if *typed_any {
-            format!(" {text}")
-        } else {
-            text.clone()
-        };
-        *typed_any = true;
-
-        let inject_result =
-            tauri::async_runtime::spawn_blocking(move || crate::inject::type_text(&to_type)).await;
-
-        match inject_result {
-            Ok(Ok(())) => {
-                let _ = DictationTranscriptEvent { text }.emit(app);
-            }
-            Ok(Err(error)) => {
-                tracing::error!(%error, "failed to inject dictated text");
-            }
-            Err(error) => {
-                tracing::error!(%error, "text injection task panicked");
-            }
-        }
+        .emit(app);
     }
-
     from_finalize
+}
+
+fn deliver_segments(
+    rx: std::sync::mpsc::Receiver<String>,
+    mut inject: impl FnMut(&str) -> Result<(), Error>,
+) -> Result<(), Error> {
+    while let Ok(mut text) = rx.recv() {
+        for next in rx.try_iter() {
+            text.push_str(&next);
+        }
+        inject(&text)?;
+    }
+    Ok(())
+}
+
+fn append_segment<'a>(transcript: &'a mut String, text: &str) -> &'a str {
+    let start = transcript.len();
+    if start != 0
+        && !text.starts_with([
+            ',', '.', ':', ';', '?', '!', ')', ']', '}', '。', '，', '！', '？', '।',
+        ])
+        && !transcript.ends_with(['(', '[', '{'])
+    {
+        transcript.push(' ');
+    }
+    transcript.push_str(text);
+    &transcript[start..]
 }
 
 fn emit_state(
@@ -653,6 +683,47 @@ mod tests {
         should_emit, terminal_phases,
     };
     use crate::events::DictationPhase;
+
+    #[test]
+    fn stop_during_startup_survives_and_reserves_until_flush() {
+        let state = super::SessionState::default();
+        let mut stop = state.reserve().unwrap();
+        assert!(state.reserve().is_none());
+        state.stop();
+        state.stop();
+        assert_eq!(stop.try_recv(), Ok(()));
+        assert!(state.reserve().is_none());
+    }
+
+    #[test]
+    fn delayed_target_receives_the_entire_backlog_in_order() {
+        let (tx, rx) = std::sync::mpsc::channel();
+        for n in 0..20 {
+            tx.send(format!("{n} ")).unwrap();
+        }
+        drop(tx);
+        let mut delivered = Vec::new();
+        super::deliver_segments(rx, |text| {
+            delivered.push(text.to_owned());
+            Ok(())
+        })
+        .unwrap();
+        assert_eq!(
+            delivered,
+            ["0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 "]
+        );
+    }
+
+    #[test]
+    fn live_segments_and_history_have_identical_spacing() {
+        let mut history = String::new();
+        let mut typed = String::new();
+        for part in ["Hello", ", world", "(", "again", ")", "!", "नमस्ते", "।"] {
+            typed.push_str(super::append_segment(&mut history, part));
+        }
+        assert_eq!(typed, "Hello, world (again)! नमस्ते।");
+        assert_eq!(typed, history);
+    }
 
     #[test]
     fn fast_amplitude_channel_runs_at_about_30hz() {

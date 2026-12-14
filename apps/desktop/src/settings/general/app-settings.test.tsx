@@ -19,6 +19,7 @@ const mocks = vi.hoisted(() => ({
     installUpdate: vi.fn(),
   },
   refetchQueries: vi.fn(async () => undefined),
+  getQueryState: vi.fn(() => ({ status: "success", fetchStatus: "idle" })),
   getVersion: vi.fn(async () => "0.2.0"),
   configValues: { mic_denoise: false } as Record<string, unknown>,
   setSettingValue: vi.fn(),
@@ -31,7 +32,10 @@ vi.mock("~/main/update-banner", () => ({
 }));
 
 vi.mock("@tanstack/react-query", () => ({
-  useQueryClient: () => ({ refetchQueries: mocks.refetchQueries }),
+  useQueryClient: () => ({
+    refetchQueries: mocks.refetchQueries,
+    getQueryState: mocks.getQueryState,
+  }),
 }));
 
 vi.mock("@tauri-apps/api/app", () => ({
@@ -134,14 +138,35 @@ describe("AppSettingsView", () => {
     fireEvent.click(screen.getByRole("button", { name: "Check for updates" }));
 
     await waitFor(() =>
-      expect(mocks.refetchQueries).toHaveBeenCalledWith({
-        queryKey: ["updater2", "check"],
-        exact: true,
-      }),
+      expect(mocks.refetchQueries).toHaveBeenCalledWith(
+        { queryKey: ["updater2", "check"], exact: true },
+        { throwOnError: true },
+      ),
     );
     // No update afterwards: the up-to-date note appears.
     expect(await screen.findByTestId("up-to-date")).toBeTruthy();
   });
+
+  it.each(["rejected", "paused"])(
+    "does not claim the app is current after a %s check",
+    async (failure) => {
+      if (failure === "rejected")
+        mocks.refetchQueries.mockRejectedValueOnce(new Error("offline"));
+      else
+        mocks.getQueryState.mockReturnValueOnce({
+          status: "success",
+          fetchStatus: "paused",
+        });
+      renderAppSettings();
+      fireEvent.click(
+        screen.getByRole("button", { name: "Check for updates" }),
+      );
+      expect((await screen.findByRole("alert")).textContent).toContain(
+        "Couldn't check for updates",
+      );
+      expect(screen.queryByTestId("up-to-date")).toBeNull();
+    },
+  );
 
   it("shows an available update with a download action", () => {
     mocks.updateControl.status = "available";
