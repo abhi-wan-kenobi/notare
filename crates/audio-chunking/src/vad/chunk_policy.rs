@@ -129,9 +129,7 @@ impl NormalizerState {
                 return;
             }
 
-            self.pending = Some(next);
             output.push(pending.chunk);
-            return;
         }
 
         if next.is_short(self.min_detected_speech_samples) {
@@ -148,15 +146,20 @@ pub(crate) struct SpeechChunkStream<S> {
     #[pin]
     inner: S,
     state: NormalizerState,
+    merge_short: bool,
+    ready: Option<AudioChunk>,
 }
 
 pub(crate) fn normalize_speech_chunk_stream<S>(
     inner: S,
     redemption_time: Duration,
+    merge_short: bool,
 ) -> SpeechChunkStream<S> {
     SpeechChunkStream {
         inner,
         state: NormalizerState::new(redemption_time),
+        merge_short,
+        ready: None,
     }
 }
 
@@ -170,6 +173,9 @@ where
         let mut this = self.project();
 
         loop {
+            if let Some(chunk) = this.ready.take() {
+                return Poll::Ready(Some(Ok(chunk)));
+            }
             match this.inner.as_mut().poll_next(cx) {
                 Poll::Pending => return Poll::Pending,
                 Poll::Ready(Some(Ok(VadStreamItem::SpeechEnd {
@@ -186,9 +192,16 @@ where
                         },
                         detected_speech_samples,
                     };
+                    // A live dictation end is already confirmed by the VAD.
+                    // Waiting for another phrase to merge can stall until Stop.
+                    if !*this.merge_short {
+                        return Poll::Ready(Some(Ok(next.chunk)));
+                    }
                     let mut output = Vec::new();
                     this.state.push(next, &mut output);
-                    if let Some(chunk) = output.into_iter().next() {
+                    let mut chunks = output.into_iter();
+                    if let Some(chunk) = chunks.next() {
+                        *this.ready = chunks.next();
                         return Poll::Ready(Some(Ok(chunk)));
                     }
                 }
@@ -223,6 +236,45 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn live_end_does_not_need_another_phrase_or_eof() {
+        use futures_util::FutureExt;
+        let phrase = |start, ms| {
+            Ok(VadStreamItem::SpeechEnd {
+                detected_speech_samples: ms_to_samples(ms),
+                sample_start: ms_to_samples(start),
+                sample_end: ms_to_samples(start + ms),
+                samples: vec![1.0; ms_to_samples(ms)],
+            })
+        };
+        for merge_short in [false, true] {
+            let input = stream::iter([phrase(0, 160), phrase(800, 900)]).chain(stream::pending());
+            let mut chunks =
+                normalize_speech_chunk_stream(input, Duration::from_millis(400), merge_short);
+            for end in [160, 1700] {
+                let chunk = chunks
+                    .next()
+                    .now_or_never()
+                    .expect("waiting for more audio")
+                    .unwrap()
+                    .unwrap();
+                assert_eq!(chunk.sample_end, ms_to_samples(end));
+            }
+        }
+        let input = stream::iter([phrase(0, 160)]).chain(stream::pending());
+        let mut chunks = normalize_speech_chunk_stream(input, Duration::from_millis(400), false);
+        assert_eq!(
+            chunks
+                .next()
+                .now_or_never()
+                .unwrap()
+                .unwrap()
+                .unwrap()
+                .sample_end,
+            ms_to_samples(160)
+        );
+    }
+
+    #[tokio::test]
     async fn test_short_vad_chunks_are_merged_before_emit() {
         let chunks = normalize_speech_chunk_stream(
             stream::iter(vec![
@@ -240,6 +292,7 @@ mod tests {
                 }),
             ]),
             Duration::from_millis(80),
+            true,
         )
         .collect::<Vec<_>>()
         .await;
@@ -262,6 +315,7 @@ mod tests {
                 samples: vec![1.0; ms_to_samples(120)],
             })]),
             Duration::from_millis(80),
+            true,
         )
         .collect::<Vec<_>>()
         .await;
@@ -290,6 +344,7 @@ mod tests {
                 }),
             ]),
             Duration::from_millis(80),
+            true,
         )
         .collect::<Vec<_>>()
         .await;

@@ -24,6 +24,7 @@ import {
   type SemanticHit,
 } from "~/search/hybrid";
 import { useSessionSummaries } from "~/session/queries";
+import { seekTo } from "~/session/seek";
 import { StandardContentWrapper } from "~/shared/main";
 import { type Tab, useTabs } from "~/store/zustand/tabs";
 
@@ -62,6 +63,7 @@ export function TabContentSearch({ tab }: { tab: SearchTab }) {
   const debouncedQuery = useDebouncedValue(query, DEBOUNCE_MS);
 
   const [results, setResults] = useState<HybridResult[]>([]);
+  const [contacts, setContacts] = useState<LexicalHit[]>([]);
   const [isSearching, setIsSearching] = useState(false);
   // Monotonic token so a slow response for an old query can't overwrite a newer one.
   const requestToken = useRef(0);
@@ -72,6 +74,7 @@ export function TabContentSearch({ tab }: { tab: SearchTab }) {
 
     if (!trimmed) {
       setResults([]);
+      setContacts([]);
       setIsSearching(false);
       return;
     }
@@ -111,28 +114,32 @@ export function TabContentSearch({ tab }: { tab: SearchTab }) {
     ]).then(([lexical, semantic]) => {
       if (token !== requestToken.current) return;
       setResults(hybridBySession(lexical, semantic));
+      const matches = new Map<string, LexicalHit>();
+      for (const hit of lexical) {
+        if (hit.entityType !== "human" && hit.entityType !== "organization")
+          continue;
+        const key = `${hit.entityType}:${hit.id}`;
+        if (!matches.has(key)) matches.set(key, hit);
+      }
+      setContacts([...matches.values()]);
       setIsSearching(false);
     });
   }, [debouncedQuery, lexicalSearch]);
 
   const openSession = useCallback(
-    (sessionId: string, _startMs?: number | null) => {
-      // TODO(WS-B2): seek to `_startMs` after opening. The audio player's `seek`
-      // lives inside the session-scoped AudioPlayerProvider
-      // (apps/desktop/src/audio-player/provider.tsx); there is no store/event to
-      // hand a pending seek target to a session that mounts fresh, so full
-      // jump-to-timestamp is deferred. Transcript snippets already carry startMs,
-      // so wiring is one hop once that channel exists.
+    (sessionId: string, startMs?: number | null) => {
       openNew({ type: "sessions", id: sessionId });
+      if (startMs != null) seekTo(sessionId, startMs);
     },
     [openNew],
   );
 
   const trimmedQuery = debouncedQuery.trim();
   const hasQuery = trimmedQuery.length > 0;
-  const showLoading = hasQuery && isSearching && results.length === 0;
+  const noMatches = results.length === 0 && contacts.length === 0;
+  const showLoading = hasQuery && isSearching;
   const showEmptyQuery = !hasQuery;
-  const showNoResults = hasQuery && !isSearching && results.length === 0;
+  const showNoResults = hasQuery && !isSearching && noMatches;
 
   return (
     <StandardContentWrapper>
@@ -145,7 +152,7 @@ export function TabContentSearch({ tab }: { tab: SearchTab }) {
               autoFocus
               value={query}
               onChange={(event) => setQuery(event.target.value)}
-              placeholder={t`Search across all your meetings...`}
+              placeholder={t`Search meetings, people and organizations...`}
               className="placeholder:text-muted-foreground flex-1 bg-transparent text-sm outline-hidden"
             />
             {hasQuery && isSearching ? (
@@ -163,7 +170,7 @@ export function TabContentSearch({ tab }: { tab: SearchTab }) {
           {showEmptyQuery ? (
             <EmptyState
               icon={<SearchIcon className="h-6 w-6" />}
-              title={t`Search your meetings`}
+              title={t`Search everything`}
               description={t`Find anything across your notes and transcripts — by keyword or by meaning.`}
             />
           ) : showLoading ? (
@@ -178,6 +185,24 @@ export function TabContentSearch({ tab }: { tab: SearchTab }) {
             />
           ) : (
             <div className="mx-auto flex max-w-2xl flex-col gap-3">
+              {contacts.map((hit) => (
+                <button
+                  key={`${hit.entityType}:${hit.id}`}
+                  className="border-border hover:bg-accent flex items-center justify-between gap-3 rounded-xl border px-4 py-3 text-left text-sm"
+                  onClick={() =>
+                    openNew(
+                      hit.entityType === "human"
+                        ? { type: "humans", id: hit.id }
+                        : { type: "organizations", id: hit.id },
+                    )
+                  }
+                >
+                  <span className="truncate font-medium">{hit.title}</span>
+                  <span className="text-muted-foreground text-xs">
+                    {hit.entityType === "human" ? t`Person` : t`Organization`}
+                  </span>
+                </button>
+              ))}
               {results.map((result) => (
                 <SearchResultCard
                   key={result.sessionId}

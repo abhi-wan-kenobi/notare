@@ -150,8 +150,13 @@ pub(crate) fn speech_chunks<S: AsyncSource + 'static>(
     config: VadChunkerConfig,
 ) -> Result<impl Stream<Item = Result<AudioChunk, crate::Error>>, crate::Error> {
     let redemption_time = config.redemption_time;
+    let merge_short = config.max_chunk_duration.is_none();
     let stream = ContinuousVadStream::new(source, config)?;
-    Ok(normalize_speech_chunk_stream(stream, redemption_time))
+    Ok(normalize_speech_chunk_stream(
+        stream,
+        redemption_time,
+        merge_short,
+    ))
 }
 
 #[cfg(test)]

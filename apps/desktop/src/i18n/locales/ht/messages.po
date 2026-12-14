@@ -500,10 +500,6 @@ msgid "Automatically detect when a meeting starts based on microphone activity."
 msgstr ""
 
 #: src/settings/general/app-settings.tsx
-msgid "Automatically start listening when an event-backed note reaches its scheduled start time."
-msgstr "Otomatikman kòmanse koute lè yon nòt ki apiye yon evènman rive nan lè kòmanse pwograme li a."
-
-#: src/settings/general/app-settings.tsx
 msgid "Automatically stop listening when the meeting app releases the microphone."
 msgstr "Otomatikman sispann koute lè aplikasyon reyinyon an lage mikwofòn la."
 
@@ -760,6 +756,10 @@ msgstr ""
 msgid "Clear search"
 msgstr ""
 
+#: src/settings/dictation/index.tsx
+msgid "Click here, then use the dictation shortcut or orb."
+msgstr ""
+
 #: src/calendar/components/outlook/content.tsx
 msgid "Click Register, then copy the <0>Application (client) ID</0> and paste it below."
 msgstr ""
@@ -998,6 +998,10 @@ msgstr ""
 
 #: src/settings/sync/index.tsx
 msgid "Couldn't check for the other computer:"
+msgstr ""
+
+#: src/settings/general/app-settings.tsx
+msgid "Couldn't check for updates. Check your connection and try again."
 msgstr ""
 
 #: src/settings/dictation/index.tsx
@@ -1302,6 +1306,10 @@ msgstr ""
 #: src/settings/dictation/index.tsx
 #: src/snippets/entry-row.tsx
 msgid "Dictation"
+msgstr ""
+
+#: src/dictation/host.tsx
+msgid "Dictation may be incomplete. Check the text before continuing."
 msgstr ""
 
 #: src/dictation/host.tsx
@@ -1707,6 +1715,7 @@ msgstr ""
 msgid "Finished dictations show up here so you can find, reuse and pin them later."
 msgstr ""
 
+#: src/dictation/host.tsx
 #: src/dictation/window.tsx
 msgid "Finishing dictation"
 msgstr ""
@@ -3025,6 +3034,7 @@ msgstr ""
 
 #: src/chat/components/scope-selector.tsx
 #: src/contacts/details.tsx
+#: src/search/page/index.tsx
 msgid "Organization"
 msgstr ""
 
@@ -3143,6 +3153,7 @@ msgid "Permissions granted"
 msgstr ""
 
 #: src/chat/components/scope-selector.tsx
+#: src/search/page/index.tsx
 msgid "Person"
 msgstr ""
 
@@ -3287,6 +3298,10 @@ msgstr ""
 
 #: src/session/components/outer-header/index.tsx
 msgid "Record"
+msgstr ""
+
+#: src/settings/general/app-settings.tsx
+msgid "Record when the open meeting reaches its scheduled start time. Only enable this with participants' consent."
 msgstr ""
 
 #: src/session/meeting-detail.tsx
@@ -3582,10 +3597,6 @@ msgstr ""
 msgid "Scope"
 msgstr ""
 
-#: src/search/page/index.tsx
-msgid "Search across all your meetings..."
-msgstr ""
-
 #: src/contacts/shared.tsx
 msgid "Search contacts..."
 msgstr ""
@@ -3594,6 +3605,7 @@ msgstr ""
 msgid "Search emoji..."
 msgstr ""
 
+#: src/search/page/index.tsx
 #: src/shared/command-palette/index.tsx
 msgid "Search everything"
 msgstr ""
@@ -3616,6 +3628,10 @@ msgstr "Rechèch lang..."
 
 #: src/main/meetings/index.tsx
 msgid "Search meetings"
+msgstr ""
+
+#: src/search/page/index.tsx
+msgid "Search meetings, people and organizations..."
 msgstr ""
 
 #: src/sidebar/index.tsx
@@ -3661,10 +3677,6 @@ msgstr ""
 
 #: src/snippets/index.tsx
 msgid "Search your dictation history..."
-msgstr ""
-
-#: src/search/page/index.tsx
-msgid "Search your meetings"
 msgstr ""
 
 #: src/session/components/note-input/search/bar.tsx
@@ -4410,6 +4422,10 @@ msgstr ""
 
 #: src/settings/sync/index.tsx
 msgid "Try again"
+msgstr ""
+
+#: src/settings/dictation/index.tsx
+msgid "Try dictation"
 msgstr ""
 
 #: src/sidebar/calendar.tsx

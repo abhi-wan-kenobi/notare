@@ -9,10 +9,12 @@ export const SETTING_DEFINITIONS = {
     path: ["general", "auto_stop_meetings"],
     default: true as boolean,
   },
-  auto_start_scheduled_meetings: {
+  // The retired switch defaulted to true and was saved by unrelated changes.
+  // Never treat that old value as consent to capture audio.
+  record_open_meeting_on_start: {
     type: "boolean",
-    path: ["general", "auto_start_scheduled_meetings"],
-    default: true as boolean,
+    path: ["general", "record_open_meeting_on_start"],
+    default: false as boolean,
   },
   floating_bar_enabled: {
     type: "boolean",

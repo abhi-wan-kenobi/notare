@@ -235,7 +235,7 @@ export async function finalizeDictation(
     // usable - but the raw transcript is still worth keeping so it can be
     // recovered from history. `raw` is guaranteed non-empty here, so we never
     // persist a blank entry.
-    const status: DictationHistoryStatus =
+    let status: DictationHistoryStatus =
       input.failed || !text ? "discarded" : "delivered";
 
     if (text && input.mode === "batch") {
@@ -244,6 +244,7 @@ export async function finalizeDictation(
         // clipboard without pasting into whatever happens to be focused.
         await deps.deliver(text, input.pasteAtCursor && !input.failed);
       } catch (error) {
+        status = "discarded";
         console.error("[dictation] failed to deliver the transcript", error);
         // Fall through: the history entry below still preserves the text.
       }

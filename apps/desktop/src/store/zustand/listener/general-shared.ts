@@ -29,6 +29,7 @@ export type GeneralState = {
   live: {
     eventUnlistenersBySession: Record<string, (() => void)[]>;
     loading: boolean;
+    stopRequested?: boolean;
     loadingPhase: LoadingPhase;
     status: LiveSessionStatus;
     amplitude: { mic: number; speaker: number };
@@ -119,6 +120,7 @@ export const setLiveState = <T extends GeneralState>(
 };
 
 export const markLiveStartRequested = (live: LiveState, sessionId: string) => {
+  live.stopRequested = false;
   live.loading = true;
   live.status = "inactive";
   live.sessionId = sessionId;
@@ -149,6 +151,7 @@ export const markLiveActive = (
 export const markLiveFinalizing = (live: LiveState, sessionId: string) => {
   const seconds = live.sessionId === sessionId ? live.seconds : 0;
   if (live.sessionId === sessionId) {
+    live.stopRequested = false;
     live.status = "finalizing";
     live.loading = true;
     live.intervalId = undefined;
@@ -157,6 +160,7 @@ export const markLiveFinalizing = (live: LiveState, sessionId: string) => {
 };
 
 export const markLiveInactive = (live: LiveState, error: string | null) => {
+  live.stopRequested = false;
   live.status = "inactive";
   live.loading = false;
   live.loadingPhase = "idle";
@@ -172,6 +176,7 @@ export const markLiveInactive = (live: LiveState, error: string | null) => {
 };
 
 export const markLiveStartFailed = (live: LiveState) => {
+  live.stopRequested = false;
   live.intervalId = undefined;
   live.loading = false;
   live.loadingPhase = "idle";

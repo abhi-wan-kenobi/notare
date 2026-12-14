@@ -27,7 +27,7 @@ import { resolveConfigValues } from "~/shared/config";
 
 const SETTINGS_FORM_KEYS = [
   "autostart",
-  "auto_start_scheduled_meetings",
+  "record_open_meeting_on_start",
   "auto_stop_meetings",
   "floating_bar_enabled",
   "show_app_in_dock",
@@ -47,8 +47,7 @@ function useSettingsForm(storedSettings: StoredSettingValues) {
   const form = useForm({
     defaultValues: {
       autostart: settingsValue.autostart,
-      auto_start_scheduled_meetings:
-        settingsValue.auto_start_scheduled_meetings,
+      record_open_meeting_on_start: settingsValue.record_open_meeting_on_start,
       auto_stop_meetings: settingsValue.auto_stop_meetings,
       floating_bar_enabled: settingsValue.floating_bar_enabled,
       show_app_in_dock: settingsValue.show_app_in_dock,
@@ -83,8 +82,8 @@ function useSettingsForm(storedSettings: StoredSettingValues) {
 
       setSettingValues({
         autostart: normalizedValue.autostart,
-        auto_start_scheduled_meetings:
-          normalizedValue.auto_start_scheduled_meetings,
+        record_open_meeting_on_start:
+          normalizedValue.record_open_meeting_on_start,
         auto_stop_meetings: normalizedValue.auto_stop_meetings,
         floating_bar_enabled: normalizedValue.floating_bar_enabled,
         show_app_in_dock: normalizedValue.show_app_in_dock,
@@ -99,7 +98,7 @@ function useSettingsForm(storedSettings: StoredSettingValues) {
         event: "settings_changed",
         autostart: normalizedValue.autostart,
         auto_start_scheduled_meetings:
-          normalizedValue.auto_start_scheduled_meetings,
+          normalizedValue.record_open_meeting_on_start,
         auto_stop_meetings: normalizedValue.auto_stop_meetings,
         floating_bar_enabled: normalizedValue.floating_bar_enabled,
         show_app_in_dock: normalizedValue.show_app_in_dock,
@@ -152,7 +151,7 @@ function SettingsAppContent({
         <ThemeSelector />
         <form.Field name="autostart">
           {(autostartField) => (
-            <form.Field name="auto_start_scheduled_meetings">
+            <form.Field name="record_open_meeting_on_start">
               {(autoStartScheduledMeetingsField) => (
                 <form.Field name="auto_stop_meetings">
                   {(autoStopMeetingsField) => (

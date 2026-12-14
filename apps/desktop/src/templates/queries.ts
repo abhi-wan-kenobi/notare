@@ -16,7 +16,7 @@ import {
   type TemplateIcon,
 } from "./template-icon";
 
-import { db, useDrizzleLiveQuery } from "~/db";
+import { db, executeTransaction, useDrizzleLiveQuery } from "~/db";
 
 type TemplateRow = (typeof templates)["$inferSelect"];
 type NewTemplateRow = (typeof templates)["$inferInsert"];
@@ -247,7 +247,13 @@ export function useSaveTemplate() {
 export function useDeleteTemplate() {
   const { mutateAsync } = useMutation({
     mutationFn: async (id: string) => {
-      await db.delete(templates).where(eq(templates.id, id));
+      await executeTransaction([
+        { sql: "DELETE FROM templates WHERE id = ?", params: [id] },
+        {
+          sql: "DELETE FROM app_settings WHERE id = 'selected_template_id' AND value_json = ?",
+          params: [JSON.stringify(id)],
+        },
+      ]);
     },
     onError: (error) => {
       console.error("[useDeleteTemplate]", error);

@@ -611,6 +611,10 @@ describe("DictationOrbHost", () => {
       triggerHotkey("dictation_paste_last", "ctrl+alt+v");
       await waitFor(() => expect(mocks.deliverText).toHaveBeenCalledTimes(1));
 
+      triggerHotkey("dictation_toggle", "ctrl+alt+space");
+      expect(mocks.startDictation).not.toHaveBeenCalled();
+      expect(mocks.sonnerInfo).toHaveBeenCalledWith("Finishing dictation");
+
       // Second press while the first delivery is still pending: no double-paste.
       triggerHotkey("dictation_paste_last", "ctrl+alt+v");
       await new Promise((resolve) => setTimeout(resolve, 0));
@@ -648,6 +652,21 @@ describe("DictationOrbHost", () => {
       model: "QuantizedTiny",
       baseUrl: "http://127.0.0.1:5555",
     };
+
+    it("queues a second toggle during startup as a stop, not another microphone", async () => {
+      mocks.sttConnection = { conn: readyConn, isLocalModel: true };
+      render(<DictationOrbHost />);
+      await waitFor(() => expect(mocks.hotkeyListeners.length).toBe(1));
+
+      triggerHotkey("dictation_toggle", "ctrl+alt+space");
+      triggerHotkey("dictation_toggle", "ctrl+alt+space", "released");
+      triggerHotkey("dictation_toggle", "ctrl+alt+space");
+      expect(mocks.startDictation).toHaveBeenCalledTimes(1);
+      expect(mocks.stopDictation).not.toHaveBeenCalled();
+      pushPhase("listening");
+      pushPhase("listening");
+      expect(mocks.stopDictation).toHaveBeenCalledTimes(1);
+    });
 
     it("starts on pressed and stops on released", async () => {
       mocks.settings.current.dictation_activation_mode = "push_to_talk";

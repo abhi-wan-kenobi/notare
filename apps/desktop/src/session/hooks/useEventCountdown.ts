@@ -33,7 +33,8 @@ export function useEventCountdown(
       if (diff <= 0) {
         setLabel(null);
         clearInterval(interval);
-        if (armed && !fired) {
+        // Don't start recording on wake for a countdown missed during sleep.
+        if (armed && !fired && diff >= -5000) {
           fired = true;
           onExpireRef.current?.();
         }
@@ -55,7 +56,7 @@ export function useEventCountdown(
     update();
     interval = setInterval(update, 1000);
     return () => clearInterval(interval);
-  }, [startedAt]);
+  }, [sessionId, startedAt]);
 
   return { label };
 }

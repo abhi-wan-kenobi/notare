@@ -89,8 +89,8 @@ export function AppSettingsView({
             title={<Trans>Start when meeting begins</Trans>}
             description={
               <Trans>
-                Automatically start listening when an event-backed note reaches
-                its scheduled start time.
+                Record when the open meeting reaches its scheduled start time.
+                Only enable this with participants' consent.
               </Trans>
             }
             checked={autoStartScheduledMeetings.value}
@@ -303,7 +303,9 @@ export function UpdatesSection() {
   const queryClient = useQueryClient();
   const [appVersion, setAppVersion] = useState<string | null>(null);
   const [checking, setChecking] = useState(false);
-  const [hasChecked, setHasChecked] = useState(false);
+  const [checkResult, setCheckResult] = useState<"current" | "failed" | null>(
+    null,
+  );
 
   useEffect(() => {
     let cancelled = false;
@@ -324,11 +326,18 @@ export function UpdatesSection() {
   const checkForUpdates = async () => {
     setChecking(true);
     try {
-      await queryClient.refetchQueries({
-        queryKey: UPDATE_CHECK_QUERY_KEY,
-        exact: true,
-      });
-      setHasChecked(true);
+      await queryClient.refetchQueries(
+        { queryKey: UPDATE_CHECK_QUERY_KEY, exact: true },
+        { throwOnError: true },
+      );
+      const state = queryClient.getQueryState(UPDATE_CHECK_QUERY_KEY);
+      setCheckResult(
+        state?.status === "success" && state.fetchStatus === "idle"
+          ? "current"
+          : "failed",
+      );
+    } catch {
+      setCheckResult("failed");
     } finally {
       setChecking(false);
     }
@@ -433,7 +442,13 @@ export function UpdatesSection() {
               )}
             </Button>
           </div>
-        ) : hasChecked && !checking ? (
+        ) : checkResult === "failed" && !checking ? (
+          <p role="alert" className="text-destructive text-xs">
+            <Trans>
+              Couldn't check for updates. Check your connection and try again.
+            </Trans>
+          </p>
+        ) : checkResult === "current" && !checking ? (
           <p className="text-muted-foreground text-xs" data-testid="up-to-date">
             <Trans>You are up to date.</Trans>
           </p>

@@ -4,22 +4,17 @@
 //! How text reaches the focused app depends on the [`InjectionStrategy`],
 //! resolved once per process:
 //!
-//! - **Enigo** (Windows, macOS, Linux/X11): `enigo` synthesizes the text
-//!   directly (Windows: `SendInput` with `KEYEVENTF_UNICODE`, layout-
-//!   independent; macOS: `CGEvent` unicode key events - requires the
-//!   Accessibility permission, see `plugins/permissions`; Linux X11: XTest
-//!   via the pure-Rust `x11rb` backend). Fallback path: put the text on the
-//!   clipboard, synthesize the platform paste chord (Cmd+V on macOS, Ctrl+V
-//!   elsewhere), then restore the previous clipboard text.
+//! - **Enigo**: native Unicode input on Windows/macOS. On X11 prefer a
+//!   single paste: XTest remaps keys per character and can silently lose
+//!   Unicode text. Preserve an existing non-text clipboard by typing directly.
 //! - **Wtype** (Linux/Wayland with the `wtype` binary on `PATH`): Wayland
 //!   compositors don't implement XTEST, so enigo either errors or silently
 //!   no-ops there. `wtype` speaks the `zwp_virtual_keyboard_v1` protocol and
 //!   can both type text and send the Ctrl+V paste chord.
 //! - **ClipboardOnly** (Linux/Wayland without `wtype`): synthetic input is
 //!   impossible; every "injection" degrades to copying the text to the
-//!   clipboard so the user can paste it themselves. The dictation session
-//!   surfaces this via `DictationFinishedEvent.injection_fallback` so the UI
-//!   can tell the user (see `session.rs`).
+//!   clipboard so the user can paste it themselves. The session copies once
+//!   at the end, not once per phrase.
 
 use std::time::Duration;
 
@@ -30,11 +25,25 @@ use crate::error::Error;
 /// How long the clipboard fallback waits between setting the clipboard and
 /// sending Ctrl+V (lets the clipboard write settle), and between the paste and
 /// restoring the previous contents (lets the target app read the clipboard).
-const PRE_PASTE_DELAY: Duration = Duration::from_millis(80);
-const POST_PASTE_DELAY: Duration = Duration::from_millis(200);
-/// How long the Ctrl+V chord is held before releasing the modifier (matches
-/// the reference dictation app's proven timing).
-const CHORD_HOLD: Duration = Duration::from_millis(100);
+const PRE_PASTE_DELAY: Duration = Duration::from_millis(20);
+const POST_PASTE_DELAY: Duration = Duration::from_millis(300);
+
+// Serialize the entire save/paste/restore operation with all other deliveries.
+// Keep a handle alive on Linux: dropping the last X11 owner loses the copy.
+static DELIVERY: std::sync::Mutex<()> = std::sync::Mutex::new(());
+#[cfg(target_os = "linux")]
+static OWNER: std::sync::OnceLock<arboard::Clipboard> = std::sync::OnceLock::new();
+
+fn open_clipboard() -> Result<arboard::Clipboard, String> {
+    let clipboard = arboard::Clipboard::new().map_err(|e| e.to_string())?;
+    #[cfg(target_os = "linux")]
+    if OWNER.get().is_none()
+        && let Ok(owner) = arboard::Clipboard::new()
+    {
+        let _ = OWNER.set(owner);
+    }
+    Ok(clipboard)
+}
 
 /// How dictated text reaches the focused app on this system.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -130,20 +139,18 @@ pub fn type_text(text: &str) -> Result<(), Error> {
     }
 
     match strategy() {
-        InjectionStrategy::Enigo => match type_direct(text) {
-            Ok(()) => Ok(()),
-            Err(direct_error) => {
-                tracing::warn!(
-                    error = %direct_error,
-                    "direct text injection failed; falling back to clipboard paste"
-                );
-                paste_via_clipboard(text, true).map_err(|paste_error| {
-                    Error::Inject(format!(
-                        "direct injection failed ({direct_error}); clipboard fallback failed ({paste_error})"
-                    ))
-                })
+        InjectionStrategy::Enigo => {
+            let _guard = DELIVERY.lock().unwrap_or_else(|e| e.into_inner());
+            if cfg!(target_os = "linux") || text.contains(['\n', '\r', '\t']) {
+                return paste_via_clipboard(text, true).map_err(Error::Inject);
             }
-        },
+            // Never replay the entire phrase after a partial SendInput/CGEvent
+            // failure. Only setup errors are safe to retry as a paste.
+            match Enigo::new(&Settings::default()) {
+                Ok(mut enigo) => enigo.text(text).map_err(|e| Error::Inject(e.to_string())),
+                Err(_) => paste_via_clipboard(text, true).map_err(Error::Inject),
+            }
+        }
         InjectionStrategy::Wtype => wtype_text(text).map_err(|wtype_error| {
             // A failing wtype means the chord path would fail too; preserve
             // the text on the clipboard so nothing is lost, but report the
@@ -167,8 +174,7 @@ pub fn type_text(text: &str) -> Result<(), Error> {
 /// pastes. Blocking, like [`type_text`].
 ///
 /// Under the `ClipboardOnly` strategy the paste chord cannot be synthesized;
-/// this degrades to copy-only (the finished-event's `injection_fallback` flag
-/// lets the UI tell the user to press Ctrl+V themselves).
+/// this degrades to copy-only.
 pub fn paste_text(text: &str) -> Result<(), Error> {
     if text.is_empty() {
         return Ok(());
@@ -177,6 +183,7 @@ pub fn paste_text(text: &str) -> Result<(), Error> {
         tracing::info!("clipboard-only strategy: copying without synthesizing a paste");
         return copy_text(text);
     }
+    let _guard = DELIVERY.lock().unwrap_or_else(|e| e.into_inner());
     paste_via_clipboard(text, false).map_err(Error::Inject)
 }
 
@@ -187,13 +194,17 @@ pub fn copy_text(text: &str) -> Result<(), Error> {
     if text.is_empty() {
         return Ok(());
     }
-    let mut clipboard = arboard::Clipboard::new().map_err(|e| Error::Inject(e.to_string()))?;
-    clipboard
-        .set_text(text.to_string())
+    let _guard = DELIVERY.lock().unwrap_or_else(|e| e.into_inner());
+    open_clipboard()
+        .map_err(Error::Inject)?
+        .set_text(text)
         .map_err(|e| Error::Inject(e.to_string()))
 }
 
 fn type_direct(text: &str) -> Result<(), String> {
+    if (cfg!(target_os = "linux") && !text.is_ascii()) || text.contains(['\n', '\r', '\t']) {
+        return Err("cannot safely type over a non-text clipboard".into());
+    }
     let mut enigo = Enigo::new(&Settings::default()).map_err(|e| e.to_string())?;
     enigo.text(text).map_err(|e| e.to_string())
 }
@@ -254,39 +265,269 @@ fn wtype_paste_chord() -> Result<(), String> {
     }
 }
 
-/// Replace the clipboard text with `text` and synthesize Ctrl+V. With
-/// `restore` the previous clipboard text is saved and put back afterwards
-/// (type-mode fallback); non-text clipboard contents (images, files) are not
-/// restored - acceptable for a fallback path. Without `restore` the pasted
-/// text stays on the clipboard (batch-paste mode).
+#[cfg(target_os = "linux")]
+fn x11_target() -> Result<(u32, bool, u32), String> {
+    use x11rb::protocol::xproto::{AtomEnum, ConnectionExt};
+    let (conn, _) = x11rb::connect(None).map_err(|e| e.to_string())?;
+    let request = || -> Result<_, Box<dyn std::error::Error>> {
+        let focus = conn.get_input_focus()?.reply()?.focus;
+        if focus <= 1 {
+            return Err("no focused X11 window".into());
+        }
+        let atom = conn.intern_atom(false, b"CLIPBOARD")?.reply()?.atom;
+        let owner = conn.get_selection_owner(atom)?.reply()?.owner;
+        let mut window = focus;
+        for _ in 0..8 {
+            let class = conn
+                .get_property(false, window, AtomEnum::WM_CLASS, AtomEnum::STRING, 0, 256)?
+                .reply()?;
+            if !class.value.is_empty() {
+                let terminal = class.value.split(|b| *b == 0).any(|s| {
+                    matches!(
+                        String::from_utf8_lossy(s).to_ascii_lowercase().as_str(),
+                        "gnome-terminal-server"
+                            | "gnome-terminal"
+                            | "konsole"
+                            | "alacritty"
+                            | "kitty"
+                            | "xfce4-terminal"
+                            | "org.wezfurlong.wezterm"
+                            | "org.gnome.console"
+                            | "com.mitchellh.ghostty"
+                            | "tilix"
+                            | "terminator"
+                            | "mate-terminal"
+                    )
+                });
+                return Ok((focus, terminal, owner));
+            }
+            let tree = conn.query_tree(window)?.reply()?;
+            if tree.parent == tree.root || tree.parent == 0 {
+                break;
+            }
+            window = tree.parent;
+        }
+        Ok((focus, false, owner))
+    };
+    request().map_err(|e| e.to_string())
+}
+
+type SavedText = Option<(String, Option<String>)>;
+
+fn restore_text(clipboard: &mut arboard::Clipboard, saved: SavedText) {
+    let result = match saved {
+        Some((previous, Some(html))) => clipboard.set_html(html, Some(previous)),
+        Some((previous, None)) => clipboard.set_text(previous),
+        None => clipboard.clear(),
+    };
+    if let Err(error) = result {
+        tracing::warn!(%error, "failed to restore clipboard");
+    }
+}
+
+// X11 Ctrl+V is asynchronous. Keep the selection until the destination has
+// requested the bytes, not just TARGETS. A fixed delay can let a busy editor
+// read the *next* phrase twice. Serve just the focused client, not history
+// managers; its hidden request window shares the focused window's XID base.
+#[cfg(target_os = "linux")]
+fn paste_x11(
+    text: &str,
+    (focus, terminal, previous_owner): (u32, bool, u32),
+    clipboard: &mut arboard::Clipboard,
+    saved: SavedText,
+) -> Result<(), Box<dyn std::error::Error>> {
+    use x11rb::connection::Connection;
+    use x11rb::protocol::{Event, xproto::*};
+    use x11rb::wrapper::ConnectionExt as _;
+    let (conn, screen) = x11rb::connect(None)?;
+    let root = conn.setup().roots[screen].root;
+    let owner = conn.generate_id()?;
+    conn.create_window(
+        0,
+        owner,
+        root,
+        0,
+        0,
+        1,
+        1,
+        0,
+        WindowClass::INPUT_ONLY,
+        0,
+        &CreateWindowAux::new(),
+    )?
+    .check()?;
+    let atom = |name: &[u8]| -> Result<u32, Box<dyn std::error::Error>> {
+        Ok(conn.intern_atom(false, name)?.reply()?.atom)
+    };
+    let selection = atom(b"CLIPBOARD")?;
+    let targets = atom(b"TARGETS")?;
+    let formats = [
+        atom(b"UTF8_STRING")?,
+        atom(b"text/plain;charset=utf-8")?,
+        atom(b"text/plain")?,
+        AtomEnum::STRING.into(),
+    ];
+    // ICCCM STRING is Latin-1, not UTF-8. Only advertise it for the common
+    // ASCII subset; Unicode targets always receive the original UTF-8 bytes.
+    let formats = if text.is_ascii() {
+        &formats[..]
+    } else {
+        &formats[..3]
+    };
+    let current_owner = || -> Result<u32, Box<dyn std::error::Error>> {
+        Ok(conn.get_selection_owner(selection)?.reply()?.owner)
+    };
+    if current_owner()? != previous_owner {
+        return Err("clipboard changed before paste".into());
+    }
+    conn.set_selection_owner(owner, selection, x11rb::CURRENT_TIME)?
+        .check()?;
+    let deliver = || -> Result<(), Box<dyn std::error::Error>> {
+        if current_owner()? != owner || conn.get_input_focus()?.reply()?.focus != focus {
+            return Err("focus or clipboard changed before paste".into());
+        }
+        send_paste_chord(terminal)?;
+        let limit = std::time::Instant::now() + Duration::from_secs(3);
+        let mut deadline = limit;
+        let mut reads = 0;
+        while std::time::Instant::now() < deadline {
+            let request = match conn.poll_for_event()? {
+                Some(Event::SelectionRequest(request)) => request,
+                Some(Event::SelectionClear(_)) if reads > 0 => return Ok(()),
+                Some(Event::SelectionClear(_)) => {
+                    return Err("clipboard replaced during paste".into());
+                }
+                Some(_) => continue,
+                None => {
+                    std::thread::sleep(Duration::from_millis(5));
+                    continue;
+                }
+            };
+            let mut property = if request.property == 0 {
+                request.target
+            } else {
+                request.property
+            };
+            let same_client = (request.requestor ^ focus) & !conn.setup().resource_id_mask == 0;
+            let read = same_client && formats.contains(&request.target);
+            if read {
+                conn.change_property8(
+                    PropMode::REPLACE,
+                    request.requestor,
+                    property,
+                    request.target,
+                    text.as_bytes(),
+                )?
+                .check()?;
+            } else if same_client && request.target == targets {
+                conn.change_property32(
+                    PropMode::REPLACE,
+                    request.requestor,
+                    property,
+                    AtomEnum::ATOM,
+                    formats,
+                )?
+                .check()?;
+            } else {
+                property = 0;
+            }
+            conn.send_event(
+                false,
+                request.requestor,
+                EventMask::NO_EVENT,
+                SelectionNotifyEvent {
+                    response_type: SELECTION_NOTIFY_EVENT,
+                    sequence: 0,
+                    time: request.time,
+                    requestor: request.requestor,
+                    selection,
+                    target: request.target,
+                    property,
+                },
+            )?
+            .check()?;
+            // Chromium probes text for the paste event, requests several
+            // target lists, then reads again for the actual edit.
+            if read {
+                reads += 1;
+            }
+            if reads > 0 && same_client {
+                let quiet_ms = if reads == 1 { 750 } else { 100 };
+                deadline = limit.min(std::time::Instant::now() + Duration::from_millis(quiet_ms));
+            }
+        }
+        if reads > 0 {
+            Ok(())
+        } else {
+            Err("target did not read dictated text".into())
+        }
+    };
+    let result = deliver();
+    if current_owner()? == owner {
+        restore_text(clipboard, saved);
+    }
+    result
+}
+
 fn paste_via_clipboard(text: &str, restore: bool) -> Result<(), String> {
-    let mut clipboard = arboard::Clipboard::new().map_err(|e| e.to_string())?;
+    #[cfg(target_os = "linux")]
+    let target = (strategy() == InjectionStrategy::Enigo)
+        .then(x11_target)
+        .transpose()?;
+    let mut clipboard = open_clipboard()?;
     let saved = if restore {
-        clipboard.get_text().ok()
+        #[cfg(target_os = "linux")]
+        let empty = target.is_some_and(|(_, _, owner)| owner == 0);
+        #[cfg(not(target_os = "linux"))]
+        let empty = false;
+        if empty {
+            None
+        } else {
+            // Don't replace images or file lists with a text-only snapshot.
+            let Ok(saved) = clipboard.get_text() else {
+                return type_direct(text);
+            };
+            if clipboard.get().file_list().is_ok() {
+                return type_direct(text);
+            }
+            Some((saved, clipboard.get().html().ok()))
+        }
     } else {
         None
     };
 
-    clipboard
-        .set_text(text.to_string())
-        .map_err(|e| e.to_string())?;
+    #[cfg(target_os = "linux")]
+    if restore && let Some(target) = target {
+        return paste_x11(text, target, &mut clipboard, saved).map_err(|e| e.to_string());
+    }
+    clipboard.set_text(text).map_err(|e| e.to_string())?;
     std::thread::sleep(PRE_PASTE_DELAY);
 
-    let paste_result = send_paste_chord();
+    let paste_result = (|| {
+        if !clipboard.get_text().is_ok_and(|current| current == text) {
+            return Err("clipboard changed before paste".to_string());
+        }
+        #[cfg(target_os = "linux")]
+        if let Some((focus, terminal, _)) = target {
+            if x11_target()?.0 != focus {
+                return Err("focus changed before paste".to_string());
+            }
+            return send_paste_chord(terminal);
+        }
+        send_paste_chord(false)
+    })();
 
     if restore {
         std::thread::sleep(POST_PASTE_DELAY);
-        if let Some(previous) = saved
-            && let Err(error) = clipboard.set_text(previous)
-        {
-            tracing::warn!(%error, "failed to restore previous clipboard contents");
+        // A copy made while the target was processing Ctrl+V belongs to the user.
+        if clipboard.get_text().is_ok_and(|current| current == text) {
+            restore_text(&mut clipboard, saved);
         }
     }
-
     paste_result
 }
 
-fn send_paste_chord() -> Result<(), String> {
+fn send_paste_chord(terminal: bool) -> Result<(), String> {
     if strategy() == InjectionStrategy::Wtype {
         return wtype_paste_chord();
     }
@@ -319,11 +560,17 @@ fn send_paste_chord() -> Result<(), String> {
     enigo
         .key(modifier, Direction::Press)
         .map_err(|e| e.to_string())?;
-    let click = enigo
-        .key(v_key, Direction::Click)
-        .map_err(|e| e.to_string());
-    // Hold the chord briefly so slow apps register it as Ctrl+V/Cmd+V.
-    std::thread::sleep(CHORD_HOLD);
+    let click = (|| {
+        if terminal {
+            enigo.key(Key::Shift, Direction::Press)?;
+        }
+        let click = enigo.key(v_key, Direction::Click);
+        if terminal {
+            enigo.key(Key::Shift, Direction::Release)?;
+        }
+        click
+    })()
+    .map_err(|e| e.to_string());
     // Always release the modifier, even if the paste click failed.
     let release = enigo
         .key(modifier, Direction::Release)

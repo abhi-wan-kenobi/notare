@@ -10,6 +10,7 @@ const {
   runEventHooksMock,
   setRecordingIndicatorMock,
   stopCaptureMock,
+  startCaptureMock,
   vaultBaseMock,
 } = vi.hoisted(() => ({
   getIdentifierMock: vi.fn(),
@@ -20,6 +21,7 @@ const {
   runEventHooksMock: vi.fn(),
   setRecordingIndicatorMock: vi.fn(),
   stopCaptureMock: vi.fn(),
+  startCaptureMock: vi.fn(),
   vaultBaseMock: vi.fn(),
 }));
 
@@ -29,7 +31,7 @@ vi.mock("@tauri-apps/api/app", () => ({
 
 vi.mock("@hypr/plugin-detect", () => ({
   commands: {
-    listMicUsingApplications: vi.fn(),
+    listMicUsingApplications: vi.fn(async () => ({ status: "ok", data: [] })),
   },
 }));
 
@@ -55,7 +57,7 @@ vi.mock("@hypr/plugin-transcription", () => ({
   commands: {
     getCaptureSnapshot: getCaptureSnapshotMock,
     setMicMuted: vi.fn(),
-    startCapture: vi.fn(),
+    startCapture: startCaptureMock,
     startTranscription: vi.fn(),
     stopCapture: stopCaptureMock,
     stopTranscription: vi.fn(),
@@ -624,6 +626,44 @@ describe("General Listener Slice", () => {
     test("stop action exists and is callable", () => {
       const stop = store.getState().stop;
       expect(typeof stop).toBe("function");
+    });
+
+    test("cancels before capture without opening the microphone", async () => {
+      const start = store.getState().start({
+        session_id: "cancelled",
+        languages: [],
+        onboarding: false,
+        model: "test-model",
+        base_url: "http://localhost",
+        api_key: "",
+        keywords: [],
+      });
+      store.getState().stop();
+      expect(await start).toBe(false);
+      expect(startCaptureMock).not.toHaveBeenCalled();
+      expect(store.getState().live.sessionId).toBeNull();
+      expect(store.getState().canStartLiveSession("other")).toBe(true);
+    });
+
+    test("honors Stop while startCapture is pending exactly once", async () => {
+      startCaptureMock.mockImplementationOnce(async () => {
+        store.getState().stop();
+        store.getState().stop();
+        expect(stopCaptureMock).not.toHaveBeenCalled();
+        return { status: "ok", data: null };
+      });
+      const start = store.getState().start({
+        session_id: "session-1",
+        languages: [],
+        onboarding: false,
+        model: "test-model",
+        base_url: "http://localhost",
+        api_key: "",
+        keywords: [],
+      });
+      expect(await start).toBe(true);
+      await vi.waitFor(() => expect(stopCaptureMock).toHaveBeenCalledOnce());
+      expect(store.getState().live.status).toBe("finalizing");
     });
 
     test("marks the live session finalizing immediately when stop is requested", () => {

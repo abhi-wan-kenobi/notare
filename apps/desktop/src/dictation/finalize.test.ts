@@ -207,7 +207,9 @@ describe("finalizeDictation delivery matrix", () => {
       errorSpy.mockRestore();
     }
 
-    expect(deps.saveHistory).toHaveBeenCalledTimes(1);
+    expect(deps.saveHistory).toHaveBeenCalledWith(
+      saved({ status: "discarded" }),
+    );
   });
 });
 

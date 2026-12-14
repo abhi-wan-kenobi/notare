@@ -168,6 +168,9 @@ export function DictationOrbHost() {
   connRef.current = localConn;
 
   const phaseRef = useRef<DictationPhase>("idle");
+  const startingRef = useRef(false);
+  const deliveringRef = useRef(false);
+  const pasteLastInFlightRef = useRef(false);
 
   // Activation mode: "toggle" (press to start, press again to stop) or
   // "push_to_talk" (hold to record, release to stop). Read through a ref so the
@@ -288,13 +291,10 @@ export function DictationOrbHost() {
     };
   }, [warmMic]);
 
-  // Wall-clock starts of sessions whose finished event hasn't arrived yet,
-  // oldest first. A FIFO (not a single slot) so a rapid stop+restart pairs
-  // each late-arriving finished event with its own session's start instead
-  // of the newest one's.
-  const sessionStartsRef = useRef<
-    Array<{ startedAt: number; model: string | null }>
-  >([]);
+  const sessionStartRef = useRef<{
+    startedAt: number;
+    model: string | null;
+  } | null>(null);
 
   // Media auto-pause helpers. Fire-and-forget so media control never delays the
   // mic; every failure degrades silently (the Rust side is already best-effort).
@@ -320,9 +320,11 @@ export function DictationOrbHost() {
   // it pauses playing media (if enabled); a failed start resumes it as a
   // safety net (a no-op if nothing was paused yet).
   const startSession = useCallback(() => {
-    // A stale deferred stop from an earlier aborted hold must never attach to
-    // this fresh session (the PTT press path already cleared it; this covers
-    // the orb-click/toggle paths).
+    if (startingRef.current) return;
+    if (deliveringRef.current || pasteLastInFlightRef.current) {
+      sonnerToast.info(t`Finishing dictation`);
+      return;
+    }
     pendingStopRef.current = false;
     const conn = connRef.current;
     if (!conn) {
@@ -342,25 +344,12 @@ export function DictationOrbHost() {
       return;
     }
 
-    const startedAt = Date.now();
-    // A session that died without ever emitting a finished event would leave
-    // its timestamp queued forever and mispair every later finish - drop
-    // anything implausibly old before enqueueing (no dictation runs 6h).
-    sessionStartsRef.current = sessionStartsRef.current.filter(
-      (entry) => startedAt - entry.startedAt < 6 * 60 * 60 * 1000,
-    );
-    // The model is captured NOW: by the time the finished event arrives the
-    // connection ref may already point at a different model.
-    sessionStartsRef.current.push({ startedAt, model: conn.model ?? null });
-    // A start that fails produces no finished event - drop its timestamp so
-    // it can't get paired with a later session's finish.
+    startingRef.current = true;
+    const start = { startedAt: Date.now(), model: conn.model ?? null };
+    sessionStartRef.current = start;
     const dropStart = () => {
-      const index = sessionStartsRef.current.findIndex(
-        (entry) => entry.startedAt === startedAt,
-      );
-      if (index >= 0) {
-        sessionStartsRef.current.splice(index, 1);
-      }
+      startingRef.current = false;
+      sessionStartRef.current = null;
     };
     void dictationCommands
       .startDictation(conn.baseUrl, conn.model, outputModeRef.current)
@@ -388,8 +377,7 @@ export function DictationOrbHost() {
           );
           return;
         }
-        // Session is starting: pause playing media for its duration.
-        pauseMediaIfEnabled();
+        if (sessionStartRef.current === start) pauseMediaIfEnabled();
       })
       .catch((error) => {
         dropStart();
@@ -407,12 +395,20 @@ export function DictationOrbHost() {
   }, [t, pauseMediaIfEnabled, resumeMedia]);
 
   const toggle = useCallback(() => {
+    if (deliveringRef.current) {
+      sonnerToast.info(t`Finishing dictation`);
+      return;
+    }
+    if (startingRef.current) {
+      pendingStopRef.current = true;
+      return;
+    }
     if (phaseRef.current === "listening" || phaseRef.current === "processing") {
       void dictationCommands.stopDictation();
       return;
     }
     startSession();
-  }, [startSession]);
+  }, [startSession, t]);
 
   // Push-to-talk key-down: start on the first Pressed of a hold, ignore the
   // OS auto-repeat Pressed events while still held, and never stop (release
@@ -462,12 +458,6 @@ export function DictationOrbHost() {
     pendingStopRef.current = true;
   }, []);
 
-  // Guards the paste-last hotkey against re-entrancy: a fetch + deliver is
-  // async, and holding/mashing the hotkey must not fire a second paste while
-  // one is still in flight (which would double-paste, or race the clipboard
-  // save/restore in `deliverText`). One paste at a time.
-  const pasteLastInFlightRef = useRef(false);
-
   // Paste-last-dictation hotkey handler: fetch the newest *delivered* history
   // entry with non-empty text and paste it at the cursor (with clipboard
   // restore). Empty history or a failed delivery surfaces a toast - never a
@@ -476,7 +466,12 @@ export function DictationOrbHost() {
     if (pasteLastInFlightRef.current) {
       return;
     }
-    if (phaseRef.current === "listening" || phaseRef.current === "processing") {
+    if (
+      startingRef.current ||
+      deliveringRef.current ||
+      phaseRef.current === "listening" ||
+      phaseRef.current === "processing"
+    ) {
       // Pasting mid-session would interleave the previous transcript with the
       // live one in whatever app has focus.
       sonnerToast.info(
@@ -518,7 +513,9 @@ export function DictationOrbHost() {
     async (event: DictationFinishedEvent) => {
       const settings = finalizeSettingsRef.current;
       const model = modelRef.current;
-      const sessionStart = sessionStartsRef.current.shift();
+      const sessionStart = sessionStartRef.current;
+      sessionStartRef.current = null;
+      deliveringRef.current = event.mode === "batch";
       const durationMs =
         sessionStart != null ? Date.now() - sessionStart.startedAt : null;
 
@@ -558,14 +555,20 @@ export function DictationOrbHost() {
             deliver: async (text, pasteAtCursor) => {
               unwrap(await dictationCommands.deliverText(text, pasteAtCursor));
             },
-            saveHistory: (entry) =>
-              addDictationHistoryEntry({
+            saveHistory: async (entry) => {
+              if (entry.status === "discarded") {
+                sonnerToast.error(
+                  t`Dictation may be incomplete. Check the text before continuing.`,
+                );
+              }
+              await addDictationHistoryEntry({
                 ...entry,
                 retention: retentionRef.current,
-              }),
+              });
+            },
             // Keep the orb (and phaseRef, via the state listener) in
-            // "processing" while cleanup + paste run: the Rust session
-            // already emitted idle before the finished event was handled.
+            // "processing" while cleanup + paste run: Rust emits idle
+            // immediately after finished, without waiting for cleanup.
             signalPhase: (phase) => {
               dictationEvents.dictationStateEvent
                 .emit({ phase, amplitude: 0, mode: event.mode })
@@ -591,12 +594,10 @@ export function DictationOrbHost() {
       } catch (error) {
         console.error("[dictation] failed to finalize the dictation", error);
       } finally {
-        // Session ended: resume whatever media we paused. Idempotent, so the
-        // state-event terminal resume doing the same is harmless.
-        resumeMedia();
+        if (event.mode === "batch") deliveringRef.current = false;
       }
     },
-    [t, resumeMedia],
+    [t],
   );
 
   // Orb window lifecycle + visibility.
@@ -816,6 +817,8 @@ export function DictationOrbHost() {
   useEffect(() => {
     if (!enabled) {
       phaseRef.current = "idle";
+      startingRef.current = false;
+      sessionStartRef.current = null;
       return;
     }
 
@@ -835,6 +838,7 @@ export function DictationOrbHost() {
       dictationEvents.dictationStateEvent.listen((event) => {
         const phase = event.payload.phase;
         phaseRef.current = phase;
+        if (phase === "listening") startingRef.current = false;
 
         // Push-to-talk short press: a release that arrived while the start was
         // still in flight deferred its stop to here. Now that the session is
@@ -847,11 +851,11 @@ export function DictationOrbHost() {
           void dictationCommands.stopDictation();
         }
 
-        // Media auto-pause: the session reached a terminal state, so resume
-        // whatever we paused. This (not the finished event, which is skipped
-        // for an empty transcript) is the reliable end-of-session signal;
-        // resume is idempotent, so the finished handler resuming too is fine.
+        // Silent sessions skip the finished event. Their terminal state must
+        // still resume media and release the start timestamp.
         if (phase === "idle" || phase === "error") {
+          startingRef.current = false;
+          sessionStartRef.current = null;
           resumeMedia();
         }
       }),
