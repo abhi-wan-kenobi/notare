@@ -1138,6 +1138,10 @@ msgstr "Couldn't start sync, so it's been turned back off: {0}"
 msgid "Couldn't stop sync cleanly, so it's been turned back on: {0}"
 msgstr "Couldn't stop sync cleanly, so it's been turned back on: {0}"
 
+#: src/dictation-only/tray-bridge.tsx
+msgid "Couldn't switch modes. Please try again."
+msgstr "Couldn't switch modes. Please try again."
+
 #: src/settings/dictation/index.tsx
 msgid "Couldn't switch to dictation only. Please try again."
 msgstr "Couldn't switch to dictation only. Please try again."

@@ -22,17 +22,22 @@ fn ensure_model() {
     }
     hypr_transcribe_soniqo::start_model_download(MODEL).unwrap();
     let deadline = Instant::now() + Duration::from_secs(20 * 60);
-    while !hypr_transcribe_soniqo::is_model_downloaded(MODEL).unwrap() {
-        assert!(Instant::now() < deadline, "model download timed out");
+    loop {
+        let state = hypr_transcribe_soniqo::model_download_state(MODEL).unwrap();
+        println!("download: {state:?}");
+        match state.status.as_str() {
+            "ready" => return,
+            "downloading" | "idle" => {}
+            other => panic!("model download {other}: {:?}", state.error),
+        }
+        if Instant::now() > deadline {
+            panic!("model download timed out");
+        }
         std::thread::sleep(Duration::from_secs(5));
-        println!(
-            "download: {:?}",
-            hypr_transcribe_soniqo::model_download_state(MODEL)
-        );
     }
 }
 
-async fn dictate(seconds: usize) -> (bool, Option<bool>, String) {
+async fn dictate(seconds: usize) -> (bool, Option<bool>, String, usize) {
     let pcm = &hypr_data::english_1::AUDIO[..16_000 * 2 * seconds];
     let (tx, rx) = tokio::sync::mpsc::channel::<ListenClientInput>(32);
     let (stream, _handle) = LocalSoniqoLiveClient::new(MODEL)
@@ -61,6 +66,7 @@ async fn dictate(seconds: usize) -> (bool, Option<bool>, String) {
     let mut stream = std::pin::pin!(stream);
     let mut finals = String::new();
     let mut last_final = None;
+    let mut bridge_errors = 0;
     let started = Instant::now();
     let drained = tokio::time::timeout(Duration::from_secs(120), async {
         while let Some(item) = stream.next().await {
@@ -81,7 +87,10 @@ async fn dictate(seconds: usize) -> (bool, Option<bool>, String) {
                         }
                     }
                 }
-                Err(error) => println!("bridge error: {error}"),
+                Err(error) => {
+                    bridge_errors += 1;
+                    println!("bridge error: {error}");
+                }
             }
         }
     })
@@ -90,7 +99,7 @@ async fn dictate(seconds: usize) -> (bool, Option<bool>, String) {
         "drained={} last_text_final={last_final:?} finals={finals:?}",
         drained.is_ok()
     );
-    (drained.is_ok(), last_final, finals)
+    (drained.is_ok(), last_final, finals, bridge_errors)
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -99,7 +108,10 @@ async fn apple_deliver_on_stop_returns_text_and_replay_matches() {
     ensure_model();
     let mut failures = Vec::new();
     for seconds in [4, 20, 60] {
-        let (drained, last_final, live) = dictate(seconds).await;
+        let (drained, last_final, live, bridge_errors) = dictate(seconds).await;
+        if bridge_errors > 0 {
+            failures.push(format!("{seconds}s: {bridge_errors} bridge errors"));
+        }
         if !drained {
             failures.push(format!("{seconds}s: stream never closed after Finalize"));
         }

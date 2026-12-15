@@ -18,13 +18,19 @@ export function AppModeTrayBridge() {
     let cancelled = false;
     let unlisten: (() => void) | undefined;
     void listen<string>(TRAY_APP_MODE_REQUESTED_EVENT, ({ payload }) => {
-      void switchAppMode(normalizeAppMode(payload)).then((result) => {
-        if (result === "meeting-in-progress") {
-          sonnerToast.error(
-            t`Stop the meeting recording before switching to dictation only.`,
-          );
-        }
-      });
+      void switchAppMode(normalizeAppMode(payload)).then(
+        (result) => {
+          if (result === "meeting-in-progress") {
+            sonnerToast.error(
+              t`Stop the meeting recording before switching to dictation only.`,
+            );
+          }
+        },
+        (error: unknown) => {
+          console.error("[app-mode] tray switch failed", error);
+          sonnerToast.error(t`Couldn't switch modes. Please try again.`);
+        },
+      );
     }).then((fn) => {
       if (cancelled) fn();
       else unlisten = fn;

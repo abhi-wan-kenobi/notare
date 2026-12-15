@@ -373,18 +373,25 @@ pub async fn main() {
         tauri::async_runtime::spawn(async move {
             let dictation_only =
                 app_mode_setting(&app_handle).await.as_deref() == Some("dictation");
+            let mut start_hidden = dictation_only && !onboarding_needed;
             if dictation_only {
                 use tauri_plugin_tray::TrayPluginExt;
+                // Without a tray icon a hidden window would leave no way in.
                 if let Err(error) = app_handle.tray().set_dictation_mode(true) {
-                    tracing::warn!("failed to enable dictation-only tray: {error}");
+                    tracing::warn!("failed to enable dictation-only tray; showing window: {error}");
+                    start_hidden = false;
                 }
             }
-            let result = if dictation_only && !onboarding_needed {
+            let result = if start_hidden {
                 AppWindow::Main.create_hidden(&app_handle).map(|_| ())
             } else {
                 AppWindow::Main.show_async(&app_handle).await.map(|_| ())
             };
-            if let Err(error) = result {
+            // A dock reopen or second launch during startup may have built
+            // the window first; that is not a startup failure.
+            if let Err(error) = result
+                && AppWindow::Main.get(&app_handle).is_none()
+            {
                 exit_after_startup_failure(&error);
             }
         });
