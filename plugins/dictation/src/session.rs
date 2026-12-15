@@ -574,12 +574,11 @@ async fn run_session<E: std::fmt::Debug>(
         if !finalizing {
             emit_state(&app, DictationPhase::Processing, 0.0, mode);
         }
+        let live_ok = !failed;
         let complete = backup
             .finish(&mut transcript, failed || unfinished_words)
             .await;
-        // A mic failure still captured only part of the speech. Preserve it
-        // in recovery without pasting into an app the user did not choose.
-        failed = !complete || !finalizing;
+        failed = batch_failed(live_ok, complete, finalizing);
     }
     failed |= transcript.is_empty();
     if let Some(worker) = worker {
@@ -628,6 +627,16 @@ async fn run_session<E: std::fmt::Debug>(
         emit_state(&app, *phase, 0.0, mode);
     }
     drop(lease);
+}
+
+/// Whether a "Deliver on stop" session ends in recovery instead of a paste.
+/// The local retry is required only when the live stream failed. When it
+/// merely tried to recover trailing unconfirmed words, a failed retry keeps
+/// the confirmed live text (0.7.8 discarded it and showed the error icon).
+/// A mic failure stops before the user pressed Stop: keep that text out of
+/// the app they are in and leave it in recovery.
+fn batch_failed(live_ok: bool, retry_complete: bool, stopped_by_user: bool) -> bool {
+    !stopped_by_user || !(live_ok || retry_complete)
 }
 
 /// The ordered orb phases emitted when a session ends. A clean finish
@@ -786,6 +795,17 @@ mod tests {
         state.stop();
         assert_eq!(stop.try_recv(), Ok(()));
         assert!(state.reserve().is_none());
+    }
+
+    #[test]
+    fn failed_optional_retry_keeps_the_live_result() {
+        // live stream fine, retry of the unconfirmed tail failed: deliver
+        assert!(!super::batch_failed(true, false, true));
+        // live stream failed, retry recovered everything: deliver
+        assert!(!super::batch_failed(false, true, true));
+        // both failed, or the mic died before Stop: recovery only
+        assert!(super::batch_failed(false, false, true));
+        assert!(super::batch_failed(true, true, false));
     }
 
     #[test]

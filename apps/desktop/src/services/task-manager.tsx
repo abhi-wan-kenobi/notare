@@ -22,6 +22,7 @@ import {
   type NotifiedEventsMap,
 } from "./event-notification";
 
+import { useAppMode } from "~/dictation-only/app-mode";
 import { useConfigValue } from "~/shared/config";
 
 const CALENDAR_SYNC_INTERVAL = 60 * 1000; // 60 sec
@@ -34,10 +35,13 @@ export function TaskManager() {
     useConfigValue("audio_retention"),
   );
   const notifiedEventsRef = useRef<NotifiedEventsMap>(new Map());
+  // Dictation-only reads no calendar and sends no meeting reminders.
+  const meetingsEnabled = useAppMode() === "full";
 
   useSetTask(CALENDAR_SYNC_TASK_ID, async () => {
+    if (!meetingsEnabled) return;
     await syncCalendarEvents();
-  }, []);
+  }, [meetingsEnabled]);
 
   useScheduleTaskRun(CALENDAR_SYNC_TASK_ID, undefined, 0, {
     repeatDelay: CALENDAR_SYNC_INTERVAL,
@@ -60,8 +64,9 @@ export function TaskManager() {
   }, [scheduleCalendarSync]);
 
   useSetTask(EVENT_NOTIFICATION_TASK_ID, async () => {
+    if (!meetingsEnabled) return;
     await checkEventNotifications(notificationEvent, notifiedEventsRef.current);
-  }, [notificationEvent]);
+  }, [notificationEvent, meetingsEnabled]);
 
   useScheduleTaskRun(EVENT_NOTIFICATION_TASK_ID, undefined, 0, {
     repeatDelay: EVENT_NOTIFICATION_INTERVAL,

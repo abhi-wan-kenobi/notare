@@ -294,6 +294,23 @@ impl AppWindow {
         Ok(())
     }
 
+    /// Create the window, sized and positioned as `show` would, but leave it
+    /// hidden. Dictation-only mode needs the main webview running (it hosts
+    /// the dictation session) without putting a window on screen.
+    pub fn create_hidden(&self, app: &AppHandle<tauri::Wry>) -> Result<WebviewWindow, crate::Error>
+    where
+        Self: WindowImpl,
+    {
+        if let Some(window) = self.get(app) {
+            return Ok(window);
+        }
+        use tauri_plugin_window_state::{StateFlags, WindowExt};
+        let window = self.build_window(app)?;
+        let _ = window.restore_state(StateFlags::SIZE);
+        self.position_new_window(app, &window)?;
+        Ok(window)
+    }
+
     pub fn show(&self, app: &AppHandle<tauri::Wry>) -> Result<WebviewWindow, crate::Error>
     where
         Self: WindowImpl,

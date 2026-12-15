@@ -21,6 +21,7 @@ import {
   getNearbyCalendarEvents,
   type NearbyCalendarEvent,
 } from "~/calendar/queries";
+import { useAppMode } from "~/dictation-only/app-mode";
 import { loadSessionEvent } from "~/session/queries";
 import { useConfigValue } from "~/shared/config";
 import { useMountEffect } from "~/shared/hooks/useMountEffect";
@@ -881,6 +882,10 @@ const useHandleDetectEvents = (store: ListenerStore) => {
 
   const autoStopMeetingsRef = useRef(autoStopMeetings);
   autoStopMeetingsRef.current = autoStopMeetings;
+  // Dictation-only never offers to record a meeting when another app opens
+  // the microphone (that includes Notare's own dictation sessions).
+  const dictationOnlyRef = useRef(false);
+  dictationOnlyRef.current = useAppMode() === "dictation";
   const isOnlineRef = useRef(true);
   const pendingAutoStopRef = useRef<PendingAutoStop | null>(null);
   const pendingMicDetectedPromptRef = useRef(false);
@@ -1058,6 +1063,9 @@ const useHandleDetectEvents = (store: ListenerStore) => {
     detectEvents.detectEvent
       .listen(({ payload }) => {
         if (payload.type === "micDetected") {
+          if (dictationOnlyRef.current) {
+            return;
+          }
           const ignorableApps = getIgnorableApps(payload.apps);
           const appIds = ignorableApps.map((app) => app.id);
 

@@ -17,6 +17,19 @@ export const commands = {
       else return { status: "error", error: e as any };
     }
   },
+  async setDictationMode(enabled: boolean): Promise<Result<null, string>> {
+    try {
+      return {
+        status: "ok",
+        data: await TAURI_INVOKE("plugin:hypr-tray|set_dictation_mode", {
+          enabled,
+        }),
+      };
+    } catch (e) {
+      if (e instanceof Error) throw e;
+      else return { status: "error", error: e as any };
+    }
+  },
 };
 
 /** user-defined events **/

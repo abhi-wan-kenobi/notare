@@ -13,6 +13,7 @@ import {
   setPendingWelcomeSession,
 } from "./welcome-note";
 
+import type { AppMode } from "~/dictation-only/app-mode";
 import { flushAutomaticRelaunch } from "~/shared/relaunch";
 import { commands } from "~/types/tauri.gen";
 
@@ -56,8 +57,10 @@ export function FinalDescription() {
 
 export function FinalSection({
   onContinue,
+  mode,
 }: {
-  onContinue: (sessionId: string) => void;
+  onContinue: (sessionId: string | null) => void;
+  mode: AppMode;
 }) {
   const { t } = useLingui();
   const [pending, setPending] = useState(false);
@@ -65,7 +68,7 @@ export function FinalSection({
   const handleClick = async () => {
     setPending(true);
     try {
-      await finishOnboarding(onContinue);
+      await finishOnboarding(onContinue, mode);
     } catch (error) {
       console.error("[onboarding] failed to finish", error);
       sonnerToast.error(t`Couldn't open Notare. Please try again.`);
@@ -86,10 +89,13 @@ export function FinalSection({
 }
 
 export async function finishOnboarding(
-  onContinue?: (sessionId: string) => void,
+  onContinue?: (sessionId: string | null) => void,
+  mode: AppMode = "full",
 ) {
   await sfxCommands.stop("BGM").catch(console.error);
-  const welcomeSessionId = await getOrCreateWelcomeSession();
+  // Dictation-only has no meetings to open: skip the welcome meeting note.
+  const welcomeSessionId =
+    mode === "full" ? await getOrCreateWelcomeSession() : null;
   await new Promise((resolve) => setTimeout(resolve, 100));
   await commands.setOnboardingNeeded(false).catch(console.error);
   await new Promise((resolve) => setTimeout(resolve, 100));

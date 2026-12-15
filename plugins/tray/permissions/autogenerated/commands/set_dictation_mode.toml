@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-set-dictation-mode"
+description = "Enables the set_dictation_mode command without any pre-configured scope."
+commands.allow = ["set_dictation_mode"]
+
+[[permission]]
+identifier = "deny-set-dictation-mode"
+description = "Denies the set_dictation_mode command without any pre-configured scope."
+commands.deny = ["set_dictation_mode"]

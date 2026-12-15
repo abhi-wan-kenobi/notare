@@ -2,6 +2,7 @@ import { useLingui } from "@lingui/react/macro";
 import {
   ArrowRightIcon,
   CheckIcon,
+  KeyboardIcon,
   MicIcon,
   type LucideIcon,
   Volume2Icon,
@@ -110,16 +111,21 @@ function PermissionBlock({
 
 export function PermissionsSection({
   onContinue,
+  dictationOnly = false,
 }: {
   onContinue?: () => void;
+  /** Dictation types at the cursor: Accessibility instead of system audio. */
+  dictationOnly?: boolean;
 }) {
   const { t } = useLingui();
   const mic = usePermission("microphone");
   const systemAudio = usePermission("systemAudio");
+  const accessibility = usePermission("accessibility");
+  const second = dictationOnly ? accessibility : systemAudio;
   const hasContinuedRef = useRef(false);
 
   const isComplete =
-    mic.status === "authorized" && systemAudio.status === "authorized";
+    mic.status === "authorized" && second.status === "authorized";
 
   useEffect(() => {
     if (!isComplete || hasContinuedRef.current) return;
@@ -149,17 +155,31 @@ export function PermissionsSection({
         onAction={() => handleAction(mic)}
       />
 
-      <PermissionBlock
-        enabledLabel={t`Notare can hear others`}
-        enableLabel={t`Allow system audio access`}
-        enabledBody={t`System audio enabled`}
-        enableBody={t`Help Notare listen to others`}
-        Icon={Volume2Icon}
-        permissionName={t`System audio`}
-        status={systemAudio.status}
-        isPending={systemAudio.isPending}
-        onAction={() => handleAction(systemAudio)}
-      />
+      {dictationOnly ? (
+        <PermissionBlock
+          enabledLabel={t`Notare can type for you`}
+          enableLabel={t`Allow Accessibility access`}
+          enabledBody={t`Accessibility access turned on`}
+          enableBody={t`Lets Notare type at your cursor`}
+          Icon={KeyboardIcon}
+          permissionName={t`Accessibility`}
+          status={accessibility.status}
+          isPending={accessibility.isPending}
+          onAction={() => handleAction(accessibility)}
+        />
+      ) : (
+        <PermissionBlock
+          enabledLabel={t`Notare can hear others`}
+          enableLabel={t`Allow system audio access`}
+          enabledBody={t`System audio enabled`}
+          enableBody={t`Help Notare listen to others`}
+          Icon={Volume2Icon}
+          permissionName={t`System audio`}
+          status={systemAudio.status}
+          isPending={systemAudio.isPending}
+          onAction={() => handleAction(systemAudio)}
+        />
+      )}
     </div>
   );
 }
