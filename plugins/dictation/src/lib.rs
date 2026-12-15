@@ -7,6 +7,7 @@ mod handler;
 mod inject;
 mod media;
 mod orb;
+mod recovery;
 mod session;
 mod warm;
 
@@ -62,6 +63,7 @@ pub fn init() -> tauri::plugin::TauriPlugin<tauri::Wry> {
             app.manage(media::MediaPauseState::default());
             app.manage(warm::WarmMicState::default());
             orb::set_app_handle(app.clone());
+            orb::watch_phase(app);
             setup_shortcut_bridge(app);
             Ok(())
         })

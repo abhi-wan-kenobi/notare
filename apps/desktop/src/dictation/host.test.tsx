@@ -47,6 +47,7 @@ const mocks = vi.hoisted(() => ({
     status: "ok",
     data: null,
   })),
+  saveHistory: vi.fn(async () => undefined),
   listDictationHistory: vi.fn(async () => ({
     entries: mocks.historyEntries,
     nextCursor: null as string | null,
@@ -56,7 +57,9 @@ const mocks = vi.hoisted(() => ({
     text: string;
     status: "delivered" | "discarded";
   }>,
-  listen: vi.fn(async () => vi.fn()),
+  listen: vi.fn(async (_handler: (event: { payload: unknown }) => void) =>
+    vi.fn(),
+  ),
   orbClickListeners: [] as Array<() => void>,
   hotkeyListeners: [] as Array<
     (event: {
@@ -186,7 +189,7 @@ vi.mock("@hypr/ui/components/ui/toast", () => ({
 }));
 
 vi.mock("./history", () => ({
-  addDictationHistoryEntry: vi.fn(async () => undefined),
+  addDictationHistoryEntry: mocks.saveHistory,
   listDictationHistory: mocks.listDictationHistory,
 }));
 
@@ -455,8 +458,37 @@ describe("DictationOrbHost", () => {
     await waitFor(() => expect(mocks.sonnerError).toHaveBeenCalledTimes(1));
   });
 
-  // Lane A1: the second global hotkey — paste the most recent delivered
-  // dictation at the cursor.
+  it("delivers a recovered long batch once and stores its entire text", async () => {
+    const rawText = Array.from({ length: 600 }, (_, i) => `word${i}`).join(" ");
+    render(<DictationOrbHost />);
+    await waitFor(() => expect(mocks.listen).toHaveBeenCalledOnce());
+    mocks.listen.mock.calls[0][0]({
+      payload: { mode: "batch", rawText, failed: false },
+    });
+    await waitFor(() => expect(mocks.saveHistory).toHaveBeenCalledOnce());
+    expect(mocks.deliverText).toHaveBeenCalledExactlyOnceWith(rawText, true);
+    expect(mocks.saveHistory).toHaveBeenCalledWith(
+      expect.objectContaining({
+        text: rawText,
+        rawText,
+        mode: "batch",
+        status: "delivered",
+      }),
+    );
+  });
+
+  it("reports an empty batch instead of silently appearing to succeed", async () => {
+    render(<DictationOrbHost />);
+    await waitFor(() => expect(mocks.listen).toHaveBeenCalledOnce());
+    mocks.listen.mock.calls[0][0]({
+      payload: { mode: "batch", rawText: "", failed: true },
+    });
+    expect(mocks.sonnerError).toHaveBeenCalledWith(
+      "No transcript was returned. Check your microphone and local model.",
+    );
+    expect(mocks.deliverText).not.toHaveBeenCalled();
+  });
+
   describe("paste-last-dictation hotkey", () => {
     it("registers the paste-last hotkey (keyed) when one is set", async () => {
       mocks.settings.current.dictation_paste_last_shortcut = "ctrl+alt+v";

@@ -11,7 +11,9 @@ import type { DictationStateEvent } from "@hypr/plugin-dictation";
 
 const mocks = vi.hoisted(() => ({
   stateHandlers: [] as Array<(event: { payload: unknown }) => void>,
+  transcriptHandlers: [] as Array<(event: { payload: unknown }) => void>,
   stateUnlisten: vi.fn(),
+  transcriptUnlisten: vi.fn(),
   emitClicked: vi.fn(async () => undefined),
   emitHideRequested: vi.fn(async () => undefined),
   startDragging: vi.fn(async () => undefined),
@@ -23,6 +25,7 @@ const mocks = vi.hoisted(() => ({
   config: {
     dictation_orb_variant: "cobalt",
     dictation_paste_at_cursor: true,
+    dictation_caption: true,
   } as Record<string, unknown>,
 }));
 
@@ -39,6 +42,12 @@ vi.mock("@hypr/plugin-dictation", () => ({
         return mocks.stateUnlisten;
       }),
     },
+    dictationTranscriptEvent: () => ({
+      listen: vi.fn(async (handler: (event: { payload: unknown }) => void) => {
+        mocks.transcriptHandlers.push(handler);
+        return mocks.transcriptUnlisten;
+      }),
+    }),
     dictationOrbClicked: { emit: mocks.emitClicked },
     dictationOrbHideRequested: { emit: mocks.emitHideRequested },
   },
@@ -84,10 +93,26 @@ async function pushState(state: DictationStateEvent) {
   });
 }
 
+async function pushTranscript(text: string) {
+  await act(async () => {
+    for (const handler of mocks.transcriptHandlers) {
+      handler({ payload: { text } });
+    }
+  });
+}
+
+function liveText() {
+  return screen.getByTestId("dictation-live-text").textContent ?? "";
+}
+
 describe("DictationOrbWindow", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.stateHandlers.length = 0;
+    mocks.transcriptHandlers.length = 0;
+    mocks.config.dictation_caption = true;
+    mocks.config.dictation_paste_at_cursor = true;
+    mocks.config.dictation_orb_variant = "cobalt";
     document.documentElement.classList.remove("dark");
     document.documentElement.style.background = "";
     document.body.style.background = "";
@@ -97,12 +122,12 @@ describe("DictationOrbWindow", () => {
     cleanup();
   });
 
-  it("renders the idle orb before any state event arrives", async () => {
+  it("renders the idle microphone before any state event arrives", async () => {
     render(<DictationOrbWindow />);
     await act(async () => {});
 
-    const orb = screen.getByTestId("dictation-orb");
-    expect(orb.dataset.dictationPhase).toBe("idle");
+    expect(screen.getByTestId("dictation-idle-icon")).not.toBeNull();
+    expect(screen.queryByTestId("dictation-live-text")).toBeNull();
     expect(
       screen.getByRole("button", { name: "Start dictation" }),
     ).not.toBeNull();
@@ -116,8 +141,8 @@ describe("DictationOrbWindow", () => {
     expect(document.body.style.background).toBe("transparent");
 
     cleanup();
-    document.documentElement.style.background = "";
-    document.body.style.background = "";
+    expect(document.documentElement.style.background).toBe("");
+    expect(document.body.style.background).toBe("");
 
     render(<DictationOrbWindow solid />);
     await act(async () => {});
@@ -148,18 +173,122 @@ describe("DictationOrbWindow", () => {
     expect(
       screen.getByRole("button", { name: "Stop dictation" }),
     ).not.toBeNull();
+    expect(screen.getByTestId("dictation-stop-indicator")).not.toBeNull();
 
     await pushState({ phase: "processing", amplitude: 0, mode: "type" });
     expect(orb.dataset.dictationPhase).toBe("processing");
     expect(
       screen.getByRole("button", { name: "Finishing dictation" }),
     ).not.toBeNull();
+    // No second stop is offered while the session flushes.
+    expect(screen.queryByTestId("dictation-stop-indicator")).toBeNull();
 
     await pushState({ phase: "idle", amplitude: 0, mode: "type" });
-    expect(orb.dataset.dictationPhase).toBe("idle");
+    expect(screen.getByTestId("dictation-idle-icon")).not.toBeNull();
     expect(
       screen.getByRole("button", { name: "Start dictation" }),
     ).not.toBeNull();
+  });
+
+  it("shows the listening / finishing placeholder when there is no preview", async () => {
+    render(<DictationOrbWindow />);
+    await pushState({ phase: "listening", amplitude: 0.4, mode: "type" });
+    expect(liveText()).toBe("Listening");
+
+    await pushState({ phase: "processing", amplitude: 0, mode: "type" });
+    expect(liveText()).toBe("Finishing dictation");
+  });
+
+  it("replaces the preview on every transcript event instead of appending", async () => {
+    render(<DictationOrbWindow />);
+    await pushState({ phase: "listening", amplitude: 0.4, mode: "type" });
+
+    await pushTranscript("hello wor");
+    expect(liveText()).toBe("hello wor");
+
+    // A provisional revision replaces the previous snapshot verbatim.
+    await pushTranscript("hello world");
+    expect(liveText()).toBe("hello world");
+
+    // Even a shorter revision wins: the payload is a complete snapshot.
+    await pushTranscript("hello");
+    expect(liveText()).toBe("hello");
+    expect(liveText()).not.toContain("world");
+  });
+
+  it("keeps the newest end of long unspaced text in the visible line", async () => {
+    render(<DictationOrbWindow />);
+    await pushState({ phase: "listening", amplitude: 0.4, mode: "type" });
+
+    const latest = "こんにちは世界、今日はいい天気ですね";
+    await pushTranscript(latest);
+
+    const line = screen.getByTestId("dictation-live-text");
+    // Verbatim payload, never word-truncated (no spaces to split on).
+    expect(line.textContent).toBe(latest);
+    // The clipping container is right-anchored, so the tail stays visible.
+    expect(line.className).toContain("justify-end");
+    expect(line.className).toContain("overflow-hidden");
+  });
+
+  it("drops the preview on success, error and idle", async () => {
+    render(<DictationOrbWindow />);
+    await pushState({ phase: "listening", amplitude: 0.4, mode: "type" });
+    await pushTranscript("secret words");
+
+    for (const phase of ["success", "error", "idle"] as const) {
+      await pushState({ phase, amplitude: 0, mode: "type" });
+      expect(screen.queryByTestId("dictation-live-text")).toBeNull();
+      expect(screen.queryByText("secret words")).toBeNull();
+    }
+
+    // A snapshot arriving after the session ended must not resurrect it.
+    await pushTranscript("late segment");
+    expect(screen.queryByText("late segment")).toBeNull();
+  });
+
+  it("never carries a stale preview into the next session", async () => {
+    render(<DictationOrbWindow />);
+    await pushState({ phase: "listening", amplitude: 0.4, mode: "type" });
+    await pushTranscript("first session");
+    await pushState({ phase: "idle", amplitude: 0, mode: "type" });
+
+    await pushState({ phase: "listening", amplitude: 0.4, mode: "type" });
+    expect(liveText()).toBe("Listening");
+    expect(screen.queryByText("first session")).toBeNull();
+  });
+
+  it("does not subscribe to or show the preview when dictation_caption is off", async () => {
+    mocks.config.dictation_caption = false;
+    render(<DictationOrbWindow />);
+    await pushState({ phase: "listening", amplitude: 0.4, mode: "type" });
+    await pushTranscript("private text");
+
+    expect(mocks.transcriptHandlers).toHaveLength(0);
+    expect(screen.queryByTestId("dictation-live-text")).toBeNull();
+    expect(screen.queryByText("private text")).toBeNull();
+  });
+
+  it("hides an already-streaming preview when the setting is turned off", async () => {
+    const view = render(<DictationOrbWindow />);
+    await pushState({ phase: "listening", amplitude: 0.4, mode: "type" });
+    await pushTranscript("streaming text");
+    expect(liveText()).toBe("streaming text");
+
+    mocks.config.dictation_caption = false;
+    view.rerender(<DictationOrbWindow />);
+    await act(async () => {});
+
+    expect(screen.queryByTestId("dictation-live-text")).toBeNull();
+    expect(mocks.transcriptUnlisten).toHaveBeenCalled();
+  });
+
+  it("surfaces a failure with an error icon", async () => {
+    render(<DictationOrbWindow />);
+    await pushState({ phase: "error", amplitude: 0, mode: "type" });
+
+    expect(screen.getByTestId("dictation-error-icon")).not.toBeNull();
+    expect(screen.queryByTestId("dictation-stop-indicator")).toBeNull();
   });
 
   it("emits the hide-request event on right-click while idle", async () => {
@@ -275,7 +404,7 @@ describe("DictationOrbWindow", () => {
     async (saved) => {
       mocks.config.dictation_orb_variant = saved;
       render(<DictationOrbWindow />);
-      await act(async () => {});
+      await pushState({ phase: "listening", amplitude: 0.4, mode: "type" });
 
       const waveform = screen.getByTestId("dictation-waveform-orb");
       expect(waveform.style.width).toBe("62px");
@@ -283,6 +412,8 @@ describe("DictationOrbWindow", () => {
       expect(screen.queryByTestId("dictation-particle-orb")).toBeNull();
       expect(mocks.setSize).not.toHaveBeenCalled();
       expect(mocks.setPosition).not.toHaveBeenCalled();
+      expect(mocks.show).not.toHaveBeenCalled();
+      expect(mocks.setFocus).not.toHaveBeenCalled();
     },
   );
 
@@ -371,12 +502,13 @@ describe("DictationOrbWindow", () => {
     expect(mocks.emitClicked).toHaveBeenCalledTimes(1);
   });
 
-  it("unsubscribes from state events on unmount", async () => {
+  it("unsubscribes from state and transcript events on unmount", async () => {
     const view = render(<DictationOrbWindow />);
     await act(async () => {});
 
     view.unmount();
 
     expect(mocks.stateUnlisten).toHaveBeenCalledTimes(1);
+    expect(mocks.transcriptUnlisten).toHaveBeenCalledTimes(1);
   });
 });

@@ -49,21 +49,9 @@ tauri_panel! {
     })
 }
 
-/// Fixed logical window size for the single compact waveform control.
 const ORB_SIZE: f64 = 70.0;
+const ACTIVE_WIDTH: f64 = 280.0;
 const BOTTOM_MARGIN: f64 = 32.0;
-
-/// The live-caption window that floats just above the orb: label, logical
-/// size and the gap to the orb. It is a SEPARATE window (instead of an
-/// enlarged orb window) because wry has no per-pixel hit testing - a bigger
-/// transparent orb window would swallow clicks around the orb. The caption
-/// window is marked `set_ignore_cursor_events(true)`, so it can never
-/// intercept anything; its webview shows/hides it around live text
-/// (`apps/desktop/src/dictation/caption.tsx`).
-pub const CAPTION_WINDOW_LABEL: &str = "dictation-caption";
-const CAPTION_WIDTH: f64 = 320.0;
-const CAPTION_HEIGHT: f64 = 84.0;
-const CAPTION_GAP: f64 = 10.0;
 
 /// store2 scope + key holding the persisted orb position (logical pixels).
 const STORE_SCOPE: &str = "dictation";
@@ -86,10 +74,6 @@ static SAVE_TASK_RUNNING: AtomicBool = AtomicBool::new(false);
 const WINDOW_URL: &str = "/app/dictation";
 /// Same route, telling the webview to render its solid-surface variant.
 const SOLID_WINDOW_URL: &str = "/app/dictation?solid=1";
-/// Same route rendering the live-caption variant (second webview).
-const CAPTION_WINDOW_URL: &str = "/app/dictation?caption=1";
-/// Caption variant on an opaque window (transparency fallback).
-const CAPTION_SOLID_WINDOW_URL: &str = "/app/dictation?caption=1&solid=1";
 
 /// `bg` token of the dark theme (`#0B0D12`, docs/DESIGN-DIRECTION.md §2),
 /// used as the window background of the solid fallback.
@@ -147,25 +131,12 @@ pub fn show() -> Result<(), Error> {
 
     let _ = window.set_always_on_top(true);
 
-    // The caption window rides along hidden; its webview shows it only while
-    // live text is on screen. A caption failure never blocks the orb.
-    if let Err(error) = ensure_caption_window(app, &window) {
-        tracing::warn!(
-            %error,
-            label = CAPTION_WINDOW_LABEL,
-            "failed to create the dictation caption window; dictation \
-             continues without the live caption"
-        );
-    }
-
+    resize_for_session(app, crate::session::is_running(app));
     Ok(())
 }
 
 pub fn hide() -> Result<(), Error> {
     let app = app_handle()?;
-    if let Some(caption) = app.get_webview_window(CAPTION_WINDOW_LABEL) {
-        let _ = caption.hide();
-    }
 
     #[cfg(target_os = "macos")]
     {
@@ -347,7 +318,7 @@ fn build_window(
     })??;
 
     // PanelBuilder registers the underlying webview window under WINDOW_LABEL
-    // (same as composer.rs `ensure()`), so retrieve it for position/caption
+    // (same as composer.rs `ensure()`), so retrieve it for position
     // handling. Position is set later by `restore_position`, not at build time.
     let window = app.get_webview_window(WINDOW_LABEL).ok_or_else(|| {
         Error::OrbWindow("dictation orb panel did not register a webview window".to_string())
@@ -563,7 +534,9 @@ fn clamp_to_visible_monitor(
     let monitors = window.available_monitors().ok()?;
     let (orb_width, orb_height) = window_logical_size(window);
 
-    let center_x = saved.x + orb_width / 2.0;
+    // The store always contains the compact window's top-left, including
+    // when the user dragged the expanded recording pill.
+    let center_x = saved.x + ORB_SIZE / 2.0;
     let center_y = saved.y + orb_height / 2.0;
 
     for monitor in monitors {
@@ -580,9 +553,8 @@ fn clamp_to_visible_monitor(
         }
 
         return Some(OrbPosition {
-            x: saved
-                .x
-                .clamp(position.x, position.x + size.width - orb_width),
+            x: (center_x - orb_width / 2.0)
+                .clamp(position.x, position.x + (size.width - orb_width).max(0.0)),
             y: saved
                 .y
                 .clamp(position.y, position.y + size.height - orb_height),
@@ -592,234 +564,73 @@ fn clamp_to_visible_monitor(
     None
 }
 
-/// Persist the window position (debounced) whenever the OS moves it - which
-/// includes the user dragging the orb via `startDragging()` - and keep the
-/// caption window glued above the orb on every move/resize.
-fn watch_moves(window: &tauri::WebviewWindow<tauri::Wry>) {
-    let app = window.app_handle().clone();
-    let win = window.clone();
-
-    window.on_window_event(move |event| {
-        match event {
-            tauri::WindowEvent::Moved(position) => {
-                let scale = win.scale_factor().unwrap_or(1.0);
-                let logical = position.to_logical::<f64>(scale);
-                schedule_position_save(
-                    &app,
-                    OrbPosition {
-                        x: logical.x,
-                        y: logical.y,
-                    },
-                );
-                sync_caption_position(&app, &win);
-            }
-            tauri::WindowEvent::Resized(_) => {
-                sync_caption_position(&app, &win);
-            }
-            _ => {}
-        };
+// The renderer also emits Processing during optional cleanup after capture.
+pub(crate) fn watch_phase(app: &tauri::AppHandle<tauri::Wry>) {
+    use crate::events::{DictationPhase, DictationStateEvent};
+    use tauri_specta::Event;
+    let expanded = AtomicBool::new(false);
+    let handle = app.clone();
+    DictationStateEvent::listen(app, move |event| {
+        let active = matches!(
+            event.payload.phase,
+            DictationPhase::Listening | DictationPhase::Processing
+        );
+        if expanded.swap(active, Ordering::Relaxed) != active {
+            resize_for_session(&handle, active);
+        }
     });
 }
 
-/// Create the (hidden) live-caption window next to the orb if it does not
-/// exist yet: transparent with the same solid fallback as the orb,
-/// non-focusable AND fully click-through (`set_ignore_cursor_events`), so no
-/// screen area around the orb ever swallows a click. Visibility is driven by
-/// its webview (`caption.tsx`): shown while live words are on screen, hidden
-/// again after the fade.
-fn ensure_caption_window(
-    app: &tauri::AppHandle<tauri::Wry>,
-    orb: &tauri::WebviewWindow<tauri::Wry>,
-) -> Result<(), Error> {
-    let caption = match app.get_webview_window(CAPTION_WINDOW_LABEL) {
-        Some(existing) => match existing.is_visible() {
-            Ok(_) => existing,
-            Err(error) => {
-                tracing::warn!(
-                    %error,
-                    label = CAPTION_WINDOW_LABEL,
-                    "existing dictation caption window is not backed by an \
-                     OS window; destroying the ghost and recreating"
-                );
-                destroy_and_wait_unregistered_label(app, &existing, CAPTION_WINDOW_LABEL);
-                build_caption_window(app)?
-            }
-        },
-        None => build_caption_window(app)?,
+/// Grow around the same anchor, clamped to the current monitor. Never show
+/// or focus the panel here: it may be hidden by user preference.
+pub(crate) fn resize_for_session(app: &tauri::AppHandle<tauri::Wry>, active: bool) {
+    let Some(win) = app.get_webview_window(WINDOW_LABEL) else {
+        return;
     };
-
-    // Click-through is the whole point of the second window; without it the
-    // caption area would intercept clicks meant for whatever is behind it.
-    if let Err(error) = caption.set_ignore_cursor_events(true) {
-        tracing::warn!(
-            %error,
-            label = CAPTION_WINDOW_LABEL,
-            "failed to make the dictation caption window click-through; \
-             hiding it rather than letting it swallow clicks"
-        );
-        let _ = caption.destroy();
-        return Err(Error::OrbWindow(error.to_string()));
+    let width = if active { ACTIVE_WIDTH } else { ORB_SIZE };
+    let (old, _) = window_logical_size(&win);
+    if (old - width).abs() < 1.0 {
+        return;
     }
-
-    sync_caption_position(app, orb);
-    Ok(())
+    let Ok(position) = win.outer_position() else {
+        return;
+    };
+    let monitor = win.current_monitor().ok().flatten();
+    let scale = monitor
+        .as_ref()
+        .map(|m| m.scale_factor())
+        .unwrap_or_else(|| win.scale_factor().unwrap_or(1.0));
+    let anchor = position.to_logical::<f64>(scale);
+    let mut x = anchor.x + (old - width) / 2.0;
+    if let Some(monitor) = monitor {
+        let left = monitor.position().to_logical::<f64>(scale).x;
+        let right = left + monitor.size().to_logical::<f64>(scale).width;
+        x = x.clamp(left, (right - width).max(left));
+    }
+    if let Err(error) = win.set_size(tauri::LogicalSize::new(width, ORB_SIZE)) {
+        tracing::warn!(%error, "could not resize dictation orb");
+        return;
+    }
+    let _ = win.set_position(tauri::LogicalPosition::new(x, anchor.y));
 }
 
-fn build_caption_window(
-    app: &tauri::AppHandle<tauri::Wry>,
-) -> Result<tauri::WebviewWindow<tauri::Wry>, Error> {
-    match build_secondary_window(
-        app,
-        CAPTION_WINDOW_LABEL,
-        CAPTION_WINDOW_URL,
-        (CAPTION_WIDTH, CAPTION_HEIGHT),
-        true,
-    ) {
-        Ok(window) => Ok(window),
-        Err(error) => {
-            tracing::warn!(
-                %error,
-                label = CAPTION_WINDOW_LABEL,
-                "transparent dictation caption window failed to create; \
-                 retrying with a solid background"
+fn watch_moves(window: &tauri::WebviewWindow<tauri::Wry>) {
+    let app = window.app_handle().clone();
+    let win = window.clone();
+    window.on_window_event(move |event| {
+        if let tauri::WindowEvent::Moved(position) = event {
+            let scale = win.scale_factor().unwrap_or(1.0);
+            let logical = position.to_logical::<f64>(scale);
+            let (width, _) = window_logical_size(&win);
+            schedule_position_save(
+                &app,
+                OrbPosition {
+                    x: logical.x + (width - ORB_SIZE) / 2.0,
+                    y: logical.y,
+                },
             );
-            if let Some(ghost) = app.get_webview_window(CAPTION_WINDOW_LABEL) {
-                destroy_and_wait_unregistered_label(app, &ghost, CAPTION_WINDOW_LABEL);
-            }
-            build_secondary_window(
-                app,
-                CAPTION_WINDOW_LABEL,
-                CAPTION_SOLID_WINDOW_URL,
-                (CAPTION_WIDTH, CAPTION_HEIGHT),
-                false,
-            )
         }
-    }
-}
-
-/// Shared builder for the plugin's auxiliary windows (currently only the
-/// caption): same chassis flags as the orb, created hidden.
-fn build_secondary_window(
-    app: &tauri::AppHandle<tauri::Wry>,
-    label: &str,
-    url: &str,
-    (width, height): (f64, f64),
-    transparent: bool,
-) -> Result<tauri::WebviewWindow<tauri::Wry>, Error> {
-    use tauri::{WebviewUrl, WebviewWindow};
-
-    let mut builder = WebviewWindow::builder(app, label, WebviewUrl::App(url.into()))
-        .title(
-            app.config()
-                .product_name
-                .clone()
-                .unwrap_or_else(|| "Notare".to_string()),
-        )
-        .decorations(false)
-        .resizable(false)
-        .maximizable(false)
-        .minimizable(false)
-        .always_on_top(true)
-        .visible_on_all_workspaces(true)
-        .skip_taskbar(true)
-        .shadow(false)
-        .transparent(transparent)
-        .focused(false)
-        .focusable(false)
-        .visible(false)
-        .inner_size(width, height)
-        .disable_drag_drop_handler();
-    if !transparent {
-        builder = builder.background_color(SOLID_BACKGROUND);
-    }
-
-    let window = builder.build().map_err(|error| {
-        tracing::error!(%error, label, url, transparent, "failed to build dictation window");
-        Error::OrbWindow(format!(
-            "failed to create dictation window `{label}` (url `{url}`): {error}"
-        ))
-    })?;
-
-    // Same materialization probe as the orb window: `build()` off the main
-    // thread cannot report OS-side creation failures directly.
-    if let Err(error) = window.is_visible() {
-        tracing::error!(
-            %error,
-            label,
-            url,
-            transparent,
-            "dictation window did not materialize after build"
-        );
-        let _ = window.destroy();
-        return Err(Error::OrbWindow(format!(
-            "dictation window `{label}` was not created by the OS event loop: {error}"
-        )));
-    }
-
-    tracing::info!(label, url, transparent, "created dictation window");
-
-    Ok(window)
-}
-
-/// Keep the caption window centered above the orb (or below it when the orb
-/// sits at the very top of its monitor), clamped to the monitor edges.
-fn sync_caption_position(
-    app: &tauri::AppHandle<tauri::Wry>,
-    orb: &tauri::WebviewWindow<tauri::Wry>,
-) {
-    let Some(caption) = app.get_webview_window(CAPTION_WINDOW_LABEL) else {
-        return;
-    };
-
-    let scale = orb.scale_factor().unwrap_or(1.0);
-    let Ok(orb_position) = orb.outer_position() else {
-        return;
-    };
-    let orb_position = orb_position.to_logical::<f64>(scale);
-    let (orb_width, orb_height) = window_logical_size(orb);
-
-    let mut x = orb_position.x + (orb_width - CAPTION_WIDTH) / 2.0;
-    let mut y = orb_position.y - CAPTION_HEIGHT - CAPTION_GAP;
-
-    if let Ok(Some(monitor)) = orb.current_monitor() {
-        let monitor_scale = monitor.scale_factor();
-        let monitor_position = monitor.position().to_logical::<f64>(monitor_scale);
-        let monitor_size = monitor.size().to_logical::<f64>(monitor_scale);
-
-        x = x.clamp(
-            monitor_position.x,
-            (monitor_position.x + monitor_size.width - CAPTION_WIDTH).max(monitor_position.x),
-        );
-        if y < monitor_position.y {
-            // No room above (orb at the top edge): drop below the orb.
-            y = orb_position.y + orb_height + CAPTION_GAP;
-        }
-    }
-
-    let _ = caption.set_position(tauri::LogicalPosition::new(x, y));
-}
-
-/// Label-parameterized twin of `destroy_and_wait_unregistered` (which is
-/// hard-wired to the orb label).
-fn destroy_and_wait_unregistered_label(
-    app: &tauri::AppHandle<tauri::Wry>,
-    window: &tauri::WebviewWindow<tauri::Wry>,
-    label: &str,
-) {
-    let _ = window.destroy();
-
-    for _ in 0..25 {
-        if app.get_webview_window(label).is_none() {
-            return;
-        }
-        std::thread::sleep(std::time::Duration::from_millis(20));
-    }
-
-    tracing::warn!(
-        label,
-        "dictation window still registered after destroy; a rebuild with \
-         the same label may fail with a duplicate-label error"
-    );
+    });
 }
 
 fn schedule_position_save(app: &tauri::AppHandle<tauri::Wry>, position: OrbPosition) {

@@ -2,8 +2,8 @@
 //! segments injected into the focused app.
 //!
 //! Deliberately lighter than the meeting capture pipeline
-//! (`crates/listener-core`): mic-only, nothing written to disk, no note or
-//! transcript rows created. Two serving paths, matching how the meeting
+//! (`crates/listener-core`): mic-only, no meeting or persistent audio.
+//! A failed batch may use a temporary WAV. Two serving paths, matching the meeting
 //! listener dispatches (`crates/listener-core/src/actors/listener/adapters.rs`):
 //!
 //! - Whisper/Parakeet-ONNX/Voxtral (Windows/Linux/macOS) and Am (macOS,
@@ -18,6 +18,7 @@
 //!   `owhisper_client::LocalSoniqoLiveClient` instead - the same client the
 //!   meeting listener uses for live Soniqo transcription.
 
+use std::collections::VecDeque;
 use std::sync::Mutex;
 use std::time::Duration;
 
@@ -34,6 +35,7 @@ use crate::events::{
     DictationStateEvent, DictationTranscriptEvent,
 };
 use crate::orb;
+use crate::recovery::{Backup, Target};
 
 /// Matches the whisper server's expected input (`TARGET_SAMPLE_RATE`,
 /// `crates/transcribe-core/src/audio.rs`). `pub(crate)` so the warm-mic holder
@@ -159,7 +161,16 @@ pub async fn start(
     let outbound = tokio_stream::wrappers::ReceiverStream::new(audio_rx);
 
     let connect_started = std::time::Instant::now();
-    match resolve_soniqo_model(&base_url, &model)? {
+    let soniqo = resolve_soniqo_model(&base_url, &model)?;
+    let backup = if mode == DictationOutputMode::Batch {
+        soniqo
+            .map(Target::Apple)
+            .or_else(|| Target::loopback(&base_url, &model))
+            .map(Backup::new)
+    } else {
+        None
+    };
+    match soniqo {
         Some(soniqo_model) => {
             // In-process Swift bridge - no WS handshake, so no connect_policy
             // to configure (see the module doc comment).
@@ -186,6 +197,8 @@ pub async fn start(
                 lease,
                 stop_rx,
                 mode,
+                backup,
+                soniqo.is_some(),
             );
         }
         None => {
@@ -235,6 +248,8 @@ pub async fn start(
                 lease,
                 stop_rx,
                 mode,
+                backup,
+                soniqo.is_some(),
             );
         }
     }
@@ -282,6 +297,8 @@ fn commit_and_run<E: std::fmt::Debug + Send + 'static>(
     lease: SessionLease,
     stop_rx: tokio::sync::oneshot::Receiver<()>,
     mode: DictationOutputMode,
+    backup: Option<Backup>,
+    apple: bool,
 ) {
     emit_state(&app, DictationPhase::Listening, 0.0, mode);
 
@@ -294,6 +311,8 @@ fn commit_and_run<E: std::fmt::Debug + Send + 'static>(
         stop_rx,
         mode,
         lease,
+        backup,
+        apple,
     ));
 }
 
@@ -338,8 +357,15 @@ async fn run_session<E: std::fmt::Debug>(
     mut stop_rx: tokio::sync::oneshot::Receiver<()>,
     mode: DictationOutputMode,
     lease: SessionLease,
+    mut backup: Option<Backup>,
+    apple: bool,
 ) {
-    futures_util::pin_mut!(listen_stream);
+    let mut listen_stream = Box::pin(listen_stream);
+    let mut stream_lost = false;
+    // Keep unsent frames in FIFO order. Batch shares their allocations with
+    // the bounded backup; live typing keeps at most one frame outstanding.
+    let mut pending = VecDeque::new();
+    let mut unfinished_words = false;
 
     let mut finalizing = false;
     let mut failed = false;
@@ -390,12 +416,45 @@ async fn run_session<E: std::fmt::Debug>(
             _ = &mut stop_rx, if !finalizing => {
                 finalizing = true;
                 emit_state(&app, DictationPhase::Processing, 0.0, mode);
-                ws_handle.finalize().await;
+                if stream_lost {
+                    end_reason = "replay_on_stop";
+                    failed = true;
+                    break;
+                }
+                // Finalize in the same FIFO as the audio. The independent
+                // control channel can overtake queued Apple microphone frames.
+                pending.push_back(MixedMessage::Control(ControlMessage::Finalize));
                 finalize_deadline
                     .as_mut()
                     .reset(tokio::time::Instant::now() + FINALIZE_TIMEOUT);
             }
-            frame = mic.next(), if !finalizing => {
+            permit = audio_tx.reserve(), if !stream_lost && !pending.is_empty() => {
+                match permit {
+                    Ok(permit) => {
+                        permit.send(pending.pop_front().unwrap());
+                    }
+                    Err(_) => {
+                        pending.clear();
+                        if backup.is_some() {
+                            if !finalizing {
+                                stream_lost = true;
+                                continue;
+                            }
+                            end_reason = "audio_closed";
+                            failed = true;
+                            break;
+                        }
+                        // A broken write half can still have final responses
+                        // queued on the read half. Give them time to drain.
+                        failed = true;
+                        finalizing = true;
+                        emit_state(&app, DictationPhase::Processing, 0.0, mode);
+                        ws_handle.finalize().await;
+                        finalize_deadline.as_mut().reset(tokio::time::Instant::now() + FINALIZE_TIMEOUT);
+                    }
+                }
+            }
+            frame = mic.next(), if !finalizing && (backup.is_some() || pending.is_empty()) => {
                 match frame {
                     Some(Ok(frame)) => {
                         audio_frames += 1;
@@ -423,27 +482,19 @@ async fn run_session<E: std::fmt::Debug>(
                         }
 
                         let bytes = hypr_audio_utils::f32_to_i16_bytes(samples.iter().copied());
-                        if audio_tx.send(MixedMessage::Audio(bytes)).await.is_err() {
-                            // The audio forward channel to the STT socket closed
-                            // (observed on Windows when the WS write task drops
-                            // mid-session). Do NOT treat this as a hard failure:
-                            // that path set failed=true and broke BEFORE any
-                            // finalize(), which turned the orb red, degraded
-                            // delivery to copy-only, and truncated the transcript
-                            // to whatever streamed so far. Instead, transition to
-                            // finalizing exactly like a user Stop — flush what the
-                            // server already has and deliver via the chosen mode.
-                            tracing::warn!(
-                                audio_frames,
-                                elapsed_ms = session_started.elapsed().as_millis() as u64,
-                                "dictation audio channel closed; finalizing gracefully"
-                            );
-                            finalizing = true;
-                            emit_state(&app, DictationPhase::Processing, 0.0, mode);
-                            ws_handle.finalize().await;
-                            finalize_deadline
-                                .as_mut()
-                                .reset(tokio::time::Instant::now() + FINALIZE_TIMEOUT);
+                        if let Some(recording) = backup.as_mut()
+                            && !recording.push(&bytes)
+                        {
+                            tracing::warn!("dictation replay limit reached");
+                            backup = None;
+                            if stream_lost {
+                                end_reason = "replay_limit";
+                                failed = true;
+                                break;
+                            }
+                        }
+                        if !stream_lost {
+                            pending.push_back(MixedMessage::Audio(bytes));
                         }
                     }
                     Some(Err(error)) => {
@@ -460,29 +511,39 @@ async fn run_session<E: std::fmt::Debug>(
                     }
                 }
             }
-            response = listen_stream.next() => {
+            response = listen_stream.next(), if !stream_lost => {
                 match response {
+                    Some(Ok(StreamResponse::ErrorResponse { .. })) | Some(Err(_)) => {
+                        tracing::warn!(finalizing, "dictation transcription failed");
+                    }
                     Some(Ok(response)) => {
                         listen_msgs += 1;
-                        let from_finalize = handle_response(&app, response, &mut output, &mut transcript);
+                        if finalizing && response.text().is_some_and(|text| !text.trim().is_empty()) {
+                            finalize_deadline.as_mut().reset(tokio::time::Instant::now() + FINALIZE_TIMEOUT);
+                        }
+                        let from_finalize = handle_response(&app, response, &mut output, &mut transcript, &mut unfinished_words);
                         if from_finalize && finalizing {
                             end_reason = "finalized";
                             break;
                         }
+                        continue;
                     }
-                    Some(Err(error)) => {
-                        tracing::error!(?error, "dictation listen stream error");
-                        end_reason = "listen_error";
-                        failed = true;
+                    // Soniqo closes after draining. The websocket protocol
+                    // instead requires an explicit from_finalize marker.
+                    None if apple && finalizing && pending.is_empty() => {
+                        end_reason = "apple_finalized";
                         break;
                     }
-                    None => {
-                        tracing::warn!(finalizing, "dictation listen stream closed");
-                        end_reason = "listen_closed";
-                        failed = !finalizing;
-                        break;
-                    }
+                    None => tracing::warn!(finalizing, "dictation listen stream closed"),
                 }
+                if !finalizing && backup.is_some() {
+                    pending.clear();
+                    stream_lost = true;
+                    continue;
+                }
+                end_reason = "listen_failed";
+                failed = true;
+                break;
             }
             _ = &mut finalize_deadline, if finalizing => {
                 tracing::warn!("dictation finalize timed out waiting for the server flush");
@@ -504,7 +565,23 @@ async fn run_session<E: std::fmt::Debug>(
     }
 
     drop(audio_tx);
+    drop(pending);
     drop(mic);
+    drop(listen_stream);
+    drop(ws_handle);
+
+    if let Some(backup) = backup {
+        if !finalizing {
+            emit_state(&app, DictationPhase::Processing, 0.0, mode);
+        }
+        let complete = backup
+            .finish(&mut transcript, failed || unfinished_words)
+            .await;
+        // A mic failure still captured only part of the speech. Preserve it
+        // in recovery without pasting into an app the user did not choose.
+        failed = !complete || !finalizing;
+    }
+    failed |= transcript.is_empty();
     if let Some(worker) = worker {
         failed |= output.is_none();
         drop(output);
@@ -540,14 +617,12 @@ async fn run_session<E: std::fmt::Debug>(
     // the job (cleanup per settings, batch delivery via `deliver_text`,
     // history entry). Emitted before the final state so listeners see the
     // session end in order: finished -> idle/error.
-    if !transcript.is_empty() {
-        let _ = DictationFinishedEvent {
-            raw_text: transcript,
-            mode,
-            failed,
-        }
-        .emit(&app);
+    let _ = DictationFinishedEvent {
+        raw_text: transcript,
+        mode,
+        failed,
     }
+    .emit(&app);
 
     for phase in terminal_phases(failed) {
         emit_state(&app, *phase, 0.0, mode);
@@ -576,6 +651,7 @@ fn handle_response(
     response: StreamResponse,
     output: &mut Option<std::sync::mpsc::Sender<String>>,
     transcript: &mut String,
+    unfinished_words: &mut bool,
 ) -> bool {
     let StreamResponse::TranscriptResponse {
         is_final,
@@ -588,6 +664,9 @@ fn handle_response(
     let (is_final, from_finalize) = (*is_final, *from_finalize);
 
     let text = response.text().unwrap_or_default().trim();
+    if !text.is_empty() {
+        *unfinished_words = !is_final;
+    }
     if is_final && !text.is_empty() {
         let segment = append_segment(transcript, text);
         if let Some(tx) = output
@@ -596,12 +675,26 @@ fn handle_response(
             tracing::warn!("live dictation output closed");
             *output = None;
         }
-        let _ = DictationTranscriptEvent {
-            text: text.to_owned(),
-        }
-        .emit(app);
+    }
+    if !text.is_empty() {
+        let preview = preview_tail(transcript, if is_final { "" } else { text });
+        let _ = DictationTranscriptEvent { text: preview }.emit_to(app, orb::WINDOW_LABEL);
     }
     from_finalize
+}
+
+// Bound work per update even on long sessions or unsegmented languages.
+fn preview_tail(confirmed: &str, interim: &str) -> String {
+    fn tail(text: &str) -> &str {
+        let start = text.char_indices().rev().nth(95).map_or(0, |(i, _)| i);
+        &text[start..]
+    }
+    if interim.is_empty() {
+        return tail(confirmed).to_owned();
+    }
+    let mut line = tail(confirmed).to_owned();
+    append_segment(&mut line, tail(interim));
+    tail(&line).to_owned()
 }
 
 fn deliver_segments(
@@ -711,6 +804,17 @@ mod tests {
         assert_eq!(
             delivered,
             ["0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 "]
+        );
+    }
+
+    #[test]
+    fn preview_replaces_unconfirmed_words_and_bounds_unicode() {
+        let history = "Schedule a";
+        assert_eq!(super::preview_tail(history, "car"), "Schedule a car");
+        assert_eq!(super::preview_tail(history, "call"), "Schedule a call");
+        assert_eq!(
+            super::preview_tail(&"語".repeat(1000), "文"),
+            format!("{} 文", "語".repeat(94))
         );
     }
 

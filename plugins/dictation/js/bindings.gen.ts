@@ -287,8 +287,8 @@ export type DictationStateEvent = { phase: DictationPhase; amplitude: number;
  */
 mode: DictationOutputMode }
 /**
- * A final transcript segment that was delivered: typed into the focused app
- * (`type` mode) or accumulated for the deliver-on-stop buffer (`batch`).
+ * Rolling preview for the orb. Revisions replace the previous preview;
+ * provisional words never reach history or the cursor.
  */
 export type DictationTranscriptEvent = { text: string }
 /**

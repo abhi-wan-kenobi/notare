@@ -520,6 +520,12 @@ export function DictationOrbHost() {
         sessionStart != null ? Date.now() - sessionStart.startedAt : null;
 
       try {
+        if (!event.rawText.trim()) {
+          sonnerToast.error(
+            t`No transcript was returned. Check your microphone and local model.`,
+          );
+          return;
+        }
         await finalizeDictation(
           {
             rawText: event.rawText,
@@ -851,8 +857,7 @@ export function DictationOrbHost() {
           void dictationCommands.stopDictation();
         }
 
-        // Silent sessions skip the finished event. Their terminal state must
-        // still resume media and release the start timestamp.
+        // Resume media even when the session returned no words.
         if (phase === "idle" || phase === "error") {
           startingRef.current = false;
           sessionStartRef.current = null;

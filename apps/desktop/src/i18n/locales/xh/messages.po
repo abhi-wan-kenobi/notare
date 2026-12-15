@@ -627,6 +627,7 @@ msgid "Case-sensitive"
 msgstr ""
 
 #: src/onboarding/folder-location.tsx
+#: src/settings/dictation/index.tsx
 #: src/settings/general/storage/notes-location.tsx
 msgid "Change"
 msgstr ""
@@ -735,6 +736,10 @@ msgstr ""
 msgid "Cleanup (dictation) model"
 msgstr ""
 
+#: src/settings/dictation/index.tsx
+msgid "Cleanup and translation of finished transcripts."
+msgstr ""
+
 #: src/settings/webhook/index.tsx
 msgid "Clear"
 msgstr ""
@@ -762,6 +767,14 @@ msgstr ""
 
 #: src/calendar/components/outlook/content.tsx
 msgid "Click Register, then copy the <0>Application (client) ID</0> and paste it below."
+msgstr ""
+
+#: src/settings/dictation/index.tsx
+msgid "Click the keys to change your shortcut."
+msgstr ""
+
+#: src/settings/dictation/index.tsx
+msgid "Click the orb or use your shortcut to dictate in any app."
 msgstr ""
 
 #: src/settings/mcp/index.tsx
@@ -792,10 +805,6 @@ msgstr ""
 
 #: src/settings/ai/llm/scoped-models.tsx
 msgid "Cloud providers won't appear here until you pick one as the default model above - an override can't reach the cloud on its own."
-msgstr ""
-
-#: src/settings/dictation/index.tsx
-msgid "Collect and deliver when you stop"
 msgstr ""
 
 #: src/settings/dictation/shortcut-recorder.tsx
@@ -1011,6 +1020,10 @@ msgstr ""
 #. placeholder {0}: clearSecret.error.message
 #: src/settings/webhook/index.tsx
 msgid "Couldn't clear the signing secret: {0}"
+msgstr ""
+
+#: src/settings/dictation/index.tsx
+msgid "Couldn't copy the transcript. It is still in History."
 msgstr ""
 
 #: src/settings/mcp/index.tsx
@@ -1259,6 +1272,14 @@ msgstr ""
 msgid "Deleting..."
 msgstr ""
 
+#: src/settings/dictation/index.tsx
+msgid "Deliver on stop"
+msgstr ""
+
+#: src/settings/dictation/index.tsx
+msgid "Delivery"
+msgstr ""
+
 #: src/templates/template-form.tsx
 msgid "Describe the template purpose..."
 msgstr ""
@@ -1317,12 +1338,7 @@ msgid "Dictation needs a downloaded local model — choose one in Settings."
 msgstr ""
 
 #: src/settings/dictation/index.tsx
-msgid "Dictation needs a local transcription model. Select and download one in the Transcription settings first."
-msgstr ""
-
-#. placeholder {0}: conn?.model
-#: src/settings/dictation/index.tsx
-msgid "Dictation uses your current local transcription model: <0>{0}</0>. Change it in the Transcription settings."
+msgid "Dictation shortcut"
 msgstr ""
 
 #: src/settings/personalization/dictionary-settings.tsx
@@ -1628,6 +1644,10 @@ msgstr ""
 
 #: src/settings/mcp/index.tsx
 msgid "Expose a read-only streamable HTTP MCP server inside Notare on loopback (<0>127.0.0.1</0>) so external AI clients (like Claude Desktop, Cursor, or CLI agents) can query meetings, summaries, notes, transcripts, recipes, and daily notes."
+msgstr ""
+
+#: src/settings/dictation/index.tsx
+msgid "Extra hotkey, caption, media and microphone behavior."
 msgstr ""
 
 #: src/session/components/action-items/index.tsx
@@ -2105,10 +2125,6 @@ msgstr ""
 msgid "Jump to source"
 msgstr ""
 
-#: src/settings/dictation/index.tsx
-msgid "Keep a small always-on-top orb on screen. Click it, or press the shortcut, to start typing what you say into the focused app."
-msgstr ""
-
 #: src/settings/dictation/retention.tsx
 msgid "Keep everything"
 msgstr ""
@@ -2197,6 +2213,10 @@ msgstr ""
 
 #: src/contacts/details.tsx
 msgid "LinkedIn"
+msgstr ""
+
+#: src/dictation/window.tsx
+msgid "Listening"
 msgstr ""
 
 #: src/meeting-float/window.tsx
@@ -2473,6 +2493,7 @@ msgid "Monthly"
 msgstr ""
 
 #: src/session/components/floating/options-menu.tsx
+#: src/settings/dictation/index.tsx
 msgid "More options"
 msgstr ""
 
@@ -2642,6 +2663,10 @@ msgstr ""
 msgid "No legacy JSON or Markdown files remain"
 msgstr ""
 
+#: src/settings/dictation/index.tsx
+msgid "No local transcription model yet. Pick and download one to start dictating."
+msgstr ""
+
 #: src/onboarding/transcription.tsx
 msgid "No local transcription models are available."
 msgstr ""
@@ -2743,6 +2768,10 @@ msgstr ""
 
 #: src/session/components/action-items/index.tsx
 msgid "No transcript to extract from yet."
+msgstr ""
+
+#: src/dictation/host.tsx
+msgid "No transcript was returned. Check your microphone and local model."
 msgstr ""
 
 #: src/settings/dictation/index.tsx
@@ -3046,10 +3075,6 @@ msgstr ""
 msgid "Others"
 msgstr ""
 
-#: src/settings/dictation/index.tsx
-msgid "Output"
-msgstr ""
-
 #: src/main/action-items/index.tsx
 msgid "Overdue"
 msgstr ""
@@ -3113,10 +3138,6 @@ msgstr ""
 
 #: src/settings/sync/index.tsx
 msgid "Paste the fingerprint shown on the other device's Devices settings page."
-msgstr ""
-
-#: src/settings/dictation/index.tsx
-msgid "Paste the transcript into the focused app when you stop. When off it is only copied to the clipboard, so you paste it yourself."
 msgstr ""
 
 #: src/settings/dictation/index.tsx
@@ -3205,12 +3226,12 @@ msgstr ""
 msgid "Preparing transcript..."
 msgstr ""
 
-#: src/settings/dictation/shortcut-recorder.tsx
-msgid "Press shortcut…"
+#: src/settings/dictation/index.tsx
+msgid "Press once to start and again to stop."
 msgstr ""
 
-#: src/settings/dictation/index.tsx
-msgid "Press the shortcut once to start dictating, press it again to stop and deliver."
+#: src/settings/dictation/shortcut-recorder.tsx
+msgid "Press shortcut…"
 msgstr ""
 
 #: src/settings/dictation/shortcut-recorder.tsx
@@ -3219,6 +3240,10 @@ msgstr ""
 
 #: src/settings/sync/index.tsx
 msgid "Preview"
+msgstr ""
+
+#: src/settings/dictation/index.tsx
+msgid "Preview the latest words while you speak. Turn this off when sharing your screen."
 msgstr ""
 
 #: src/session/components/note-input/search/bar.tsx
@@ -3262,6 +3287,7 @@ msgid "Re-transcribe with"
 msgstr ""
 
 #: src/settings/ai/shared/index.tsx
+#: src/settings/dictation/index.tsx
 #: src/shared/dock/index.tsx
 msgid "Ready"
 msgstr ""
@@ -3825,6 +3851,10 @@ msgstr ""
 msgid "Share usage data"
 msgstr "Yabelana ngedatha yosetyenziso"
 
+#: src/settings/dictation/index.tsx
+msgid "Shortcut behavior"
+msgstr ""
+
 #: src/calendar/components/sidebar.tsx
 msgid "Show"
 msgstr ""
@@ -3874,10 +3904,6 @@ msgstr ""
 msgid "Show in file manager"
 msgstr ""
 
-#: src/settings/dictation/index.tsx
-msgid "Show live caption over orb"
-msgstr ""
-
 #: src/settings/general/app-settings.tsx
 msgid "Show Notare in the Dock and app switcher."
 msgstr ""
@@ -3886,16 +3912,16 @@ msgstr ""
 msgid "Show the compact floating control while listening."
 msgstr "Bonisa ulawulo olubambekayo xa umamele."
 
-#: src/settings/dictation/index.tsx
-msgid "Show the last few recognized words in a small caption above the orb while you dictate. It fades out when you pause."
-msgstr ""
-
 #: src/sidebar/timeline/item.tsx
 msgid "Show This Event"
 msgstr ""
 
 #: src/settings/general/app-settings.tsx
 msgid "Show tray icon"
+msgstr ""
+
+#: src/settings/dictation/index.tsx
+msgid "Show words on the orb"
 msgstr ""
 
 #: src/settings/ai/llm/subscription-card.tsx
@@ -4206,6 +4232,10 @@ msgstr ""
 msgid "Text file"
 msgstr ""
 
+#: src/settings/dictation/index.tsx
+msgid "Text processing"
+msgstr ""
+
 #: src/settings/dictation/shortcut-recorder.tsx
 msgid "That key cannot be part of a global shortcut."
 msgstr ""
@@ -4432,6 +4462,10 @@ msgstr ""
 msgid "Tue"
 msgstr ""
 
+#: src/settings/dictation/index.tsx
+msgid "Turn off to copy the text without pasting."
+msgstr ""
+
 #: src/settings/sync/index.tsx
 msgid "Turn on sync on both computers. Show a QR code here and open its pairing link on the other computer, or copy the link and paste it below on that computer. Compare and confirm the code on both screens. Notare doesn't scan QR codes with your webcam."
 msgstr ""
@@ -4648,6 +4682,10 @@ msgstr ""
 
 #: src/onboarding/index.tsx
 msgid "Where your notes and recordings are stored"
+msgstr ""
+
+#: src/settings/dictation/index.tsx
+msgid "With live typing, cleanup and translation apply only to history."
 msgstr ""
 
 #: src/task/tab-content.tsx

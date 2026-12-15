@@ -283,23 +283,18 @@ enum StopReason {
     Finalize,
 }
 
-/// Bounded send into the transcription pipeline. If the pipeline stops draining
-/// (its output consumer wedged on a half-open socket during a network hiccup),
-/// this mpsc backpressures indefinitely and freezes the session loop. Time it out
-/// so the session ends with an error instead of hanging the client forever.
-/// Returns `true` when the send FAILED (channel closed or timed out).
-async fn pipeline_send_failed<T>(tx: &tokio::sync::mpsc::Sender<T>, item: T) -> bool {
-    match tokio::time::timeout(crate::transport::WS_SEND_TIMEOUT, tx.send(item)).await {
-        Ok(Ok(())) => false,
-        Ok(Err(_)) => true,
-        Err(_) => {
-            tracing::warn!(
-                timeout_secs = crate::transport::WS_SEND_TIMEOUT.as_secs(),
-                "audio_pipeline_send_timed_out: transcription pipeline not draining, ending session"
-            );
-            true
+// Only the websocket loop produces audio. Wait for room *inside* select!
+// so stream.next() can keep polling the decoder that drains these queues.
+// Dropping the permit is safe because no other producer can take the slot.
+async fn wait_for_capacity<T>(
+    channels: &[mpsc::Sender<T>],
+) -> Result<(), mpsc::error::SendError<()>> {
+    for tx in channels {
+        if tx.capacity() == 0 {
+            drop(tx.reserve().await?);
         }
     }
+    Ok(())
 }
 
 async fn handle_websocket<E: SttEngine>(
@@ -349,6 +344,7 @@ async fn handle_websocket<E: SttEngine>(
             );
             keepalive.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
 
+            let mut stalled_until = None;
             while !stream_closed {
                 tokio::select! {
                     _ = guard.cancelled() => {
@@ -437,7 +433,24 @@ async fn handle_websocket<E: SttEngine>(
                             }
                         }
                     }
-                    message = ws_receiver.next(), if receiving_input => {
+                    incoming = async {
+                        let deadline = *stalled_until.get_or_insert_with(||
+                            tokio::time::Instant::now() + crate::transport::WS_SEND_TIMEOUT);
+                        if !matches!(tokio::time::timeout_at(deadline, wait_for_capacity(&audio_txs)).await, Ok(Ok(()))) {
+                            return Err(());
+                        }
+                        stalled_until = None;
+                        Ok(ws_receiver.next().await)
+                    }, if receiving_input => {
+                        let Ok(message) = incoming else {
+                            tracing::warn!("audio_pipeline_send_timed_out");
+                            send_ws_best_effort(&mut ws_sender, &StreamResponse::ErrorResponse {
+                                error_code: None,
+                                error_message: "audio pipeline stopped draining".into(),
+                                provider: provider.to_string(),
+                            }).await;
+                            break;
+                        };
                         manager.keep_alive().await;
 
                         let Some(message) = message else {
@@ -469,7 +482,7 @@ async fn handle_websocket<E: SttEngine>(
                                     continue;
                                 }
                                 channel_audio_durations[0] += samples.len() as f64 / TARGET_SAMPLE_RATE as f64;
-                                if pipeline_send_failed(&audio_txs[0], samples).await {
+                                if audio_txs[0].try_send(samples).is_err() {
                                     send_ws_best_effort(
                                         &mut ws_sender,
                                         &StreamResponse::ErrorResponse {
@@ -486,7 +499,7 @@ async fn handle_websocket<E: SttEngine>(
                                 if total_channels >= 2 {
                                     channel_audio_durations[0] += ch0.len() as f64 / TARGET_SAMPLE_RATE as f64;
                                     channel_audio_durations[1] += ch1.len() as f64 / TARGET_SAMPLE_RATE as f64;
-                                    if pipeline_send_failed(&audio_txs[0], ch0).await || pipeline_send_failed(&audio_txs[1], ch1).await {
+                                    if audio_txs[0].try_send(ch0).is_err() || audio_txs[1].try_send(ch1).is_err() {
                                         send_ws_best_effort(
                                             &mut ws_sender,
                                             &StreamResponse::ErrorResponse {
@@ -501,7 +514,7 @@ async fn handle_websocket<E: SttEngine>(
                                 } else {
                                     let mixed = mono_mixdown.mix(&ch0, &ch1);
                                     channel_audio_durations[0] += mixed.len() as f64 / TARGET_SAMPLE_RATE as f64;
-                                    if !mixed.is_empty() && pipeline_send_failed(&audio_txs[0], mixed).await {
+                                    if !mixed.is_empty() && audio_txs[0].try_send(mixed).is_err() {
                                         send_ws_best_effort(
                                             &mut ws_sender,
                                             &StreamResponse::ErrorResponse {
@@ -956,6 +969,96 @@ mod tests {
         TranscribeService::builder()
             .model_path(std::path::PathBuf::from("/nonexistent/mock.bin"))
             .build()
+    }
+
+    #[tokio::test]
+    async fn long_dictation_drains_even_when_decode_falls_behind_the_microphone() {
+        use std::time::Duration;
+        use tokio_tungstenite::tungstenite::Message as Frame;
+
+        struct SlowEngine;
+        struct SlowSession;
+        impl hypr_model_manager::ModelLoader for SlowEngine {
+            type Error = std::convert::Infallible;
+            fn load(_: &std::path::Path) -> Result<Self, Self::Error> {
+                Ok(Self)
+            }
+        }
+        impl SttEngine for SlowEngine {
+            type Session = SlowSession;
+            fn session(&self, _: Vec<hypr_language::Language>) -> Result<SlowSession, EngineError> {
+                Ok(SlowSession)
+            }
+            fn arch() -> &'static str {
+                "slow"
+            }
+        }
+        impl SttEngineSession for SlowSession {
+            fn transcribe(&mut self, samples: &[f32]) -> Result<Vec<EngineSegment>, EngineError> {
+                std::thread::sleep(Duration::from_millis(40));
+                crate::service::mock::MockSession.transcribe(samples)
+            }
+        }
+
+        let service = TranscribeService::<SlowEngine>::builder()
+            .model_path(hypr_data::english_1::AUDIO_PATH.into())
+            .build();
+        let app = axum::Router::new().fallback(move |req: Request<Body>| service.clone().call(req));
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+        let (mut socket, _) = tokio_tungstenite::connect_async(format!(
+            "ws://{addr}/v1/listen?channels=1&sample_rate=16000&chunk_profile=dictation&redemption_time_ms=400"
+        )).await.unwrap();
+
+        // Accelerated real speech: enough to force repeated VAD cuts while
+        // more than eight microphone frames queue during a single decode.
+        let pcm = &hypr_data::english_1::AUDIO[..16_000 * 2 * 75];
+        tokio::time::timeout(Duration::from_secs(12), async {
+            for frame in pcm.chunks(3200) {
+                socket
+                    .send(Frame::Binary(bytes::Bytes::from_static(frame)))
+                    .await
+                    .unwrap();
+            }
+            socket
+                .send(Frame::Text(
+                    serde_json::to_string(&ControlMessage::Finalize)
+                        .unwrap()
+                        .into(),
+                ))
+                .await
+                .unwrap();
+            let mut last_end = 0.0;
+            while let Some(frame) = socket.next().await {
+                let Frame::Text(raw) = frame.unwrap() else {
+                    continue;
+                };
+                match serde_json::from_str::<StreamResponse>(&raw).unwrap() {
+                    StreamResponse::TranscriptResponse {
+                        from_finalize: true,
+                        ..
+                    } => {
+                        assert!(last_end > 65.0, "tail lost at {last_end}s");
+                        return;
+                    }
+                    StreamResponse::TranscriptResponse {
+                        start,
+                        duration,
+                        is_final: true,
+                        ..
+                    } => last_end = start + duration,
+                    StreamResponse::ErrorResponse { error_message, .. } => {
+                        panic!("{error_message}")
+                    }
+                    _ => {}
+                }
+            }
+            panic!("closed before final marker");
+        })
+        .await
+        .expect("audio queue blocked its own decoder");
+        server.abort();
     }
 
     fn ws_upgrade_request(origin: Option<&str>) -> Request<Body> {

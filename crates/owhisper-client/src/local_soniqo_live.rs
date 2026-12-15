@@ -130,7 +130,7 @@ async fn run_single(
         tokio::select! {
             _ = finalize_rx.recv() => {
                 let result = finalize_single(session, model, source, &mut buffer, &mut cursor, &response_tx).await;
-                stop_after_finalize(result).await;
+                finish_single(result, &response_tx).await;
                 return;
             }
             maybe_msg = stream.next() => {
@@ -145,7 +145,7 @@ async fn run_single(
                     }
                     MixedMessage::Control(ControlMessage::CloseStream | ControlMessage::Finalize) => {
                         let result = finalize_single(session, model, source, &mut buffer, &mut cursor, &response_tx).await;
-                        stop_after_finalize(result).await;
+                        finish_single(result, &response_tx).await;
                         return;
                     }
                     MixedMessage::Control(ControlMessage::KeepAlive) => {}
@@ -304,6 +304,20 @@ async fn finalize_dual(
         response_tx,
     )
     .await
+}
+
+// The single-channel client uses EOF as its successful flush marker. An
+// Apple bridge error must not look like a successful (but empty) flush.
+async fn finish_single(
+    result: Result<hypr_transcribe_soniqo::LiveTranscriptionSession, LocalSoniqoLiveError>,
+    tx: &tokio::sync::mpsc::Sender<Result<StreamResponse, LocalSoniqoLiveError>>,
+) {
+    match result {
+        Ok(session) => stop_session(session).await,
+        Err(error) => {
+            let _ = tx.send(Err(error)).await;
+        }
+    }
 }
 
 async fn stop_after_finalize(
@@ -523,6 +537,21 @@ fn echo_score_at_lag(mic: &[f32], speaker: &[f32], lag: isize) -> Option<EchoSco
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    async fn apple_finalize_error_is_not_a_successful_empty_stream() {
+        let (tx, mut rx) = tokio::sync::mpsc::channel(1);
+        finish_single(
+            Err(LocalSoniqoLiveError::Finalize("decode failed".into())),
+            &tx,
+        )
+        .await;
+        drop(tx);
+        assert!(matches!(
+            rx.recv().await,
+            Some(Err(LocalSoniqoLiveError::Finalize(_)))
+        ));
+    }
 
     fn test_signal(len: usize, seed: u32) -> Vec<f32> {
         let mut state = seed;
