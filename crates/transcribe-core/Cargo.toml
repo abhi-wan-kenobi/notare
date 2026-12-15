@@ -25,3 +25,7 @@ rodio = { workspace = true }
 tokio = { workspace = true }
 tower = { workspace = true }
 tracing = { workspace = true }
+
+[dev-dependencies]
+hypr-data = { workspace = true }
+tokio-tungstenite = { workspace = true }

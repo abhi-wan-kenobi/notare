@@ -2,7 +2,12 @@ import { Trans, useLingui } from "@lingui/react/macro";
 import { writeText } from "@tauri-apps/plugin-clipboard-manager";
 import { ask } from "@tauri-apps/plugin-dialog";
 import { platform } from "@tauri-apps/plugin-os";
-import { AlertCircleIcon, ScrollTextIcon, Trash2Icon } from "lucide-react";
+import {
+  AlertCircleIcon,
+  ChevronDownIcon,
+  ScrollTextIcon,
+  Trash2Icon,
+} from "lucide-react";
 import { type ReactNode, useId } from "react";
 
 import type { PermissionStatus } from "@hypr/plugin-permissions";
@@ -36,6 +41,11 @@ import { useSTTConnection } from "~/stt/useSTTConnection";
  * speech into whichever app has keyboard focus. Runs on every platform since
  * #31 - macOS reaches parity through this same webview orb instead of its
  * unfinished native panel.
+ *
+ * The surface leads with the handful of decisions that matter day to day
+ * (orb, model, shortcut, press behavior, delivery) and parks the long tail
+ * (extra hotkey, caption, media, warm mic, cleanup, translation, history)
+ * behind disclosures so it stays scannable on a phone-sized window.
  */
 export function SettingsDictation() {
   const { t } = useLingui();
@@ -43,8 +53,7 @@ export function SettingsDictation() {
     dictation_enabled,
     dictation_shortcut,
     // Global shortcut that re-pastes the most recent dictation at the cursor
-    // without dictating again; "" = disabled. Schema key + Rust registration
-    // land alongside this row (owned by the paste-last hotkey lane).
+    // without dictating again; "" = disabled.
     dictation_paste_last_shortcut,
     dictation_output_mode,
     dictation_paste_at_cursor,
@@ -52,9 +61,6 @@ export function SettingsDictation() {
     dictation_caption,
     dictation_translation_enabled,
     dictation_translation_target,
-    // Owned by the concurrent PTT / media-auto-pause lane (schema keys land
-    // in `settings/schema.ts` there) - bound here by name for the polish-pack
-    // rows below (activation mode, pause-media, history retention).
     dictation_activation_mode,
     dictation_pause_media,
     dictation_history_retention,
@@ -94,6 +100,8 @@ export function SettingsDictation() {
   const setHistoryRetention = useSetSettingValue("dictation_history_retention");
   const setWarmMic = useSetSettingValue("dictation_warm_mic");
 
+  const openNew = useTabs((state) => state.openNew);
+
   const outputMode = normalizeOutputMode(dictation_output_mode);
   const cleanupMode = normalizeCleanupMode(dictation_cleanup);
   const activationMode = normalizeActivationMode(dictation_activation_mode);
@@ -114,221 +122,215 @@ export function SettingsDictation() {
   const accessibility = usePermission("accessibility");
 
   return (
-    <div className="flex flex-col gap-8">
+    <div className="flex flex-col gap-6">
       <SettingsPageTitle title={<Trans>Dictation</Trans>} />
 
-      <section>
-        <div className="flex flex-col gap-4">
-          <SettingRow
-            title={<Trans>Show dictation orb</Trans>}
-            description={
-              <Trans>
-                Keep a small always-on-top orb on screen. Click it, or press the
-                shortcut, to start typing what you say into the focused app.
-              </Trans>
-            }
-            checked={dictation_enabled}
-            onChange={setEnabled}
+      <section className="flex flex-col gap-5">
+        <SettingRow
+          title={<Trans>Show dictation orb</Trans>}
+          description={
+            <Trans>
+              Click the orb or use your shortcut to dictate in any app.
+            </Trans>
+          }
+          checked={dictation_enabled}
+          onChange={setEnabled}
+        />
+        {isMacos && dictation_enabled ? (
+          <MacosAccessibilityHint
+            status={accessibility.status}
+            isPending={accessibility.isPending}
+            onRequest={accessibility.request}
+            onOpen={accessibility.open}
           />
-          {isMacos && dictation_enabled ? (
-            <MacosAccessibilityHint
-              status={accessibility.status}
-              isPending={accessibility.isPending}
-              onRequest={accessibility.request}
-              onOpen={accessibility.open}
-            />
-          ) : null}
-          <ShortcutRecorderRow
-            value={dictation_shortcut}
-            defaultValue={SETTING_DEFINITIONS.dictation_shortcut.default}
-            onCommit={setShortcut}
-            conflictValue={dictation_paste_last_shortcut || undefined}
-            conflictMessage={t`This combination is already used by the paste-last-dictation shortcut below.`}
-          />
+        ) : null}
+        <DictationModelRow
+          modelReady={modelReady}
+          model={conn?.model}
+          onOpenSettings={() =>
+            openNew({
+              type: "settings",
+              state: { tab: "ai", section: "transcription" },
+            })
+          }
+        />
+        <ShortcutRecorderRow
+          title={<Trans>Dictation shortcut</Trans>}
+          description={<Trans>Click the keys to change your shortcut.</Trans>}
+          value={dictation_shortcut}
+          defaultValue={SETTING_DEFINITIONS.dictation_shortcut.default}
+          onCommit={setShortcut}
+          conflictValue={dictation_paste_last_shortcut || undefined}
+          conflictMessage={t`This combination is already used by the paste-last-dictation shortcut below.`}
+        />
+        <div className="grid gap-4 sm:grid-cols-2">
           <ActivationModeGroup
             value={activationMode}
             onChange={setActivationMode}
           />
-          <ShortcutRecorderRow
-            title={<Trans>Paste last dictation</Trans>}
-            description={
-              <Trans>
-                Global shortcut that re-pastes your most recent dictation at the
-                cursor, without dictating again. Click the combo, then press the
-                keys you want, or leave it unset to disable.
-              </Trans>
-            }
-            value={dictation_paste_last_shortcut}
-            defaultValue={
-              SETTING_DEFINITIONS.dictation_paste_last_shortcut.default
-            }
-            onCommit={setPasteLastShortcut}
-            conflictValue={dictation_shortcut || undefined}
-            conflictMessage={t`This combination is already used by the dictation toggle shortcut above.`}
-          />
-          <SettingRow
-            title={<Trans>Show live caption over orb</Trans>}
-            description={
-              <Trans>
-                Show the last few recognized words in a small caption above the
-                orb while you dictate. It fades out when you pause.
-              </Trans>
-            }
-            checked={dictation_caption}
-            onChange={setCaption}
-          />
-          <SettingRow
-            title={<Trans>Pause media while dictating</Trans>}
-            description={
-              <Trans>Pause music while dictating, resume after.</Trans>
-            }
-            checked={dictation_pause_media}
-            onChange={setPauseMedia}
-          />
-          <WarmMicRow checked={dictation_warm_mic} onChange={setWarmMic} />
-        </div>
-      </section>
-
-      <section>
-        <h2 className="mb-4 font-sans text-lg font-semibold">
-          <Trans>Output</Trans>
-        </h2>
-        <div className="flex flex-col gap-4">
           <OutputModeGroup value={outputMode} onChange={setOutputMode} />
-          {dictation_enabled &&
-          modelReady &&
-          (outputMode === "type" || dictation_paste_at_cursor) ? (
-            <label className="flex flex-col gap-2 text-sm font-medium">
-              <Trans>Try dictation</Trans>
-              <textarea
-                rows={3}
-                spellCheck={false}
-                autoComplete="off"
-                placeholder={t`Click here, then use the dictation shortcut or orb.`}
-                className="border-border bg-background focus-visible:ring-ring w-full resize-y rounded-lg border p-3 font-normal focus-visible:ring-2"
-              />
-            </label>
-          ) : null}
-          {outputMode === "batch" ? (
-            <SettingRow
-              title={<Trans>Paste at cursor</Trans>}
-              description={
-                <Trans>
-                  Paste the transcript into the focused app when you stop. When
-                  off it is only copied to the clipboard, so you paste it
-                  yourself.
-                </Trans>
-              }
-              checked={dictation_paste_at_cursor}
-              onChange={setPasteAtCursor}
-            />
-          ) : null}
         </div>
-      </section>
-
-      <section>
-        <h2 className="mb-4 font-sans text-lg font-semibold">
-          <Trans>Cleanup</Trans>
-        </h2>
-        <div className="flex flex-col gap-4">
-          <CleanupGroup value={cleanupMode} onChange={setCleanup} />
-          <TranslationSettings
-            enabled={dictation_translation_enabled}
-            target={dictation_translation_target}
-            modelAvailable={translationModelAvailable}
-            onToggle={setTranslationEnabled}
-            onTargetChange={setTranslationTarget}
+        {outputMode === "batch" ? (
+          <SettingRow
+            title={<Trans>Paste at cursor</Trans>}
+            description={
+              <Trans>Turn off to copy the text without pasting.</Trans>
+            }
+            checked={dictation_paste_at_cursor}
+            onChange={setPasteAtCursor}
           />
-        </div>
+        ) : null}
+        {dictation_enabled &&
+        modelReady &&
+        (outputMode === "type" || dictation_paste_at_cursor) ? (
+          <label className="flex flex-col gap-2 text-sm font-medium">
+            <Trans>Try dictation</Trans>
+            <textarea
+              rows={3}
+              spellCheck={false}
+              autoComplete="off"
+              placeholder={t`Click here, then use the dictation shortcut or orb.`}
+              className="border-border bg-background focus-visible:ring-ring w-full resize-y rounded-lg border p-3 font-normal focus-visible:ring-2"
+            />
+          </label>
+        ) : null}
       </section>
 
-      <DictationHistorySection
-        retention={dictation_history_retention}
-        onRetentionChange={setHistoryRetention}
-      />
+      <MoreOptionsSection>
+        <ShortcutRecorderRow
+          title={<Trans>Paste last dictation</Trans>}
+          description={
+            <Trans>
+              Global shortcut that re-pastes your most recent dictation at the
+              cursor, without dictating again. Click the combo, then press the
+              keys you want, or leave it unset to disable.
+            </Trans>
+          }
+          value={dictation_paste_last_shortcut}
+          defaultValue={
+            SETTING_DEFINITIONS.dictation_paste_last_shortcut.default
+          }
+          onCommit={setPasteLastShortcut}
+          conflictValue={dictation_shortcut || undefined}
+          conflictMessage={t`This combination is already used by the dictation toggle shortcut above.`}
+        />
+        <SettingRow
+          title={<Trans>Show words on the orb</Trans>}
+          description={
+            <Trans>
+              Preview the latest words while you speak. Turn this off when
+              sharing your screen.
+            </Trans>
+          }
+          checked={dictation_caption}
+          onChange={setCaption}
+        />
+        <SettingRow
+          title={<Trans>Pause media while dictating</Trans>}
+          description={
+            <Trans>Pause music while dictating, resume after.</Trans>
+          }
+          checked={dictation_pause_media}
+          onChange={setPauseMedia}
+        />
+        <WarmMicRow checked={dictation_warm_mic} onChange={setWarmMic} />
+      </MoreOptionsSection>
 
-      <section>
-        <h2 className="mb-4 font-sans text-lg font-semibold">
-          <Trans>Model</Trans>
-        </h2>
-        <p className="text-muted-foreground text-xs">
-          {modelReady ? (
-            <Trans>
-              Dictation uses your current local transcription model:{" "}
-              <span className="text-foreground font-medium">{conn?.model}</span>
-              . Change it in the Transcription settings.
-            </Trans>
-          ) : (
-            <Trans>
-              Dictation needs a local transcription model. Select and download
-              one in the Transcription settings first.
-            </Trans>
-          )}
-        </p>
-      </section>
+      <TextProcessingSection outputMode={outputMode}>
+        <CleanupGroup value={cleanupMode} onChange={setCleanup} />
+        <TranslationSettings
+          enabled={dictation_translation_enabled}
+          target={dictation_translation_target}
+          modelAvailable={translationModelAvailable}
+          onToggle={setTranslationEnabled}
+          onTargetChange={setTranslationTarget}
+        />
+      </TextProcessingSection>
+
+      <DictationDisclosure title={<Trans>History</Trans>}>
+        <DictationHistorySection
+          showHeading={false}
+          retention={dictation_history_retention}
+          onRetentionChange={setHistoryRetention}
+        />
+      </DictationDisclosure>
     </div>
   );
 }
 
-function RadioCardGroup<T extends string>({
+/**
+ * Compact segmented radio group: at most two or three short choices laid out
+ * side by side (stacked on a phone). The selected choice's explanation shows
+ * underneath so the group stays self-documenting without a wall of cards.
+ * Native radios keep the usual arrow-key/roving semantics for free.
+ */
+function CompactRadioGroup<T extends string>({
+  label,
   value,
   onChange,
   options,
 }: {
+  label: ReactNode;
   value: T;
   onChange: (next: T) => void;
   options: readonly {
     value: T;
     title: ReactNode;
     description: ReactNode;
-    preview?: ReactNode;
   }[];
 }) {
   const groupName = useId();
+  const labelId = useId();
+  const selected = options.find((option) => option.value === value);
 
   return (
-    <div role="radiogroup" className="flex flex-col gap-2">
-      {options.map((option) => (
-        <label
-          key={option.value}
-          className={cn([
-            "flex cursor-pointer items-start gap-3 rounded-lg border p-3",
-            "transition-colors duration-(--motion-duration-state)",
-            value === option.value
-              ? "border-primary/60 bg-accent/40"
-              : "border-border hover:bg-accent/20",
-          ])}
-        >
-          <input
-            type="radio"
-            name={groupName}
-            value={option.value}
-            checked={value === option.value}
-            onChange={() => onChange(option.value)}
-            className="accent-primary mt-0.5 shrink-0"
-          />
-          <span className="flex flex-1 flex-col gap-1">
-            <span className="text-sm font-medium">{option.title}</span>
-            <span className="text-muted-foreground text-xs">
-              {option.description}
-            </span>
-          </span>
-          {option.preview ? (
-            <span className="shrink-0 self-center" aria-hidden>
-              {option.preview}
-            </span>
-          ) : null}
-        </label>
-      ))}
+    <div className="flex min-w-0 flex-col gap-1.5">
+      <span id={labelId} className="text-sm font-medium">
+        {label}
+      </span>
+      <div
+        role="radiogroup"
+        aria-labelledby={labelId}
+        className="border-border bg-muted/40 focus-within:ring-ring flex gap-1 rounded-lg border p-1 focus-within:ring-1"
+      >
+        {options.map((option) => {
+          const isSelected = value === option.value;
+          return (
+            <label
+              key={option.value}
+              className={cn([
+                "flex min-w-0 flex-1 cursor-pointer items-center justify-center rounded-md px-2 py-1.5",
+                "text-center text-xs font-medium",
+                "transition-colors duration-(--motion-duration-state)",
+                isSelected
+                  ? "bg-background text-foreground shadow-sm"
+                  : "text-muted-foreground hover:text-foreground",
+              ])}
+            >
+              <input
+                type="radio"
+                name={groupName}
+                value={option.value}
+                checked={isSelected}
+                onChange={() => onChange(option.value)}
+                className="sr-only"
+              />
+              <span className="truncate">{option.title}</span>
+            </label>
+          );
+        })}
+      </div>
+      {selected ? (
+        <p className="text-muted-foreground text-xs">{selected.description}</p>
+      ) : null}
     </div>
   );
 }
 
 /**
- * `dictation_activation_mode` values (schema owned by the concurrent PTT
- * lane): "toggle" = press the shortcut once to start, again to stop;
- * "push_to_talk" = hold the shortcut down to talk, release to stop and
- * deliver.
+ * `dictation_activation_mode` values: "toggle" = press the shortcut once to
+ * start, again to stop; "push_to_talk" = hold the shortcut down to talk,
+ * release to stop and deliver.
  */
 const ACTIVATION_MODES = ["toggle", "push_to_talk"] as const;
 type DictationActivationMode = (typeof ACTIVATION_MODES)[number];
@@ -350,19 +352,15 @@ export function ActivationModeGroup({
   onChange: (next: string) => void;
 }) {
   return (
-    <RadioCardGroup
+    <CompactRadioGroup
+      label={<Trans>Shortcut behavior</Trans>}
       value={value}
       onChange={onChange}
       options={[
         {
           value: "toggle",
           title: <Trans>Toggle press</Trans>,
-          description: (
-            <Trans>
-              Press the shortcut once to start dictating, press it again to stop
-              and deliver.
-            </Trans>
-          ),
+          description: <Trans>Press once to start and again to stop.</Trans>,
         },
         {
           value: "push_to_talk",
@@ -391,7 +389,8 @@ export function OutputModeGroup({
   onChange: (next: string) => void;
 }) {
   return (
-    <RadioCardGroup
+    <CompactRadioGroup
+      label={<Trans>Delivery</Trans>}
       value={value}
       onChange={onChange}
       options={[
@@ -407,7 +406,7 @@ export function OutputModeGroup({
         },
         {
           value: "batch",
-          title: <Trans>Collect and deliver when you stop</Trans>,
+          title: <Trans>Deliver on stop</Trans>,
           description: (
             <Trans>
               Nothing is typed while you talk; stopping cleans up the transcript
@@ -429,7 +428,8 @@ export function CleanupGroup({
   onChange: (next: string) => void;
 }) {
   return (
-    <RadioCardGroup
+    <CompactRadioGroup
+      label={<Trans>Cleanup</Trans>}
       value={value}
       onChange={onChange}
       options={[
@@ -467,6 +467,140 @@ export function CleanupGroup({
 }
 
 /**
+ * A native `<details>` disclosure styled as a card. Used for the secondary
+ * groups so the panel opens with only the primary controls visible. The
+ * summary is focusable and toggles with Enter/Space as usual.
+ */
+export function DictationDisclosure({
+  title,
+  description,
+  children,
+}: {
+  title: ReactNode;
+  description?: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <details className="group border-border/60 bg-card/40 rounded-xl border px-4">
+      <summary className="flex cursor-pointer list-none items-center justify-between gap-3 py-3 [&::-webkit-details-marker]:hidden">
+        <span className="min-w-0">
+          <span className="block text-sm font-medium">{title}</span>
+          {description ? (
+            <span className="text-muted-foreground mt-0.5 block text-xs">
+              {description}
+            </span>
+          ) : null}
+        </span>
+        <ChevronDownIcon
+          className="text-muted-foreground size-4 shrink-0 transition-transform duration-200 group-open:rotate-180"
+          aria-hidden
+        />
+      </summary>
+      <div className="flex flex-col gap-4 pb-4">{children}</div>
+    </details>
+  );
+}
+
+/** Secondary switches that most people only touch once. */
+export function MoreOptionsSection({ children }: { children: ReactNode }) {
+  return (
+    <DictationDisclosure
+      title={<Trans>More options</Trans>}
+      description={
+        <Trans>Extra hotkey, caption, media and microphone behavior.</Trans>
+      }
+    >
+      {children}
+    </DictationDisclosure>
+  );
+}
+
+/**
+ * Cleanup + translation, tucked into one disclosure. In type mode the words
+ * are already typed raw while speaking, so cleanup/translation only shape the
+ * saved history entry - said explicitly here instead of leaving users to
+ * wonder why the setting did not touch what they just typed.
+ */
+export function TextProcessingSection({
+  outputMode,
+  children,
+}: {
+  outputMode: "type" | "batch";
+  children: ReactNode;
+}) {
+  return (
+    <DictationDisclosure
+      title={<Trans>Text processing</Trans>}
+      description={
+        <Trans>Cleanup and translation of finished transcripts.</Trans>
+      }
+    >
+      <div className="flex flex-col gap-4">
+        {outputMode === "type" ? (
+          <p className="text-muted-foreground text-xs">
+            <Trans>
+              With live typing, cleanup and translation apply only to history.
+            </Trans>
+          </p>
+        ) : null}
+        {children}
+      </div>
+    </DictationDisclosure>
+  );
+}
+
+/**
+ * Which local model dictation listens with, at a glance, with a way to go
+ * change it. Readiness matters before the orb is switched on: without a
+ * downloaded model the shortcut starts nothing.
+ */
+export function DictationModelRow({
+  modelReady,
+  model,
+  onOpenSettings,
+}: {
+  modelReady: boolean;
+  model: string | undefined;
+  onOpenSettings: () => void;
+}) {
+  return (
+    <div className="border-border/60 bg-muted/30 flex items-center justify-between gap-3 rounded-lg border p-3">
+      <div className="flex min-w-0 items-center gap-2.5">
+        <span
+          aria-hidden
+          className={cn(
+            "size-2 shrink-0 rounded-full",
+            modelReady ? "bg-emerald-500" : "bg-amber-500",
+          )}
+        />
+        <div className="min-w-0">
+          <div className="text-sm font-medium">
+            <Trans>Model</Trans>
+          </div>
+          <p className="text-muted-foreground text-xs break-words">
+            {modelReady ? (
+              model ? (
+                model
+              ) : (
+                <Trans>Ready</Trans>
+              )
+            ) : (
+              <Trans>
+                No local transcription model yet. Pick and download one to start
+                dictating.
+              </Trans>
+            )}
+          </p>
+        </div>
+      </div>
+      <Button variant="outline" size="sm" onClick={onOpenSettings}>
+        <Trans>Change</Trans>
+      </Button>
+    </div>
+  );
+}
+
+/**
  * Dictation history - the "in-app clipboard". Click an entry to copy it
  * again; entries are capped at 50 and pruned automatically (both by the
  * rolling count cap and, per `retention`, by age - see
@@ -475,9 +609,12 @@ export function CleanupGroup({
 export function DictationHistorySection({
   retention,
   onRetentionChange,
+  showHeading = true,
 }: {
   retention: string;
   onRetentionChange: (next: string) => void;
+  /** The parent disclosure already renders a "History" summary. */
+  showHeading?: boolean;
 }) {
   const { t } = useLingui();
   const entries = useDictationHistory();
@@ -488,7 +625,14 @@ export function DictationHistorySection({
       await writeText(entry.text);
     } catch {
       // Fall back to the browser clipboard when the plugin is unavailable.
-      await navigator.clipboard.writeText(entry.text);
+      try {
+        await navigator.clipboard.writeText(entry.text);
+      } catch {
+        sonnerToast.error(
+          t`Couldn't copy the transcript. It is still in History.`,
+        );
+        return;
+      }
     }
     sonnerToast.success(t`Copied to clipboard`);
   };
@@ -515,11 +659,18 @@ export function DictationHistorySection({
   };
 
   return (
-    <section>
-      <div className="mb-4 flex items-center justify-between gap-4">
-        <h2 className="font-sans text-lg font-semibold">
-          <Trans>History</Trans>
-        </h2>
+    <section className="flex flex-col gap-3">
+      <div
+        className={cn(
+          "flex items-center gap-4",
+          showHeading ? "justify-between" : "justify-end",
+        )}
+      >
+        {showHeading ? (
+          <h2 className="font-sans text-lg font-semibold">
+            <Trans>History</Trans>
+          </h2>
+        ) : null}
         <div className="flex items-center gap-1">
           {entries.length > 0 ? (
             <Button
@@ -540,9 +691,7 @@ export function DictationHistorySection({
           </Button>
         </div>
       </div>
-      <div className="mb-4">
-        <HistoryRetentionRow value={retention} onChange={onRetentionChange} />
-      </div>
+      <HistoryRetentionRow value={retention} onChange={onRetentionChange} />
       <DictationHistoryList
         entries={entries}
         onCopy={(entry) => void handleCopy(entry)}

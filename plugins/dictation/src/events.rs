@@ -96,8 +96,8 @@ pub struct DictationOrbClicked {}
 #[serde(rename_all = "camelCase")]
 pub struct DictationOrbHideRequested {}
 
-/// A final transcript segment that was delivered: typed into the focused app
-/// (`type` mode) or accumulated for the deliver-on-stop buffer (`batch`).
+/// Rolling preview for the orb. Revisions replace the previous preview;
+/// provisional words never reach history or the cursor.
 #[derive(Debug, Clone, Serialize, Deserialize, specta::Type, tauri_specta::Event)]
 #[serde(rename_all = "camelCase")]
 pub struct DictationTranscriptEvent {
