@@ -304,10 +304,18 @@ impl AppWindow {
         if let Some(window) = self.get(app) {
             return Ok(window);
         }
-        use tauri_plugin_window_state::{StateFlags, WindowExt};
+        // No `restore_state` here: on Linux it never returns for a window
+        // that has not been mapped yet, which left dictation-only startup
+        // without its webview. The window keeps its default size.
         let window = self.build_window(app)?;
-        let _ = window.restore_state(StateFlags::SIZE);
         self.position_new_window(app, &window)?;
+        // On Linux the hidden builder flag does not hold once the webview
+        // loads, so the window would pop up. Map and hide it explicitly.
+        #[cfg(target_os = "linux")]
+        {
+            window.show()?;
+            window.hide()?;
+        }
         Ok(window)
     }
 

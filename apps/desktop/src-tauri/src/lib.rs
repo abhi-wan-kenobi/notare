@@ -382,11 +382,13 @@ pub async fn main() {
                     start_hidden = false;
                 }
             }
+            tracing::info!(dictation_only, start_hidden, "main_window_startup");
             let result = if start_hidden {
                 AppWindow::Main.create_hidden(&app_handle).map(|_| ())
             } else {
                 AppWindow::Main.show_async(&app_handle).await.map(|_| ())
             };
+            tracing::info!(ok = result.is_ok(), "main_window_startup_done");
             // A dock reopen or second launch during startup may have built
             // the window first; that is not a startup failure.
             if let Err(error) = result
