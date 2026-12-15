@@ -21,6 +21,14 @@ export const SETTING_DEFINITIONS = {
     path: ["general", "floating_bar_enabled"],
     default: true as boolean,
   },
+  // "full" (meetings, notes, calendar and dictation) or "dictation" (only the
+  // orb and its page; meeting services stay off and the app starts in the
+  // tray). Read at launch by `app_mode_setting` in src-tauri/src/lib.rs.
+  app_mode: {
+    type: "string",
+    path: ["general", "app_mode"],
+    default: "full" as string,
+  },
   dictation_enabled: {
     type: "boolean",
     path: ["general", "dictation_enabled"],

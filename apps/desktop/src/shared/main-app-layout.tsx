@@ -12,6 +12,7 @@ import { useNewNote } from "./useNewNote";
 import { AuthProvider } from "~/auth";
 import { BillingProvider } from "~/auth/billing";
 import { DevtoolsFloatingPanelHost } from "~/devtools-panel/host";
+import { AppModeTrayBridge } from "~/dictation-only/tray-bridge";
 import { DictationOrbHost } from "~/dictation/host";
 import { UndoDeleteToast } from "~/sidebar/toast/undo-delete-toast";
 import {
@@ -44,6 +45,7 @@ function MainAppContent() {
       <UndoDeleteToast />
       <DevtoolsFloatingPanelHost />
       {isMainWindow ? <DictationOrbHost /> : null}
+      {isMainWindow ? <AppModeTrayBridge /> : null}
     </>
   );
 }

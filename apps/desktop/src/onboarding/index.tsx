@@ -11,17 +11,19 @@ import { cn } from "@hypr/utils";
 
 import { CalendarSection } from "./calendar";
 import {
-  getInitialStep,
   getNextStep,
   getPrevStep,
   getStepStatus,
+  type OnboardingStep,
 } from "./config";
 import { FinalDescription, FinalSection, finishOnboarding } from "./final";
 import { FolderLocationSection } from "./folder-location";
+import { ModeSection } from "./mode";
 import { PermissionsSection } from "./permissions";
 import { OnboardingSection } from "./shared";
 import { TranscriptionSection } from "./transcription";
 
+import { useAppMode } from "~/dictation-only/app-mode";
 import { StandaloneWindowShell } from "~/shared/window-shell";
 import { type Tab, useTabs } from "~/store/zustand/tabs";
 
@@ -33,8 +35,10 @@ export function TabContentOnboarding({
   const openCurrent = useTabs((state) => state.openCurrent);
 
   const handleFinish = useCallback(
-    (sessionId: string) => {
-      openCurrent({ type: "sessions", id: sessionId });
+    (sessionId: string | null) => {
+      openCurrent(
+        sessionId ? { type: "sessions", id: sessionId } : { type: "empty" },
+      );
     },
     [openCurrent],
   );
@@ -45,7 +49,7 @@ export function TabContentOnboarding({
 function OnboardingScreen({
   onFinish,
 }: {
-  onFinish: (sessionId: string) => void;
+  onFinish: (sessionId: string | null) => void;
 }) {
   return (
     <OnboardingScreenContent
@@ -59,7 +63,7 @@ function OnboardingScreen({
 export function StandaloneOnboardingScreen({
   onFinish,
 }: {
-  onFinish: (sessionId: string) => void;
+  onFinish: (sessionId: string | null) => void;
 }) {
   return (
     <StandaloneWindowShell>
@@ -77,25 +81,27 @@ function OnboardingScreenContent({
   headerClassName,
   headerDragRegion = false,
 }: {
-  onFinish: (sessionId: string) => void;
+  onFinish: (sessionId: string | null) => void;
   headerClassName: string;
   headerDragRegion?: boolean;
 }) {
   const queryClient = useQueryClient();
   const [isMuted, setIsMuted] = useState(false);
-  const [currentStep, setCurrentStep] = useState(getInitialStep);
+  const [currentStep, setCurrentStep] = useState<OnboardingStep>("mode");
+  const mode = useAppMode();
+  const dictationOnly = mode === "dictation";
   const onboardingVideoRef = useRef<HTMLVideoElement>(null);
   const currentPlatform = platform();
 
   const goNext = useCallback(() => {
-    const next = getNextStep(currentStep);
+    const next = getNextStep(currentStep, mode);
     if (next) setCurrentStep(next);
-  }, [currentStep]);
+  }, [currentStep, mode]);
 
   const goBack = useCallback(() => {
-    const prev = getPrevStep(currentStep);
+    const prev = getPrevStep(currentStep, mode);
     if (prev) setCurrentStep(prev);
-  }, [currentStep]);
+  }, [currentStep, mode]);
 
   useEffect(() => {
     void analyticsCommands.event({
@@ -126,7 +132,7 @@ function OnboardingScreenContent({
   }, []);
 
   const handleFinish = useCallback(
-    (sessionId: string) => {
+    (sessionId: string | null) => {
       void queryClient.invalidateQueries({ queryKey: ["onboarding-needed"] });
       onFinish(sessionId);
     },
@@ -200,20 +206,49 @@ function OnboardingScreenContent({
       <div className="scroll-fade-y relative z-10 flex-1 overflow-y-auto">
         <div className="flex flex-col gap-4 px-12 pb-16">
           <OnboardingSection
-            title={<Trans>Start with permissions</Trans>}
-            completedTitle={<Trans>Permissions granted</Trans>}
-            description={
-              <Trans>
-                Notare needs access to your microphone and system audio to
-                record and transcribe your meetings
-              </Trans>
+            title={<Trans>How will you use Notare?</Trans>}
+            completedTitle={
+              dictationOnly ? (
+                <Trans>Dictation only</Trans>
+              ) : (
+                <Trans>Meetings and dictation</Trans>
+              )
             }
-            status={getStepStatus("permissions", currentStep)}
+            description={<Trans>You can switch any time later.</Trans>}
+            status={getStepStatus("mode", currentStep, mode)}
             skippable={false}
             onBack={goBack}
             onNext={goNext}
           >
-            <PermissionsSection onContinue={goNext} />
+            <ModeSection value={mode} onContinue={goNext} />
+          </OnboardingSection>
+
+          <OnboardingSection
+            title={<Trans>Start with permissions</Trans>}
+            completedTitle={<Trans>Permissions granted</Trans>}
+            description={
+              dictationOnly ? (
+                <Trans>
+                  Notare needs your microphone to hear you and Accessibility
+                  access to type at your cursor
+                </Trans>
+              ) : (
+                <Trans>
+                  Notare needs access to your microphone and system audio to
+                  record and transcribe your meetings
+                </Trans>
+              )
+            }
+            status={getStepStatus("permissions", currentStep, mode)}
+            skippable={false}
+            onBack={goBack}
+            onNext={goNext}
+          >
+            <PermissionsSection
+              key={mode}
+              dictationOnly={dictationOnly}
+              onContinue={goNext}
+            />
           </OnboardingSection>
 
           <OnboardingSection
@@ -224,7 +259,7 @@ function OnboardingScreenContent({
               </Trans>
             }
             completedTitle={<Trans>Calendar connected</Trans>}
-            status={getStepStatus("calendar", currentStep)}
+            status={getStepStatus("calendar", currentStep, mode)}
             onBack={goBack}
             onNext={goNext}
           >
@@ -240,7 +275,7 @@ function OnboardingScreenContent({
               </Trans>
             }
             completedTitle={<Trans>Transcription model configured</Trans>}
-            status={getStepStatus("transcription", currentStep)}
+            status={getStepStatus("transcription", currentStep, mode)}
             onBack={goBack}
             onNext={goNext}
           >
@@ -253,7 +288,7 @@ function OnboardingScreenContent({
               <Trans>Where your notes and recordings are stored</Trans>
             }
             completedTitle={<Trans>Storage configured</Trans>}
-            status={getStepStatus("folder-location", currentStep)}
+            status={getStepStatus("folder-location", currentStep, mode)}
             onBack={goBack}
             onNext={goNext}
           >
@@ -263,12 +298,12 @@ function OnboardingScreenContent({
           <OnboardingSection
             title={<Trans>Ready to go</Trans>}
             description={<FinalDescription />}
-            status={getStepStatus("final", currentStep)}
+            status={getStepStatus("final", currentStep, mode)}
             skippable={false}
             onBack={goBack}
-            onNext={() => void finishOnboarding(handleFinish)}
+            onNext={() => void finishOnboarding(handleFinish, mode)}
           >
-            <FinalSection onContinue={handleFinish} />
+            <FinalSection onContinue={handleFinish} mode={mode} />
           </OnboardingSection>
         </div>
       </div>

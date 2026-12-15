@@ -468,6 +468,9 @@ function applySettingSideEffects(values: SettingValues): void {
       .setTrayIconVisible(values.show_tray_icon)
       .catch(console.error);
   }
+  if (values.app_mode !== undefined) {
+    void syncTrayAppMode(values.app_mode).catch(console.error);
+  }
   if (
     values.current_stt_provider !== undefined ||
     values.current_stt_model !== undefined
@@ -489,6 +492,17 @@ function applySettingSideEffects(values: SettingValues): void {
     values.current_llm_model !== undefined
   ) {
     void syncAnalyticsSettingProperties().catch(console.error);
+  }
+}
+
+// Dictation-only forces the tray on (the main window starts hidden there);
+// leaving it restores the user's own tray preference.
+async function syncTrayAppMode(mode: string): Promise<void> {
+  const dictationOnly = mode === "dictation";
+  await trayCommands.setDictationMode(dictationOnly);
+  if (!dictationOnly) {
+    const { values } = await getStoredSettingValues();
+    await trayCommands.setTrayIconVisible(values.show_tray_icon ?? true);
   }
 }
 

@@ -67,9 +67,12 @@ impl AppWindow {
             .clone()
             .unwrap_or_else(|| self.title());
 
+        // Every platform builds hidden: `show` reveals the window after sizing
+        // and positioning it, and dictation-only mode keeps Main hidden.
         #[allow(unused_mut)]
         let mut builder = WebviewWindow::builder(app, self.label(), WebviewUrl::App(url.into()))
             .title(title)
+            .visible(false)
             .disable_drag_drop_handler();
 
         #[cfg(target_os = "macos")]
@@ -90,7 +93,6 @@ impl AppWindow {
             };
 
             builder = builder
-                .visible(false)
                 .decorations(true)
                 .hidden_title(true)
                 .theme(Some(tauri::Theme::Light))

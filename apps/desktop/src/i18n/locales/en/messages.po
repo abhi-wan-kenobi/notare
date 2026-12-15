@@ -206,9 +206,14 @@ msgstr "A to Z"
 msgid "Aa"
 msgstr "Aa"
 
+#: src/onboarding/permissions.tsx
 #: src/settings/general/permissions.tsx
 msgid "Accessibility"
 msgstr "Accessibility"
+
+#: src/onboarding/permissions.tsx
+msgid "Accessibility access turned on"
+msgstr "Accessibility access turned on"
 
 #: src/settings/index.tsx
 #: src/shared/command-palette/index.tsx
@@ -373,6 +378,10 @@ msgstr "All meetings"
 #: src/onboarding/permissions.tsx
 msgid "Allow access"
 msgstr "Allow access"
+
+#: src/onboarding/permissions.tsx
+msgid "Allow Accessibility access"
+msgstr "Allow Accessibility access"
 
 #: src/onboarding/permissions.tsx
 msgid "Allow microphone access"
@@ -1098,6 +1107,10 @@ msgstr "Couldn't save the signing secret: {0}"
 msgid "Couldn't save webhook settings: {0}"
 msgstr "Couldn't save webhook settings: {0}"
 
+#: src/onboarding/mode.tsx
+msgid "Couldn't save your choice. Please try again."
+msgstr "Couldn't save your choice. Please try again."
+
 #: src/session/components/note-input/raw.tsx
 msgid "Couldn't save your notes. Your latest changes are not saved yet."
 msgstr "Couldn't save your notes. Your latest changes are not saved yet."
@@ -1124,6 +1137,18 @@ msgstr "Couldn't start sync, so it's been turned back off: {0}"
 #: src/settings/sync/index.tsx
 msgid "Couldn't stop sync cleanly, so it's been turned back on: {0}"
 msgstr "Couldn't stop sync cleanly, so it's been turned back on: {0}"
+
+#: src/dictation-only/tray-bridge.tsx
+msgid "Couldn't switch modes. Please try again."
+msgstr "Couldn't switch modes. Please try again."
+
+#: src/settings/dictation/index.tsx
+msgid "Couldn't switch to dictation only. Please try again."
+msgstr "Couldn't switch to dictation only. Please try again."
+
+#: src/dictation-only/home.tsx
+msgid "Couldn't switch to full Notare. Please try again."
+msgstr "Couldn't switch to full Notare. Please try again."
 
 #: src/snippets/index.tsx
 msgid "Couldn't update pin"
@@ -1336,6 +1361,11 @@ msgstr "Dictation may be incomplete. Check the text before continuing."
 #: src/dictation/host.tsx
 msgid "Dictation needs a downloaded local model — choose one in Settings."
 msgstr "Dictation needs a downloaded local model — choose one in Settings."
+
+#: src/onboarding/index.tsx
+#: src/onboarding/mode.tsx
+msgid "Dictation only"
+msgstr "Dictation only"
 
 #: src/settings/dictation/index.tsx
 msgid "Dictation shortcut"
@@ -1959,6 +1989,10 @@ msgstr "Hide setup steps"
 msgid "Hide this event"
 msgstr "Hide this event"
 
+#: src/settings/dictation/index.tsx
+msgid "Hides meetings, notes and calendar, and starts Notare in the tray. Nothing is deleted."
+msgstr "Hides meetings, notes and calendar, and starts Notare in the tray. Nothing is deleted."
+
 #: src/session/components/action-items/index.tsx
 msgid "High"
 msgstr "High"
@@ -2010,6 +2044,10 @@ msgstr "How far in advance to generate briefs before events start."
 #: src/settings/general/notification.tsx
 msgid "How long the mic must be active before triggering"
 msgstr "How long the mic must be active before triggering"
+
+#: src/onboarding/index.tsx
+msgid "How will you use Notare?"
+msgstr "How will you use Notare?"
 
 #: src/contacts/humans.tsx
 msgid "Human"
@@ -2198,6 +2236,10 @@ msgstr "Learn which local files to back up before a manual reset. No files are d
 #: src/settings/general/storage/legacy-cleanup.tsx
 msgid "Legacy JSON and Markdown files were removed"
 msgstr "Legacy JSON and Markdown files were removed"
+
+#: src/onboarding/permissions.tsx
+msgid "Lets Notare type at your cursor"
+msgstr "Lets Notare type at your cursor"
 
 #: src/sidebar/index.tsx
 msgid "Library"
@@ -2400,6 +2442,15 @@ msgstr "meetings"
 #: src/sidebar/index.tsx
 msgid "Meetings"
 msgstr "Meetings"
+
+#: src/onboarding/index.tsx
+#: src/onboarding/mode.tsx
+msgid "Meetings and dictation"
+msgstr "Meetings and dictation"
+
+#: src/dictation-only/home.tsx
+msgid "Meetings, notes and calendar are hidden, not deleted. Use full Notare to get them back, here or from the tray menu."
+msgstr "Meetings, notes and calendar are hidden, not deleted. Use full Notare to get them back, here or from the tray menu."
 
 #: src/contacts/organization-details.tsx
 msgid "member"
@@ -2794,6 +2845,10 @@ msgstr "Not installed"
 msgid "Not set"
 msgstr "Not set"
 
+#: src/dictation-only/home.tsx
+msgid "Notare · Dictation only"
+msgstr "Notare · Dictation only"
+
 #: src/onboarding/permissions.tsx
 msgid "Notare can hear others"
 msgstr "Notare can hear others"
@@ -2801,6 +2856,10 @@ msgstr "Notare can hear others"
 #: src/onboarding/permissions.tsx
 msgid "Notare can hear your voice"
 msgstr "Notare can hear your voice"
+
+#: src/onboarding/permissions.tsx
+msgid "Notare can type for you"
+msgstr "Notare can type for you"
 
 #: src/settings/general/storage/legacy-cleanup.tsx
 msgid "Notare could not verify the migration status"
@@ -2813,6 +2872,14 @@ msgstr "Notare needs access to your microphone and system audio to record and tr
 #: src/settings/dictation/index.tsx
 msgid "Notare needs Accessibility access to type and paste dictated text into other apps."
 msgstr "Notare needs Accessibility access to type and paste dictated text into other apps."
+
+#: src/onboarding/index.tsx
+msgid "Notare needs your microphone to hear you and Accessibility access to type at your cursor"
+msgstr "Notare needs your microphone to hear you and Accessibility access to type at your cursor"
+
+#: src/dictation-only/home.tsx
+msgid "Notare opens in the background, ready to dictate."
+msgstr "Notare opens in the background, ready to dictate."
 
 #: src/onboarding/index.tsx
 msgid "Notare will sync your calendar to get meeting reminders"
@@ -3325,6 +3392,10 @@ msgstr "Reconnect required"
 #: src/session/components/outer-header/index.tsx
 msgid "Record"
 msgstr "Record"
+
+#: src/onboarding/mode.tsx
+msgid "Record and summarize meetings, keep notes, and dictate in any app."
+msgstr "Record and summarize meetings, keep notes, and dictate in any app."
 
 #: src/settings/general/app-settings.tsx
 msgid "Record when the open meeting reaches its scheduled start time. Only enable this with participants' consent."
@@ -4014,6 +4085,10 @@ msgstr "Sort options"
 msgid "Source"
 msgstr "Source"
 
+#: src/onboarding/mode.tsx
+msgid "Speak into any app. Notare stays in the tray, with no meetings or calendar."
+msgstr "Speak into any app. Notare stays in the tray, with no meetings or calendar."
+
 #: src/settings/general/app-settings.tsx
 msgid "Speakers"
 msgstr "Speakers"
@@ -4030,6 +4105,7 @@ msgstr "SQLite migration verification is incomplete"
 msgid "Start dictation"
 msgstr "Start dictation"
 
+#: src/dictation-only/home.tsx
 #: src/settings/general/app-settings.tsx
 msgid "Start Notare at login"
 msgstr "Start Notare at login"
@@ -4092,6 +4168,11 @@ msgstr "Stop recording"
 #: src/chat/components/input/index.tsx
 msgid "Stop response"
 msgstr "Stop response"
+
+#: src/dictation-only/tray-bridge.tsx
+#: src/settings/dictation/index.tsx
+msgid "Stop the meeting recording before switching to dictation only."
+msgstr "Stop the meeting recording before switching to dictation only."
 
 #: src/session/components/outer-header/index.tsx
 msgid "Stop transcription"
@@ -4164,6 +4245,10 @@ msgstr "Supports many languages."
 #: src/settings/recipes/index.tsx
 msgid "Supports Markdown and"
 msgstr "Supports Markdown and"
+
+#: src/settings/dictation/index.tsx
+msgid "Switch"
+msgstr "Switch"
 
 #: src/shared/command-palette/index.tsx
 msgid "Switch to dark theme"
@@ -4594,10 +4679,18 @@ msgstr "Use"
 msgid "Use default model"
 msgstr "Use default model"
 
+#: src/dictation-only/home.tsx
+msgid "Use full Notare"
+msgstr "Use full Notare"
+
 #: src/settings/ai/llm/configure.tsx
 #: src/settings/ai/llm/select.tsx
 msgid "Use my subscription (unofficial)"
 msgstr "Use my subscription (unofficial)"
+
+#: src/settings/dictation/index.tsx
+msgid "Use Notare for dictation only"
+msgstr "Use Notare for dictation only"
 
 #: src/settings/ai/llm/disclosure-modal.tsx
 msgid "Use Subscription Credentials (Unofficial)"
@@ -4708,6 +4801,10 @@ msgstr "You are up to date."
 #: src/calendar/components/apple/permission.tsx
 msgid "You can"
 msgstr "You can"
+
+#: src/onboarding/index.tsx
+msgid "You can switch any time later."
+msgstr "You can switch any time later."
 
 #: src/onboarding/account/after-login.tsx
 msgid "You have an active plan"

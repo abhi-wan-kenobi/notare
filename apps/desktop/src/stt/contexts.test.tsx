@@ -979,6 +979,32 @@ describe("ListenerProvider detect events", () => {
     );
   });
 
+  test("never offers to record a meeting in dictation-only mode", async () => {
+    useConfigValueMock.mockImplementation(((key: string) =>
+      key === "app_mode" ? "dictation" : true) as () => boolean);
+    const store = createListenerStore();
+
+    render(
+      <ListenerProvider store={store}>
+        <div>child</div>
+      </ListenerProvider>,
+    );
+
+    await vi.waitFor(() => expect(listenMock).toHaveBeenCalledTimes(1));
+    listenMock.mock.calls[0]?.[0]({
+      payload: {
+        type: "micDetected",
+        key: "mic-dictation",
+        apps: [{ id: "us.zoom.xos", name: "Zoom" }],
+        duration_secs: 15,
+      },
+    });
+
+    await Promise.resolve();
+    expect(getNearbyCalendarEventsMock).not.toHaveBeenCalled();
+    expect(showNotificationMock).not.toHaveBeenCalled();
+  });
+
   test("shows iPhone call icon and label for AV Capture mic notifications", async () => {
     const store = createListenerStore();
 

@@ -3,6 +3,7 @@ mod app_new;
 mod help_report_bug;
 mod help_suggest_feature;
 mod tray_check_update;
+mod tray_mode;
 mod tray_open;
 mod tray_quit;
 mod tray_settings;
@@ -14,10 +15,11 @@ pub use app_new::AppNew;
 pub use help_report_bug::HelpReportBug;
 pub use help_suggest_feature::HelpSuggestFeature;
 pub use tray_check_update::{TrayCheckUpdate, UpdateMenuState};
+pub use tray_mode::{APP_MODE_REQUESTED_EVENT, TrayMode};
 pub use tray_open::TrayOpen;
 pub use tray_quit::TrayQuit;
 pub use tray_settings::TraySettings;
-pub use tray_start::TrayStart;
+pub use tray_start::{DICTATION_TOGGLE_EVENT, TrayStart};
 pub use tray_version::TrayVersion;
 
 use tauri::{AppHandle, Result, menu::MenuItemKind};
@@ -69,6 +71,7 @@ macro_rules! menu_items {
 menu_items! {
     TrayOpen => TrayOpen,
     TrayStart => TrayStart,
+    TrayMode => TrayMode,
     TraySettings => TraySettings,
     TrayCheckUpdate => TrayCheckUpdate,
     TrayQuit => TrayQuit,

@@ -366,8 +366,37 @@ pub async fn main() {
     }
 
     {
+        // Dictation-only mode starts in the tray: the main webview must still
+        // run (it hosts dictation) but stays hidden. Onboarding always shows.
         let app_handle = app.handle().clone();
-        AppWindow::Main.show(&app_handle).unwrap();
+        let onboarding_needed = app.get_onboarding_needed().unwrap_or(true);
+        tauri::async_runtime::spawn(async move {
+            let dictation_only =
+                app_mode_setting(&app_handle).await.as_deref() == Some("dictation");
+            let mut start_hidden = dictation_only && !onboarding_needed;
+            if dictation_only {
+                use tauri_plugin_tray::TrayPluginExt;
+                // Without a tray icon a hidden window would leave no way in.
+                if let Err(error) = app_handle.tray().set_dictation_mode(true) {
+                    tracing::warn!("failed to enable dictation-only tray; showing window: {error}");
+                    start_hidden = false;
+                }
+            }
+            tracing::info!(dictation_only, start_hidden, "main_window_startup");
+            let result = if start_hidden {
+                AppWindow::Main.create_hidden(&app_handle).map(|_| ())
+            } else {
+                AppWindow::Main.show_async(&app_handle).await.map(|_| ())
+            };
+            tracing::info!(ok = result.is_ok(), "main_window_startup_done");
+            // A dock reopen or second launch during startup may have built
+            // the window first; that is not a startup failure.
+            if let Err(error) = result
+                && AppWindow::Main.get(&app_handle).is_none()
+            {
+                exit_after_startup_failure(&error);
+            }
+        });
     }
 
     #[cfg(target_os = "macos")]
@@ -424,6 +453,34 @@ fn startup_failure_message(error: &impl std::fmt::Display) -> String {
     format!("Notare failed to start: {error}")
 }
 
+/// Raw `app_settings` row value, parsed from its JSON. Best-effort: a missing
+/// db runtime, row or malformed value reads as absent.
+async fn read_app_setting(app: &tauri::AppHandle, id: &str) -> Option<serde_json::Value> {
+    use tauri::Manager;
+
+    let state = app.try_state::<tauri_plugin_db::ManagedState>()?;
+    let rows = state
+        .execute(
+            "SELECT value_json FROM app_settings WHERE id = ?".to_string(),
+            vec![serde_json::Value::String(id.to_string())],
+        )
+        .await
+        .inspect_err(|error| tracing::warn!("failed to read {id} setting: {error}"))
+        .ok()?;
+    rows.first()
+        .and_then(|row| row.get("value_json"))
+        .and_then(|value| value.as_str())
+        .and_then(|json| serde_json::from_str(json).ok())
+}
+
+/// `app_mode` setting (`apps/desktop/src/settings/schema.ts`): "full" or
+/// "dictation". Absent means full.
+async fn app_mode_setting(app: &tauri::AppHandle) -> Option<String> {
+    read_app_setting(app, "app_mode")
+        .await
+        .and_then(|value| value.as_str().map(str::to_owned))
+}
+
 /// Runtime opt-in gate: reads the `sync_enabled` setting (default off,
 /// `apps/desktop/src/settings/schema.ts`) straight from the `app_settings`
 /// table through the db plugin's managed runtime — the frontend settings
@@ -439,30 +496,8 @@ fn startup_failure_message(error: &impl std::fmt::Display) -> String {
 /// default to "off" rather than panicking at startup.
 #[cfg(all(feature = "sync", sync_platform))]
 async fn sync_enabled_setting(app: &tauri::AppHandle) -> bool {
-    use tauri::Manager;
-
-    let Some(state) = app.try_state::<tauri_plugin_db::ManagedState>() else {
-        return false;
-    };
-
-    let rows = match state
-        .execute(
-            "SELECT value_json FROM app_settings WHERE id = ?".to_string(),
-            vec![serde_json::Value::String("sync_enabled".to_string())],
-        )
+    read_app_setting(app, "sync_enabled")
         .await
-    {
-        Ok(rows) => rows,
-        Err(error) => {
-            tracing::warn!("failed to read sync_enabled setting; defaulting to off: {error}");
-            return false;
-        }
-    };
-
-    rows.first()
-        .and_then(|row| row.get("value_json"))
-        .and_then(|value| value.as_str())
-        .and_then(|json| serde_json::from_str::<serde_json::Value>(json).ok())
         .and_then(|value| value.as_bool())
         .unwrap_or(false)
 }

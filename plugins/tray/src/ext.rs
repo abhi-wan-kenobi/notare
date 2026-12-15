@@ -14,8 +14,8 @@ use tauri::{
 use crate::tray_icon::{RECORDING_FRAMES, TrayIconState};
 
 use crate::menu_items::{
-    AppInfo, AppNew, HelpReportBug, HelpSuggestFeature, MenuItemHandler, TrayCheckUpdate, TrayOpen,
-    TrayQuit, TraySettings, TrayStart, TrayVersion,
+    AppInfo, AppNew, HelpReportBug, HelpSuggestFeature, MenuItemHandler, TrayCheckUpdate, TrayMode,
+    TrayOpen, TrayQuit, TraySettings, TrayStart, TrayVersion,
 };
 
 const TRAY_ID: &str = "hypr-tray";
@@ -23,6 +23,31 @@ const TRAY_ID: &str = "hypr-tray";
 static IS_RECORDING: AtomicBool = AtomicBool::new(false);
 static IS_DEGRADED: AtomicBool = AtomicBool::new(false);
 static IS_UPDATE_AVAILABLE: AtomicBool = AtomicBool::new(false);
+static DICTATION_MODE: AtomicBool = AtomicBool::new(false);
+static START_DISABLED: AtomicBool = AtomicBool::new(false);
+
+/// Whether the app runs in dictation-only mode; the tray menu labels and the
+/// start item's action follow it.
+pub fn is_dictation_mode() -> bool {
+    DICTATION_MODE.load(Ordering::SeqCst)
+}
+
+fn build_tray_menu(app: &AppHandle<tauri::Wry>) -> Result<Menu<tauri::Wry>> {
+    Menu::with_items(
+        app,
+        &[
+            &TrayVersion::build(app)?,
+            &PredefinedMenuItem::separator(app)?,
+            &TrayOpen::build(app)?,
+            &TrayStart::build_with_disabled(app, START_DISABLED.load(Ordering::SeqCst))?,
+            &TrayMode::build(app)?,
+            &PredefinedMenuItem::separator(app)?,
+            &TrayCheckUpdate::build(app)?,
+            &PredefinedMenuItem::separator(app)?,
+            &TrayQuit::build(app)?,
+        ],
+    )
+}
 static ANIMATION_TASK: Mutex<Option<JoinHandle<()>>> = Mutex::new(None);
 
 pub struct Tray<'a, R: tauri::Runtime, M: tauri::Manager<R>> {
@@ -108,19 +133,7 @@ impl<'a, M: tauri::Manager<tauri::Wry>> Tray<'a, tauri::Wry, M> {
             return Ok(());
         }
 
-        let menu = Menu::with_items(
-            app,
-            &[
-                &TrayVersion::build(app)?,
-                &PredefinedMenuItem::separator(app)?,
-                &TrayOpen::build(app)?,
-                &TrayStart::build_with_disabled(app, false)?,
-                &PredefinedMenuItem::separator(app)?,
-                &TrayCheckUpdate::build(app)?,
-                &PredefinedMenuItem::separator(app)?,
-                &TrayQuit::build(app)?,
-            ],
-        )?;
+        let menu = build_tray_menu(app)?;
 
         TrayIconBuilder::with_id(TRAY_ID)
             .icon(TrayIconState::Default.to_image()?)
@@ -224,26 +237,29 @@ impl<'a, M: tauri::Manager<tauri::Wry>> Tray<'a, tauri::Wry, M> {
     }
 
     pub fn set_start_disabled(&self, disabled: bool) -> Result<()> {
+        START_DISABLED.store(disabled, Ordering::SeqCst);
+        self.rebuild_menu()
+    }
+
+    /// Dictation-only mode always shows the tray: with the main window hidden
+    /// it is the way back into the app.
+    pub fn set_dictation_mode(&self, enabled: bool) -> Result<()> {
+        DICTATION_MODE.store(enabled, Ordering::SeqCst);
         let app = self.manager.app_handle();
-
-        if let Some(tray) = app.tray_by_id(TRAY_ID) {
-            let menu = Menu::with_items(
-                app,
-                &[
-                    &TrayVersion::build(app)?,
-                    &PredefinedMenuItem::separator(app)?,
-                    &TrayOpen::build(app)?,
-                    &TrayStart::build_with_disabled(app, disabled)?,
-                    &PredefinedMenuItem::separator(app)?,
-                    &TrayCheckUpdate::build(app)?,
-                    &PredefinedMenuItem::separator(app)?,
-                    &TrayQuit::build(app)?,
-                ],
-            )?;
-
-            tray.set_menu(Some(menu))?;
+        if enabled && app.tray_by_id(TRAY_ID).is_none() {
+            return self.create_tray_menu();
         }
+        if enabled {
+            self.set_visible(true)?;
+        }
+        self.rebuild_menu()
+    }
 
+    fn rebuild_menu(&self) -> Result<()> {
+        let app = self.manager.app_handle();
+        if let Some(tray) = app.tray_by_id(TRAY_ID) {
+            tray.set_menu(Some(build_tray_menu(app)?))?;
+        }
         Ok(())
     }
 }

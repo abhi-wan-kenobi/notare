@@ -8,7 +8,7 @@ import {
   ScrollTextIcon,
   Trash2Icon,
 } from "lucide-react";
-import { type ReactNode, useId } from "react";
+import { type ReactNode, useId, useState } from "react";
 
 import type { PermissionStatus } from "@hypr/plugin-permissions";
 import { Button } from "@hypr/ui/components/ui/button";
@@ -17,6 +17,7 @@ import { sonnerToast } from "@hypr/ui/components/ui/toast";
 import { cn, formatDistanceToNow } from "@hypr/utils";
 
 import { useLLMConnectionStatus } from "~/ai/hooks";
+import { switchAppMode } from "~/dictation-only/switch-app-mode";
 import { normalizeCleanupMode } from "~/dictation/finalize";
 import {
   clearDictationHistory,
@@ -25,6 +26,7 @@ import {
   useDictationHistory,
 } from "~/dictation/history";
 import { normalizeOutputMode } from "~/dictation/output-mode";
+import { TranscriptionSection } from "~/onboarding/transcription";
 import { HistoryRetentionRow } from "~/settings/dictation/retention";
 import { ShortcutRecorderRow } from "~/settings/dictation/shortcut-recorder";
 import { TranslationSettings } from "~/settings/dictation/translation";
@@ -47,8 +49,17 @@ import { useSTTConnection } from "~/stt/useSTTConnection";
  * (extra hotkey, caption, media, warm mic, cleanup, translation, history)
  * behind disclosures so it stays scannable on a phone-sized window.
  */
-export function SettingsDictation() {
+export function SettingsDictation({
+  standalone = false,
+}: {
+  /**
+   * Dictation-only mode renders this page as the whole app: there is no tab
+   * shell, so the model picker opens inline and history stays on the page.
+   */
+  standalone?: boolean;
+} = {}) {
   const { t } = useLingui();
+  const [choosingModel, setChoosingModel] = useState(false);
   const {
     dictation_enabled,
     dictation_shortcut,
@@ -148,12 +159,17 @@ export function SettingsDictation() {
           modelReady={modelReady}
           model={conn?.model}
           onOpenSettings={() =>
-            openNew({
-              type: "settings",
-              state: { tab: "ai", section: "transcription" },
-            })
+            standalone
+              ? setChoosingModel((open) => !open)
+              : openNew({
+                  type: "settings",
+                  state: { tab: "ai", section: "transcription" },
+                })
           }
         />
+        {standalone && choosingModel ? (
+          <TranscriptionSection onContinue={() => setChoosingModel(false)} />
+        ) : null}
         <ShortcutRecorderRow
           title={<Trans>Dictation shortcut</Trans>}
           description={<Trans>Click the keys to change your shortcut.</Trans>}
@@ -250,11 +266,62 @@ export function SettingsDictation() {
       <DictationDisclosure title={<Trans>History</Trans>}>
         <DictationHistorySection
           showHeading={false}
+          showSnippetsLink={!standalone}
           retention={dictation_history_retention}
           onRetentionChange={setHistoryRetention}
         />
       </DictationDisclosure>
+
+      {standalone ? null : <DictationOnlyModeRow />}
     </div>
+  );
+}
+
+function DictationOnlyModeRow() {
+  const { t } = useLingui();
+  const [pending, setPending] = useState(false);
+
+  const switchToDictationOnly = async () => {
+    setPending(true);
+    try {
+      const result = await switchAppMode("dictation");
+      if (result === "meeting-in-progress") {
+        sonnerToast.error(
+          t`Stop the meeting recording before switching to dictation only.`,
+        );
+      }
+    } catch (error) {
+      console.error("[app-mode] failed to switch to dictation only", error);
+      sonnerToast.error(
+        t`Couldn't switch to dictation only. Please try again.`,
+      );
+    } finally {
+      setPending(false);
+    }
+  };
+
+  return (
+    <section className="border-border flex items-start justify-between gap-4 border-t pt-5">
+      <div className="flex flex-col gap-1">
+        <span className="text-sm font-medium">
+          <Trans>Use Notare for dictation only</Trans>
+        </span>
+        <span className="text-muted-foreground text-xs">
+          <Trans>
+            Hides meetings, notes and calendar, and starts Notare in the tray.
+            Nothing is deleted.
+          </Trans>
+        </span>
+      </div>
+      <Button
+        variant="outline"
+        size="sm"
+        disabled={pending}
+        onClick={() => void switchToDictationOnly()}
+      >
+        <Trans>Switch</Trans>
+      </Button>
+    </section>
   );
 }
 
@@ -610,11 +677,14 @@ export function DictationHistorySection({
   retention,
   onRetentionChange,
   showHeading = true,
+  showSnippetsLink = true,
 }: {
   retention: string;
   onRetentionChange: (next: string) => void;
   /** The parent disclosure already renders a "History" summary. */
   showHeading?: boolean;
+  /** Snippets is a tab of the full app; dictation-only has no tabs. */
+  showSnippetsLink?: boolean;
 }) {
   const { t } = useLingui();
   const entries = useDictationHistory();
@@ -681,14 +751,16 @@ export function DictationHistorySection({
               <Trans>Clear all</Trans>
             </Button>
           ) : null}
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => openNew({ type: "snippets" })}
-          >
-            <ScrollTextIcon className="size-3.5" />
-            <Trans>View all in Snippets</Trans>
-          </Button>
+          {showSnippetsLink ? (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => openNew({ type: "snippets" })}
+            >
+              <ScrollTextIcon className="size-3.5" />
+              <Trans>View all in Snippets</Trans>
+            </Button>
+          ) : null}
         </div>
       </div>
       <HistoryRetentionRow value={retention} onChange={onRetentionChange} />

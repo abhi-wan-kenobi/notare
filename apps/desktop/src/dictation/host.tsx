@@ -1,4 +1,5 @@
 import { useLingui } from "@lingui/react/macro";
+import { listen } from "@tauri-apps/api/event";
 import { platform } from "@tauri-apps/plugin-os";
 import { generateText } from "ai";
 import { useCallback, useEffect, useMemo, useRef } from "react";
@@ -29,6 +30,9 @@ import { useSetSettingValues, useStoredSettingValue } from "~/settings/queries";
 import { useConfigValues } from "~/shared/config";
 import { listenerStore } from "~/store/zustand/listener/instance";
 import { useSTTConnection } from "~/stt/useSTTConnection";
+
+// Emitted by the tray plugin (`plugins/tray/src/menu_items/tray_start.rs`).
+const TRAY_DICTATION_TOGGLE_EVENT = "tray-dictation-toggle";
 
 /**
  * Keyed-hotkey registration ids for the shortcut plugin. Two global hotkeys run
@@ -889,6 +893,8 @@ export function DictationOrbHost() {
       }),
     );
     collect(dictationEvents.dictationOrbClicked.listen(() => toggle()));
+    // Tray "Start or stop dictation" (dictation-only mode) acts like the orb.
+    collect(listen(TRAY_DICTATION_TOGGLE_EVENT, () => toggle()));
 
     return () => {
       cancelled = true;

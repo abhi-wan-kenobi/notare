@@ -8,6 +8,7 @@ import { useSessionTab } from "~/chat/components/use-session-tab";
 import { buildChatTools } from "~/chat/tools";
 import { searchContacts } from "~/contacts/queries";
 import { useRegisterTools } from "~/contexts/tool";
+import { useAppMode } from "~/dictation-only/app-mode";
 import { takePendingWelcomeSession } from "~/onboarding/welcome-note";
 import { useSearchEngine } from "~/search/contexts/engine";
 import { useBriefsScheduler } from "~/services/briefs";
@@ -41,12 +42,19 @@ export function useClassicMainLifecycle() {
 }
 
 export function ClassicMainServices() {
+  // Dictation-only runs no meeting work: no recording bridge, chat tools,
+  // note enhancement or daily briefs. Device pairing is shared.
+  const dictationOnly = useAppMode() === "dictation";
   return (
     <>
-      <MainListenerControlBridge />
-      <ToolRegistration />
-      <EnhancerInit />
-      <BriefsScheduler />
+      {dictationOnly ? null : (
+        <>
+          <MainListenerControlBridge />
+          <ToolRegistration />
+          <EnhancerInit />
+          <BriefsScheduler />
+        </>
+      )}
       <PairLinkService />
     </>
   );

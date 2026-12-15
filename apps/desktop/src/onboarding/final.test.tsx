@@ -56,7 +56,7 @@ describe("onboarding final step", () => {
   it("still opens the app when analytics fails", async () => {
     mocks.analyticsEvent.mockRejectedValue(new Error("analytics offline"));
     const onContinue = vi.fn();
-    render(<FinalSection onContinue={onContinue} />);
+    render(<FinalSection onContinue={onContinue} mode="full" />);
 
     fireEvent.click(openButton());
 
@@ -69,7 +69,7 @@ describe("onboarding final step", () => {
   it("still opens the app when the pending relaunch fails", async () => {
     mocks.flushAutomaticRelaunch.mockRejectedValue(new Error("no relaunch"));
     const onContinue = vi.fn();
-    render(<FinalSection onContinue={onContinue} />);
+    render(<FinalSection onContinue={onContinue} mode="full" />);
 
     fireEvent.click(openButton());
 
@@ -81,7 +81,7 @@ describe("onboarding final step", () => {
   it("shows an error and lets the user retry when the welcome note fails", async () => {
     mocks.getOrCreateWelcomeSession.mockRejectedValueOnce(new Error("db down"));
     const onContinue = vi.fn();
-    render(<FinalSection onContinue={onContinue} />);
+    render(<FinalSection onContinue={onContinue} mode="full" />);
 
     fireEvent.click(openButton());
 
@@ -96,9 +96,19 @@ describe("onboarding final step", () => {
     );
   });
 
+  it("finishes dictation-only setup without creating a meeting note", async () => {
+    const onContinue = vi.fn();
+    render(<FinalSection onContinue={onContinue} mode="dictation" />);
+
+    fireEvent.click(openButton());
+
+    await waitFor(() => expect(onContinue).toHaveBeenCalledWith(null));
+    expect(mocks.getOrCreateWelcomeSession).not.toHaveBeenCalled();
+  });
+
   it("runs once when the button is clicked twice", async () => {
     const onContinue = vi.fn();
-    render(<FinalSection onContinue={onContinue} />);
+    render(<FinalSection onContinue={onContinue} mode="full" />);
 
     fireEvent.click(openButton());
     expect(openButton()).toHaveProperty("disabled", true);
