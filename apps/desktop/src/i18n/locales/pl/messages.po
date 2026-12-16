@@ -178,10 +178,6 @@ msgstr ""
 msgid "A clear view of the day."
 msgstr ""
 
-#: src/settings/index.tsx
-msgid "A few thoughtful controls for your workspace on this device."
-msgstr ""
-
 #: src/settings/sync/index.tsx
 msgid "A pairing link was opened, but device sync isn't available in this build, so it can't be used here."
 msgstr ""
@@ -215,9 +211,8 @@ msgstr ""
 msgid "Accessibility access turned on"
 msgstr ""
 
-#: src/settings/index.tsx
+#: src/settings/pages.tsx
 #: src/shared/command-palette/index.tsx
-#: src/sidebar/settings.tsx
 msgid "Account & Storage"
 msgstr ""
 
@@ -334,9 +329,8 @@ msgstr ""
 msgid "After recording"
 msgstr ""
 
-#: src/settings/index.tsx
+#: src/settings/pages.tsx
 #: src/shared/command-palette/index.tsx
-#: src/sidebar/settings.tsx
 msgid "AI & Speech"
 msgstr ""
 
@@ -427,10 +421,6 @@ msgstr "Aplikacja"
 msgid "Appearance"
 msgstr ""
 
-#: src/settings/index.tsx
-msgid "Appearance & preferences"
-msgstr ""
-
 #: src/settings/account/index.tsx
 msgid "Application data"
 msgstr ""
@@ -484,6 +474,7 @@ msgstr ""
 msgid "Attendees"
 msgstr ""
 
+#: src/contacts/person-voice-field.tsx
 #: src/settings/general/permissions.tsx
 msgid "Audio"
 msgstr ""
@@ -603,8 +594,10 @@ msgid "Can transcribe while the meeting is happening."
 msgstr ""
 
 #: src/calendar/use-hide-series.ts
+#: src/contacts/person-voice-field.tsx
 #: src/onboarding/transcription.tsx
 #: src/session/components/note-input/header.tsx
+#: src/session/components/note-input/transcript/renderer/speaker-assign.tsx
 #: src/session/components/outer-header/overflow/schedule-followup.tsx
 #: src/settings/ai/llm/disclosure-modal.tsx
 #: src/settings/ai/llm/openrouter-sign-in.tsx
@@ -926,10 +919,6 @@ msgstr ""
 msgid "Connected Accounts"
 msgstr ""
 
-#: src/settings/index.tsx
-msgid "Connected services"
-msgstr ""
-
 #: src/settings/gmail/index.tsx
 msgid "Connecting…"
 msgstr ""
@@ -1052,8 +1041,16 @@ msgstr ""
 msgid "Couldn't download {name}"
 msgstr ""
 
+#: src/contacts/person-voice-field.tsx
+msgid "Couldn't forget this voice."
+msgstr ""
+
 #: src/snippets/index.tsx
 msgid "Couldn't insert text"
+msgstr ""
+
+#: src/contacts/person-voice-field.tsx
+msgid "Couldn't learn a voice from that file."
 msgstr ""
 
 #: src/snippets/index.tsx
@@ -1068,6 +1065,10 @@ msgstr ""
 #. placeholder {0}: errorMessage(error)
 #: src/settings/sync/index.tsx
 msgid "Couldn't load sync status: {0}"
+msgstr ""
+
+#: src/stt/useRunBatch.ts
+msgid "Couldn’t load voice profiles. Speakers will stay anonymous."
 msgstr ""
 
 #. placeholder {0}: error.message
@@ -1086,6 +1087,14 @@ msgstr ""
 #: src/main/home/index.tsx
 #: src/main/series/index.tsx
 msgid "Couldn't prepare the meeting note. Try again."
+msgstr ""
+
+#: src/session/components/note-input/transcript/renderer/speaker-assign.tsx
+msgid "Couldn't remember this voice: the recording was not found."
+msgstr ""
+
+#: src/session/components/note-input/transcript/renderer/speaker-assign.tsx
+msgid "Couldn't remember this voice."
 msgstr ""
 
 #. placeholder {0}: saveMutation.error.message
@@ -1399,6 +1408,10 @@ msgstr ""
 
 #: src/settings/todo/github.tsx
 msgid "Disconnect private repo access."
+msgstr ""
+
+#: src/session/components/note-input/transcript/renderer/speaker-assign.tsx
+msgid "Dismiss"
 msgstr ""
 
 #: src/calendar/components/google/content.tsx
@@ -1818,6 +1831,10 @@ msgstr ""
 msgid "Forever"
 msgstr ""
 
+#: src/contacts/person-voice-field.tsx
+msgid "Forget voice"
+msgstr ""
+
 #: src/templates/template-icon-picker.tsx
 msgid "Frequently used"
 msgstr ""
@@ -1844,9 +1861,8 @@ msgstr ""
 msgid "Gateway found, but requires authentication. Run <0>omp auth-gateway token</0> to print your bearer token."
 msgstr ""
 
-#: src/settings/index.tsx
+#: src/settings/pages.tsx
 #: src/shared/command-palette/index.tsx
-#: src/sidebar/settings.tsx
 msgid "General & System"
 msgstr ""
 
@@ -2053,6 +2069,11 @@ msgstr ""
 msgid "Human"
 msgstr ""
 
+#: src/contacts/person-voice-field.tsx
+#: src/session/components/note-input/transcript/renderer/speaker-assign.tsx
+msgid "I have permission"
+msgstr ""
+
 #: src/settings/ai/shared/index.tsx
 msgid "ℹ Status: Ready · Keychain protected"
 msgstr ""
@@ -2089,6 +2110,10 @@ msgstr ""
 msgid "Import finished: {addedCount} added, {updatedCount} updated."
 msgstr ""
 
+#: src/contacts/person-voice-field.tsx
+msgid "Import recording"
+msgstr ""
+
 #: src/settings/personalization/dictionary-settings.tsx
 msgid "Import…"
 msgstr ""
@@ -2121,9 +2146,8 @@ msgstr ""
 msgid "Installed"
 msgstr ""
 
-#: src/settings/index.tsx
+#: src/settings/pages.tsx
 #: src/shared/command-palette/index.tsx
-#: src/sidebar/settings.tsx
 msgid "Integrations & Sync"
 msgstr ""
 
@@ -2202,10 +2226,6 @@ msgstr "Język i region"
 #: src/settings/general/main-language.tsx
 msgid "Language for summaries, chats, and AI-generated responses"
 msgstr "Język podsumowań, czatów i odpowiedzi generowanych przez sztuczną inteligencję"
-
-#: src/settings/index.tsx
-msgid "Language models"
-msgstr ""
 
 #. placeholder {0}: formatDistanceToNow(new Date(peer.lastSeen * 1000), { addSuffix: true })
 #: src/settings/sync/index.tsx
@@ -2346,20 +2366,12 @@ msgstr ""
 msgid "Local application data on this device"
 msgstr ""
 
-#: src/settings/index.tsx
-msgid "Local integrations"
-msgstr ""
-
 #: src/settings/ai/llm/select.tsx
 msgid "Local models"
 msgstr ""
 
 #: src/settings/account/index.tsx
 msgid "Local profile"
-msgstr ""
-
-#: src/settings/index.tsx
-msgid "Local system"
 msgstr ""
 
 #: src/settings/ai/llm/routing.tsx
@@ -2837,8 +2849,16 @@ msgstr ""
 msgid "Not connected"
 msgstr ""
 
+#: src/session/components/note-input/transcript/renderer/speaker-assign.tsx
+msgid "Not enough speech from this speaker to remember their voice. Try \"Apply to all\", or a longer segment."
+msgstr ""
+
 #: src/settings/ai/stt/select.tsx
 msgid "Not installed"
+msgstr ""
+
+#: src/contacts/person-voice-field.tsx
+msgid "Not saved. Assign this person to a speaker in a transcript and tick Remember voice, or import a recording of just them."
 msgstr ""
 
 #: src/settings/dictation/shortcut-recorder.tsx
@@ -2951,7 +2971,6 @@ msgid "Nothing transcribed yet"
 msgstr ""
 
 #: src/settings/general/index.tsx
-#: src/settings/index.tsx
 msgid "Notifications"
 msgstr "Powiadomienia"
 
@@ -3006,6 +3025,15 @@ msgstr ""
 
 #: src/settings/account/index.tsx
 msgid "On this device"
+msgstr ""
+
+#. placeholder {0}: selectedOption.name
+#: src/session/components/note-input/transcript/renderer/speaker-assign.tsx
+msgid "Only continue if {0} agreed to voice matching. Check that the selected speech is theirs alone. Notare saves a voiceprint on this device for suggestions. Forget it from their contact at any time."
+msgstr ""
+
+#: src/contacts/person-voice-field.tsx
+msgid "Only continue if this person agreed to voice matching. Choose a clip of them speaking alone. Notare saves a voiceprint on this device for suggestions. You can forget it here at any time."
 msgstr ""
 
 #: src/settings/todo/github.tsx
@@ -3269,12 +3297,12 @@ msgstr ""
 msgid "Pinned snippets are always kept, no matter this setting."
 msgstr ""
 
-#: src/settings/ai/llm/briefs.tsx
-msgid "Pre-Meeting Briefs"
+#: src/session/components/note-input/transcript/renderer/speaker-assign.tsx
+msgid "Possible match"
 msgstr ""
 
-#: src/settings/index.tsx
-msgid "Preferences"
+#: src/settings/ai/llm/briefs.tsx
+msgid "Pre-Meeting Briefs"
 msgstr ""
 
 #: src/settings/ai/llm/briefs.tsx
@@ -3375,7 +3403,6 @@ msgstr ""
 msgid "Recent notes"
 msgstr ""
 
-#: src/settings/index.tsx
 #: src/settings/recipes/index.tsx
 #: src/shared/command-palette/index.tsx
 msgid "Recipes"
@@ -3474,6 +3501,14 @@ msgstr ""
 msgid "Related Notes"
 msgstr ""
 
+#: src/session/components/note-input/transcript/renderer/speaker-assign.tsx
+msgid "Remember this voice?"
+msgstr ""
+
+#: src/session/components/note-input/transcript/renderer/speaker-assign.tsx
+msgid "Remember voice"
+msgstr ""
+
 #: src/settings/todo/provider-content.tsx
 msgid "Reminders"
 msgstr ""
@@ -3528,6 +3563,10 @@ msgstr ""
 
 #: src/session/components/note-input/search/bar.tsx
 msgid "Replace all"
+msgstr ""
+
+#: src/contacts/person-voice-field.tsx
+msgid "Replace from recording"
 msgstr ""
 
 #: src/settings/todo/github.tsx
@@ -3669,12 +3708,20 @@ msgstr ""
 msgid "Save"
 msgstr ""
 
+#: src/contacts/person-voice-field.tsx
+msgid "Save a voice profile?"
+msgstr ""
+
 #: src/session/components/outer-header/metadata/date.tsx
 msgid "Save date"
 msgstr ""
 
 #: src/settings/ai/shared/index.tsx
 msgid "Saved"
+msgstr ""
+
+#: src/contacts/person-voice-field.tsx
+msgid "Saved on this device. Speakers who sound like them appear as a possible match in transcripts, which you can accept or dismiss."
 msgstr ""
 
 #: src/settings/ai/shared/index.tsx
@@ -3717,6 +3764,10 @@ msgstr ""
 
 #: src/settings/general/notification.tsx
 msgid "Search installed apps..."
+msgstr ""
+
+#: src/search/page/index.tsx
+msgid "Search is taking longer than usual. Results may still arrive."
 msgstr ""
 
 #: src/settings/general/main-language.tsx
@@ -3904,7 +3955,6 @@ msgstr ""
 msgid "Set up the OAuth consent screen: audience <0>External</0>, then add your own Gmail address as a test user."
 msgstr ""
 
-#: src/settings/index.tsx
 #: src/sidebar/index.tsx
 #: src/sidebar/settings.tsx
 msgid "Settings"
@@ -4069,6 +4119,10 @@ msgstr ""
 msgid "Software Engineer"
 msgstr ""
 
+#: src/stt/useRunBatch.ts
+msgid "Some speaker suggestions were unavailable. You can still assign names manually."
+msgstr ""
+
 #: src/snippets/index.tsx
 msgid "Something went wrong loading your dictation history. Try again in a moment."
 msgstr ""
@@ -4091,10 +4145,6 @@ msgstr ""
 
 #: src/settings/general/app-settings.tsx
 msgid "Speakers"
-msgstr ""
-
-#: src/settings/index.tsx
-msgid "Speech recognition"
 msgstr ""
 
 #: src/settings/general/storage/legacy-cleanup.tsx
@@ -4348,6 +4398,11 @@ msgstr ""
 
 #: src/settings/general/app-settings.tsx
 msgid "The update failed to download."
+msgstr ""
+
+#. placeholder {0}: suggestionOption.name
+#: src/session/components/note-input/transcript/renderer/speaker-assign.tsx
+msgid "Their saved voice sounds like {0}. This is a suggestion, not an assignment."
 msgstr ""
 
 #: src/settings/personalization/index.tsx
@@ -4700,6 +4755,10 @@ msgstr ""
 msgid "Use the selected model for action items and other structured-output tasks even when its size can't be confirmed. Turn this on only if you trust your model's output quality; Notare still rejects malformed results downstream."
 msgstr ""
 
+#: src/session/components/note-input/transcript/renderer/speaker-assign.tsx
+msgid "Use this person"
+msgstr ""
+
 #: src/settings/ai/stt/select.tsx
 msgid "Used for the accurate pass after a recording ends, imported files, and re-transcription. Pick a larger on-device model, a custom self-hosted server, or a cloud provider — independent of the live model."
 msgstr ""
@@ -4733,6 +4792,18 @@ msgstr ""
 
 #: src/contacts/organization-details.tsx
 msgid "View LinkedIn profile"
+msgstr ""
+
+#: src/contacts/person-voice-field.tsx
+msgid "Voice"
+msgstr ""
+
+#: src/session/components/note-input/transcript/renderer/speaker-assign.tsx
+msgid "Voice remembered. Speakers who sound like them will show up as a possible match you can accept or dismiss."
+msgstr ""
+
+#: src/contacts/person-voice-field.tsx
+msgid "Voice saved."
 msgstr ""
 
 #. placeholder {0}: selectedTarget.provider === "google" ? "Google" : "Outlook"

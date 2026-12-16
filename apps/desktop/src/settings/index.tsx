@@ -1,13 +1,14 @@
 import { Trans } from "@lingui/react/macro";
 import { platform } from "@tauri-apps/plugin-os";
-import { type ReactNode, useEffect, useRef } from "react";
+import { useLayoutEffect, useRef } from "react";
+
+import { settingsPages } from "./pages";
 
 import { SyncProvider } from "~/calendar/components/context";
 import { CalendarSidebarContent } from "~/calendar/components/sidebar";
 import { AccountSettingsView } from "~/settings/account";
 import { LLM } from "~/settings/ai/llm";
 import { STT } from "~/settings/ai/stt";
-import { SectionLabel } from "~/settings/components";
 import { SettingsDictation } from "~/settings/dictation";
 import {
   SettingsApp,
@@ -23,14 +24,7 @@ import { SettingsRecipes } from "~/settings/recipes";
 import { SettingsSync } from "~/settings/sync";
 import { SettingsWebhook } from "~/settings/webhook";
 import { StandardContentWrapper } from "~/shared/main";
-import { type Tab, useTabs } from "~/store/zustand/tabs";
-
-const HUBS = [
-  { id: "general", title: <Trans>General &amp; System</Trans> },
-  { id: "ai", title: <Trans>AI &amp; Speech</Trans> },
-  { id: "integrations", title: <Trans>Integrations &amp; Sync</Trans> },
-  { id: "account", title: <Trans>Account &amp; Storage</Trans> },
-] as const;
+import type { Tab } from "~/store/zustand/tabs";
 
 export function TabContentSettings({
   tab,
@@ -46,23 +40,21 @@ export function TabContentSettings({
 
 function SettingsView({ tab }: { tab: Extract<Tab, { type: "settings" }> }) {
   const isMacos = platform() === "macos";
-  const updateSettingsTabState = useTabs(
-    (state) => state.updateSettingsTabState,
-  );
   const containerRef = useRef<HTMLDivElement>(null);
   const selected = resolveSettingsHub(tab.state?.tab);
-  const hub = HUBS.find((candidate) => candidate.id === selected) ?? HUBS[0];
   const activeSection = tab.state?.section;
 
-  useEffect(() => {
-    if (!activeSection || !containerRef.current) return;
-    const target = containerRef.current.querySelector(
-      `[data-section="${activeSection}"]`,
-    );
-    if (target) {
-      target.scrollIntoView({ behavior: "smooth", block: "start" });
-    }
-  }, [activeSection, hub.id]);
+  useLayoutEffect(() => {
+    const container = containerRef.current;
+    if (!container) return;
+    const target = activeSection
+      ? Array.from(
+          container.querySelectorAll<HTMLElement>("[data-section]"),
+        ).find((element) => element.dataset.section === activeSection)
+      : null;
+    if (target) target.scrollIntoView({ block: "start" });
+    else container.scrollTop = 0;
+  }, [activeSection, selected]);
 
   return (
     <main
@@ -73,120 +65,73 @@ function SettingsView({ tab }: { tab: Extract<Tab, { type: "settings" }> }) {
         ref={containerRef}
         className="scroll-fade-y scrollbar-hide h-full w-full flex-1 overflow-y-auto px-8 py-7"
       >
-        <div className="mx-auto flex w-full max-w-4xl flex-col gap-7">
-          <header>
-            <div className="text-muted-foreground mb-2 text-[10px] font-semibold tracking-[0.09em] uppercase">
-              <Trans>Preferences</Trans>
-            </div>
-            <SettingsPageTitle title={<Trans>Settings</Trans>} />
-            <p className="text-muted-foreground mt-3 text-sm">
-              <Trans>
-                A few thoughtful controls for your workspace on this device.
-              </Trans>
-            </p>
-            <nav
-              aria-label="Settings hubs"
-              className="border-border/70 mt-6 flex flex-wrap gap-1 border-b pb-2"
-            >
-              {HUBS.map((item) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  aria-pressed={item.id === hub.id}
-                  onClick={() => updateSettingsTabState(tab, { tab: item.id })}
-                  className={
-                    item.id === hub.id
-                      ? "bg-muted text-foreground rounded-md px-3 py-2 text-sm font-medium"
-                      : "text-muted-foreground hover:text-foreground rounded-md px-3 py-2 text-sm"
-                  }
-                >
-                  {item.title}
-                </button>
-              ))}
-            </nav>
-          </header>
+        <div className="mx-auto flex w-full max-w-4xl flex-col gap-4">
+          <h1 className="text-muted-foreground text-xs font-medium">
+            {settingsPages[selected].label}
+          </h1>
           <div className="flex flex-col gap-8">
-            {hub.id === "general" && (
+            {selected === "general" && (
               <>
-                <SettingsSection
-                  title={<Trans>Appearance &amp; preferences</Trans>}
-                  data-section="app"
-                >
+                <section data-section="app">
                   <SettingsApp />
-                </SettingsSection>
-                <SettingsSection
-                  title={<Trans>Notifications</Trans>}
-                  data-section="notifications"
-                >
+                </section>
+                <section data-section="notifications">
                   <SettingsNotifications />
-                </SettingsSection>
-                <SettingsSection
-                  title={<Trans>Local system</Trans>}
-                  data-section="permissions"
-                >
-                  {isMacos && <SettingsPermissions />}
-                  <div data-section="personalization">
-                    <SettingsPersonalization />
-                  </div>
-                  <div data-section="dictation">
-                    <SettingsDictation />
-                  </div>
-                </SettingsSection>
+                </section>
+                {isMacos && (
+                  <section data-section="permissions">
+                    <SettingsPermissions />
+                  </section>
+                )}
+                <section data-section="personalization">
+                  <SettingsPersonalization />
+                </section>
+                <section data-section="dictation">
+                  <SettingsDictation />
+                </section>
               </>
             )}
-            {hub.id === "ai" && (
+            {selected === "ai" && (
               <>
-                <SettingsSection
-                  title={<Trans>Speech recognition</Trans>}
-                  data-section="transcription"
-                >
+                <section data-section="transcription">
                   <STT />
-                </SettingsSection>
-                <SettingsSection
-                  title={<Trans>Language models</Trans>}
-                  data-section="intelligence"
-                >
+                </section>
+                <section data-section="intelligence">
                   <LLM />
-                </SettingsSection>
-                <SettingsSection
-                  title={<Trans>Recipes</Trans>}
-                  data-section="recipes"
-                >
+                </section>
+                <section data-section="recipes">
                   <SettingsRecipes />
-                </SettingsSection>
+                </section>
               </>
             )}
-            {hub.id === "integrations" && (
+            {selected === "integrations" && (
               <>
-                <SettingsSection
-                  title={<Trans>Calendar providers</Trans>}
+                <section
+                  className="flex flex-col gap-4"
                   data-section="calendar"
                 >
+                  <SettingsPageTitle
+                    title={<Trans>Calendar providers</Trans>}
+                  />
                   <SyncProvider>
                     <CalendarSidebarContent />
                   </SyncProvider>
-                </SettingsSection>
-                <SettingsSection
-                  title={<Trans>Connected services</Trans>}
-                  data-section="gmail"
-                >
+                </section>
+                <section data-section="gmail">
                   <SettingsGmail />
-                  <div data-section="webhook">
-                    <SettingsWebhook />
-                  </div>
-                </SettingsSection>
-                <SettingsSection
-                  title={<Trans>Local integrations</Trans>}
-                  data-section="mcp"
-                >
+                </section>
+                <section data-section="webhook">
+                  <SettingsWebhook />
+                </section>
+                <section data-section="mcp">
                   <SettingsMcp />
-                  <div data-section="sync">
-                    <SettingsSync />
-                  </div>
-                </SettingsSection>
+                </section>
+                <section data-section="sync">
+                  <SettingsSync />
+                </section>
               </>
             )}
-            {hub.id === "account" && (
+            {selected === "account" && (
               <div data-section="account">
                 <AccountSettingsView />
               </div>
@@ -195,23 +140,6 @@ function SettingsView({ tab }: { tab: Extract<Tab, { type: "settings" }> }) {
         </div>
       </div>
     </main>
-  );
-}
-
-function SettingsSection({
-  title,
-  children,
-  "data-section": dataSection,
-}: {
-  title: ReactNode;
-  children: ReactNode;
-  "data-section"?: string;
-}) {
-  return (
-    <section data-section={dataSection} className="flex flex-col gap-3">
-      <SectionLabel>{title}</SectionLabel>
-      <div className="flex flex-col gap-4">{children}</div>
-    </section>
   );
 }
 

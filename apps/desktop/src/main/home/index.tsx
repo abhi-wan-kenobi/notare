@@ -98,8 +98,7 @@ function HomeView() {
   const { t } = useLingui();
   const tz = useTimezone();
   const now = useNow();
-  const today = toTz(now, tz);
-  const todayKey = format(today, "yyyy-MM-dd");
+  const today = useMemo(() => toTz(now, tz), [now, tz]);
 
   const eventsTable = useTimelineEventsTable();
   const sessions = useSessionSummaries();
@@ -119,30 +118,6 @@ function HomeView() {
           OR (external_event_id IS NOT NULL AND external_event_id != '')
           OR (series_id IS NOT NULL AND series_id != ''))
     `,
-  });
-
-  const { data: attendeesByEventId = EMPTY_ATTENDEES } = useLiveQuery<
-    EventParticipantsSqlRow,
-    Record<string, string[]>
-  >({
-    sql: `
-      SELECT id, participants_json
-      FROM events
-      WHERE deleted_at IS NULL
-    `,
-    mapRows: (rows) =>
-      Object.fromEntries(
-        rows.map(({ id, participants_json }) => [
-          id,
-          parseEventParticipants(participants_json ?? undefined)
-            .filter((participant) => participant.is_current_user !== true)
-            .map(
-              (participant) =>
-                participant.name?.trim() || participant.email?.trim() || "",
-            )
-            .filter(Boolean),
-        ]),
-      ),
   });
 
   const { data: openActionItemsCount = 0 } = useLiveQuery<
@@ -187,27 +162,30 @@ function HomeView() {
   }, [sessionLinks]);
 
   const weekStartsOn = useWeekStartsOn();
-  const comingUp = useMemo(() => {
-    if (!eventsTable) return [];
-    const tomorrowStart = startOfDay(addDays(today, 1));
-    const weekEnd = endOfWeek(today, { weekStartsOn });
-
-    return Object.entries(eventsTable)
-      .filter(([, event]) => event.title && event.started_at)
-      .filter(([, event]) => {
-        const startedAt = toTz(event.started_at as string, tz);
-        return (
-          startedAt.getTime() >= now.getTime() &&
-          startedAt.getTime() <= weekEnd.getTime()
-        );
-      })
-      .sort((a, b) =>
-        String(a[1].started_at).localeCompare(String(b[1].started_at)),
-      )
+  const { comingUp, scheduledTodayCount } = useMemo(() => {
+    if (!eventsTable) return { comingUp: [], scheduledTodayCount: 0 };
+    // Compute calendar boundaries in the user's zone once. Local days can
+    // have 23 or 25 hours, but event instants compare directly as epoch ms.
+    const day = startOfDay(today);
+    const start = day.getTime();
+    const tomorrow = addDays(day, 1).getTime();
+    const afterTomorrow = addDays(day, 2).getTime();
+    const weekEnd = endOfWeek(today, { weekStartsOn }).getTime();
+    let scheduledTodayCount = 0;
+    const upcoming: { id: string; time: number }[] = [];
+    for (const id in eventsTable) {
+      const event = eventsTable[id];
+      if (!event.title || !event.started_at) continue;
+      const time = Date.parse(event.started_at);
+      if (time >= start && time < tomorrow) scheduledTodayCount++;
+      if (time >= today.getTime() && time <= weekEnd)
+        upcoming.push({ id, time });
+    }
+    const comingUp = upcoming
+      .sort((a, b) => a.time - b.time)
       .slice(0, COMING_UP_LIMIT)
-      .map(([id, event]) => {
-        const eventDate = toTz(event.started_at as string, tz);
-        const dayKey = format(eventDate, "yyyy-MM-dd");
+      .map(({ id, time }) => {
+        const event = eventsTable[id];
         return {
           id,
           title: event.title as string,
@@ -216,9 +194,9 @@ function HomeView() {
           isRecurring: Boolean(event.recurrence_series_id),
           seriesId: seriesIdForEvent(event) || undefined,
           dayLabel:
-            dayKey === todayKey
+            time < tomorrow
               ? "today"
-              : dayKey === format(tomorrowStart, "yyyy-MM-dd")
+              : time < afterTomorrow
                 ? "tomorrow"
                 : "later",
           sessionId:
@@ -235,38 +213,45 @@ function HomeView() {
                   event.tracking_id_event,
                 ))
               : undefined),
-          attendees: attendeesByEventId[id] ?? [],
           cadence: getRecurrenceCadence(eventsTable, seriesIdForEvent(event)),
         };
       });
-  }, [
-    attendeesByEventId,
-    eventsTable,
-    now,
-    sessionIdByEventId,
-    today,
-    todayKey,
-    tz,
-    weekStartsOn,
-  ]);
+    return { comingUp, scheduledTodayCount };
+  }, [eventsTable, sessionIdByEventId, today, weekStartsOn]);
 
-  const scheduledTodayCount = useMemo(() => {
-    if (!eventsTable) return 0;
-    return Object.values(eventsTable).filter((event) => {
-      if (!event.title || !event.started_at) return false;
-      return (
-        format(toTz(event.started_at as string, tz), "yyyy-MM-dd") === todayKey
-      );
-    }).length;
-  }, [eventsTable, todayKey, tz]);
+  const { data: attendeesByEventId = EMPTY_ATTENDEES } = useLiveQuery<
+    EventParticipantsSqlRow,
+    Record<string, string[]>
+  >({
+    sql: `
+      SELECT id, participants_json FROM events
+      WHERE deleted_at IS NULL AND id IN (SELECT value FROM json_each(?))
+    `,
+    params: [JSON.stringify(comingUp.map(({ id }) => id))],
+    enabled: comingUp.length > 0,
+    mapRows: (rows) =>
+      Object.fromEntries(
+        rows.map(({ id, participants_json }) => [
+          id,
+          parseEventParticipants(participants_json ?? undefined)
+            .filter((participant) => participant.is_current_user !== true)
+            .map(
+              (participant) =>
+                participant.name?.trim() || participant.email?.trim() || "",
+            )
+            .filter(Boolean),
+        ]),
+      ),
+  });
 
+  const weekStartMs = startOfWeek(today, { weekStartsOn }).getTime();
   const recordedThisWeekCount = useMemo(() => {
-    const weekStartMs = startOfWeek(today, { weekStartsOn }).getTime();
-    return sessions.filter((session) => {
-      const created = new Date(session.created_at).getTime();
-      return !Number.isNaN(created) && created >= weekStartMs;
-    }).length;
-  }, [sessions, today, weekStartsOn]);
+    let count = 0;
+    for (const session of sessions) {
+      if (Date.parse(session.created_at) >= weekStartMs) count++;
+    }
+    return count;
+  }, [sessions, weekStartMs]);
 
   const recentNotes = sessions.slice(0, RECENT_NOTES_LIMIT);
   const seriesIdBySessionId = useMemo(
@@ -406,9 +391,9 @@ function HomeView() {
                               <RepeatIcon size={13} />
                             </span>
                           ) : null}
-                          {event.attendees.length ? (
+                          {attendeesByEventId[event.id]?.length ? (
                             <div className="text-muted-foreground truncate text-xs">
-                              {event.attendees.join(", ")}
+                              {attendeesByEventId[event.id].join(", ")}
                             </div>
                           ) : null}
                         </div>

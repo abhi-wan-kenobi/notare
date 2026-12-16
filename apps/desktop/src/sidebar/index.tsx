@@ -25,7 +25,7 @@ import { openSurfaceTab, surfaceFromTabType } from "./surface-navigation";
 import { TemplatesNav } from "./templates";
 
 import { useLiveQuery } from "~/db";
-import { useSessionSummaries } from "~/session/queries";
+import { useSessionTitles } from "~/session/queries";
 import { useOpenNoteDialog } from "~/shared/command-palette";
 import { useTabs } from "~/store/zustand/tabs";
 
@@ -246,28 +246,17 @@ function RecentSection({
   const recentlyOpenedSessionIds = useTabs(
     (state) => state.recentlyOpenedSessionIds,
   );
-  const sessions = useSessionSummaries();
+  const recentIds = useMemo(
+    () => recentlyOpenedSessionIds.slice(0, MAX_RECENT_DISPLAY),
+    [recentlyOpenedSessionIds],
+  );
+  const titles = useSessionTitles(recentIds);
   const openCurrent = useTabs((state) => state.openCurrent);
   const currentSessionId = useTabs((state) =>
     state.currentTab?.type === "sessions" ? state.currentTab.id : undefined,
   );
 
-  const sessionsMap = useMemo(
-    () => new Map(sessions.map((session) => [session.id, session])),
-    [sessions],
-  );
-
-  const recentSessions = useMemo(
-    () =>
-      recentlyOpenedSessionIds
-        .slice(0, MAX_RECENT_DISPLAY)
-        .map((id) => sessionsMap.get(id))
-        .filter((session): session is NonNullable<typeof session> =>
-          Boolean(session),
-        ),
-    [recentlyOpenedSessionIds, sessionsMap],
-  );
-
+  const recentSessions = recentIds.filter((id) => titles.has(id));
   if (recentSessions.length === 0) {
     return null;
   }
@@ -278,20 +267,20 @@ function RecentSection({
         <Trans>Recent</Trans>
       </div>
       <div className="flex flex-col gap-0.5">
-        {recentSessions.map((session) => (
+        {recentSessions.map((id) => (
           <button
-            key={session.id}
+            key={id}
             type="button"
-            onClick={() => openCurrent({ type: "sessions", id: session.id })}
+            onClick={() => openCurrent({ type: "sessions", id })}
             className={cn([
               "flex h-[34px] w-full items-center rounded-md px-2 text-left text-xs",
-              activeSurface === "meetings" && session.id === currentSessionId
+              activeSurface === "meetings" && id === currentSessionId
                 ? "bg-sidebar-accent text-foreground"
                 : "text-foreground/90 hover:bg-accent/50",
             ])}
           >
             <span className="flex-1 truncate">
-              {session.title || t`Untitled`}
+              {titles.get(id) || t`Untitled`}
             </span>
           </button>
         ))}

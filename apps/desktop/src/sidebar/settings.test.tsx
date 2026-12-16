@@ -97,7 +97,7 @@ describe("SettingsNav", () => {
     screen.getByRole("button", { name: "Integrations & Sync" }).click();
     expect(mocks.updateSettingsTabState).toHaveBeenCalledWith(
       mocks.currentTab,
-      { tab: "integrations" },
+      { tab: "integrations", section: null },
     );
   });
 });

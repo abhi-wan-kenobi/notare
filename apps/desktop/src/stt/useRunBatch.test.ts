@@ -11,6 +11,20 @@ import {
 } from "./useRunBatch";
 import { useRunBatch } from "./useRunBatch";
 
+import {
+  getSpeakerSuggestions,
+  replaceSpeakerSuggestions,
+} from "~/contacts/speaker-suggestions";
+
+const voice = vi.hoisted(() => ({ runDiarization: vi.fn(), current: vi.fn() }));
+vi.mock("@hypr/plugin-transcription", () => ({ commands: voice }));
+vi.mock("~/contacts/voice-profiles", () => ({
+  loadEnrolledVoiceProfiles: async () => [
+    { human_id: "alice", profileId: "p1", embedding: [0.5] },
+  ],
+  loadVoiceProfileFingerprints: voice.current,
+}));
+
 const {
   startTranscriptionMock,
   useListenerMock,
@@ -404,6 +418,92 @@ describe("useRunBatch", () => {
             ? ""
             : [],
     );
+  });
+
+  test.each(["current", "forgotten", "replaced"])(
+    "keeps a %s voice match out of transcript writes",
+    async (status) => {
+      useSTTConnectionMock.mockReturnValue({
+        conn: {
+          provider: "hyprnote",
+          model: "QuantizedTiny",
+          baseUrl: "http://127.0.0.1:5555",
+          apiKey: "",
+        },
+      });
+      startTranscriptionMock.mockImplementationOnce(
+        async (_params, options) => {
+          options.handlePersist(
+            [{ text: "hello", start_ms: 0, end_ms: 100, channel: 0 }],
+            [],
+          );
+        },
+      );
+      voice.runDiarization.mockImplementationOnce(
+        async (_path, _count, words) => ({
+          status: "ok",
+          data: {
+            word_speakers: [{ word_id: words[0].id, speaker_index: 2 }],
+            speaker_humans: [{ speaker_index: 2, human_id: "alice" }],
+          },
+        }),
+      );
+      voice.current.mockResolvedValueOnce(
+        status === "forgotten"
+          ? []
+          : [
+              {
+                humanId: "alice",
+                profileId: status === "replaced" ? "p2" : "p1",
+              },
+            ],
+      );
+      const { result } = renderHook(() => useRunBatch("session-1"));
+      await act(async () => {
+        await result.current("/tmp/session.wav");
+      });
+      const transcriptId = createTranscriptMock.mock.calls[0][0].id;
+      const writes = appendTranscriptWordsAndHintsMock.mock.calls;
+      expect(writes).toEqual([
+        [
+          transcriptId,
+          [],
+          [expect.objectContaining({ type: "provider_speaker_index" })],
+        ],
+      ]);
+      expect(JSON.stringify(writes)).not.toContain("alice");
+      const matches = getSpeakerSuggestions(transcriptId);
+      expect(matches.map((s) => s.humanId)).toEqual(
+        status === "current" ? ["alice"] : [],
+      );
+      replaceSpeakerSuggestions(transcriptId, []);
+    },
+  );
+
+  test("preserves prior suggestions when replacing a transcript fails", async () => {
+    const old = {
+      sessionId: "session-1",
+      transcriptId: "old",
+      channel: 0,
+      speakerIndex: 1,
+      wordIds: ["word"],
+      humanId: "alice",
+      profileId: "p1",
+    };
+    replaceSpeakerSuggestions("old", [old]);
+    createTranscriptMock.mockRejectedValueOnce(new Error("disk full"));
+    startTranscriptionMock.mockImplementationOnce(async (_params, options) => {
+      options.handlePersist(
+        [{ text: "hello", start_ms: 0, end_ms: 100, channel: 0 }],
+        [],
+      );
+    });
+    const { result } = renderHook(() => useRunBatch("session-1"));
+    await expect(result.current("/tmp/session.wav")).rejects.toThrow(
+      "disk full",
+    );
+    expect(getSpeakerSuggestions("old")).toEqual([old]);
+    replaceSpeakerSuggestions("old", []);
   });
 
   test("waits for streamed SQLite persists before retention", async () => {

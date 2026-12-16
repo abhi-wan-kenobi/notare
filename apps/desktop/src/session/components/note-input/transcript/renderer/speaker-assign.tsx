@@ -2,7 +2,9 @@ import { Trans, useLingui } from "@lingui/react/macro";
 import { SearchIcon } from "lucide-react";
 import { useCallback, useMemo, useState } from "react";
 
+import { commands as fsSyncCommands } from "@hypr/plugin-fs-sync";
 import type { EventParticipant } from "@hypr/store";
+import { Button } from "@hypr/ui/components/ui/button";
 import { Checkbox } from "@hypr/ui/components/ui/checkbox";
 import {
   AppFloatingPanel,
@@ -13,8 +15,21 @@ import {
 import { sonnerToast } from "@hypr/ui/components/ui/toast";
 import { cn } from "@hypr/utils";
 
+import { useTranscriptOffset } from "./data-hooks";
+
 import { useSessionEventParticipants } from "~/calendar/queries";
 import { createHuman, useHumans } from "~/contacts/queries";
+import {
+  dismissSpeakerSuggestion,
+  type SpeakerSuggestion,
+  useSpeakerSuggestion,
+} from "~/contacts/speaker-suggestions";
+import {
+  collectVoiceSpans,
+  enrollVoice,
+  MIN_ENROLLMENT_SPEECH_MS,
+  selectSpeakerWords,
+} from "~/contacts/voice-profiles";
 import {
   addSessionParticipant,
   useSession,
@@ -41,33 +56,8 @@ export function SpeakerAssignPopover({
   onAssigned?: (humanId: string) => void;
 }) {
   const [open, setOpen] = useState(false);
-  const sessionId = useTranscript(transcriptId)?.sessionId;
-
-  const handleOpenChange = useCallback((nextOpen: boolean) => {
-    setOpen(nextOpen);
-  }, []);
-
-  const handleAssign = useCallback(
-    async (humanId: string, assignmentMode: AssignmentMode) => {
-      if (segment.words.length === 0) return;
-      const anchorWordId = getAssignmentAnchorWordId(segment);
-      if (!anchorWordId) return;
-      await assignTranscriptSpeaker({
-        transcriptId,
-        segmentKey: segment.key,
-        humanId,
-        anchorWordId,
-        mode: assignmentMode,
-        wordIds: getAssignmentWordIds(segment),
-      });
-      onAssigned?.(humanId);
-      handleOpenChange(false);
-    },
-    [handleOpenChange, onAssigned, transcriptId, segment],
-  );
-
   return (
-    <Popover open={open} onOpenChange={handleOpenChange}>
+    <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <button
           type="button"
@@ -82,17 +72,113 @@ export function SpeakerAssignPopover({
           {label}
         </button>
       </PopoverTrigger>
-      <PopoverContent
-        variant="app"
-        side="right"
-        align="start"
-        sideOffset={8}
-        collisionPadding={16}
-        className="max-h-[min(var(--radix-popover-content-available-height),28rem)] w-80"
-      >
-        <ParticipantList sessionId={sessionId} onSelect={handleAssign} />
-      </PopoverContent>
+      {open && (
+        <SpeakerReview
+          segment={segment}
+          transcriptId={transcriptId}
+          onAssigned={onAssigned}
+          close={() => setOpen(false)}
+        />
+      )}
     </Popover>
+  );
+}
+
+// Only the open popover needs transcript words, audio offsets and suggestions.
+function SpeakerReview({
+  segment,
+  transcriptId,
+  onAssigned,
+  close,
+}: {
+  segment: Segment;
+  transcriptId: string;
+  onAssigned?: (humanId: string) => void;
+  close: () => void;
+}) {
+  const { t } = useLingui();
+  const transcript = useTranscript(transcriptId);
+  const sessionId = transcript?.sessionId;
+  const offsetMs = useTranscriptOffset(transcriptId);
+  // Review-only: a tentative voice match for this speaker cluster, if any.
+  const suggestion = useSpeakerSuggestion({
+    transcript,
+    transcriptId,
+    segment,
+  });
+
+  const rememberVoice = useCallback(
+    async (humanId: string, assignmentMode: AssignmentMode) => {
+      if (!transcript) return;
+      try {
+        const { spans, speechMs } = collectVoiceSpans(
+          selectSpeakerWords(transcript, segment, assignmentMode),
+          offsetMs,
+        );
+        if (speechMs < MIN_ENROLLMENT_SPEECH_MS) {
+          sonnerToast.error(
+            t`Not enough speech from this speaker to remember their voice. Try "Apply to all", or a longer segment.`,
+          );
+          return;
+        }
+        const audio = await fsSyncCommands.audioPath(transcript.sessionId);
+        if (audio.status === "error") {
+          sonnerToast.error(
+            t`Couldn't remember this voice: the recording was not found.`,
+          );
+          return;
+        }
+        await enrollVoice({ humanId, audioPath: audio.data, spans });
+        sonnerToast.success(
+          t`Voice remembered. Speakers who sound like them will show up as a possible match you can accept or dismiss.`,
+        );
+      } catch {
+        sonnerToast.error(t`Couldn't remember this voice.`);
+      }
+    },
+    [offsetMs, segment, t, transcript],
+  );
+
+  const handleAssign = useCallback(
+    async (
+      humanId: string,
+      assignmentMode: AssignmentMode,
+      shouldRememberVoice: boolean,
+    ) => {
+      if (segment.words.length === 0) return;
+      const anchorWordId = getAssignmentAnchorWordId(segment);
+      if (!anchorWordId) return;
+      await assignTranscriptSpeaker({
+        transcriptId,
+        segmentKey: segment.key,
+        humanId,
+        anchorWordId,
+        mode: assignmentMode,
+        wordIds: getAssignmentWordIds(segment),
+      });
+      if (suggestion) dismissSpeakerSuggestion(suggestion);
+      if (shouldRememberVoice) void rememberVoice(humanId, assignmentMode);
+      onAssigned?.(humanId);
+      close();
+    },
+    [close, onAssigned, rememberVoice, segment, suggestion, transcriptId],
+  );
+
+  return (
+    <PopoverContent
+      variant="app"
+      side="right"
+      align="start"
+      sideOffset={8}
+      collisionPadding={16}
+      className="max-h-[min(var(--radix-popover-content-available-height),28rem)] w-80"
+    >
+      <ParticipantList
+        sessionId={sessionId}
+        suggestion={suggestion}
+        onSelect={handleAssign}
+      />
+    </PopoverContent>
   );
 }
 
@@ -270,10 +356,16 @@ export function buildEventSpeakerParticipantOptions({
 
 function ParticipantList({
   sessionId,
+  suggestion,
   onSelect,
 }: {
   sessionId: string | undefined;
-  onSelect: (humanId: string, mode: AssignmentMode) => Promise<void>;
+  suggestion: SpeakerSuggestion | null;
+  onSelect: (
+    humanId: string,
+    mode: AssignmentMode,
+    rememberVoice: boolean,
+  ) => Promise<void>;
 }) {
   const { t } = useLingui();
   const session = useSession(sessionId ?? "");
@@ -288,6 +380,7 @@ function ParticipantList({
     useState<SpeakerParticipantOption | null>(null);
   const [applyToAllMatching, setApplyToAllMatching] = useState(true);
   const [assigning, setAssigning] = useState(false);
+  const [rememberVoice, setRememberVoice] = useState(false);
 
   const participants = useMemo(
     () =>
@@ -408,7 +501,7 @@ function ParticipantList({
     [contacts, session?.user_id],
   );
 
-  const handleConfirm = useCallback(() => {
+  const confirmSelection = useCallback(() => {
     if (!selectedOption) {
       return;
     }
@@ -418,7 +511,11 @@ function ParticipantList({
       .then(async (humanId) => {
         if (!humanId) return;
         await linkHumanToSession(humanId);
-        await onSelect(humanId, applyToAllMatching ? "all" : "segment");
+        await onSelect(
+          humanId,
+          applyToAllMatching ? "all" : "segment",
+          rememberVoice,
+        );
       })
       .catch((error) => {
         console.error("[transcript] failed to assign speaker", error);
@@ -430,10 +527,78 @@ function ParticipantList({
     getCurrentHumanId,
     linkHumanToSession,
     onSelect,
+    rememberVoice,
     selectedOption,
     t,
   ]);
 
+  const [confirmVoice, setConfirmVoice] = useState(false);
+
+  const suggestionOption = useMemo(() => {
+    if (!suggestion) return null;
+    const human = humanRecords.find((row) => row.id === suggestion.humanId);
+    const name = human?.name.trim() || human?.email.trim();
+    return name
+      ? { id: suggestion.humanId, name, isSessionParticipant: false }
+      : null;
+  }, [humanRecords, suggestion]);
+
+  const handleAcceptSuggestion = useCallback(() => {
+    if (!suggestion || !suggestionOption) return;
+    setAssigning(true);
+    void linkHumanToSession(suggestion.humanId)
+      .then(() =>
+        onSelect(
+          suggestion.humanId,
+          applyToAllMatching ? "all" : "segment",
+          false,
+        ),
+      )
+      .catch((error) => {
+        console.error("[transcript] failed to assign speaker", error);
+        sonnerToast.error(t`Failed to assign speaker`);
+      })
+      .finally(() => setAssigning(false));
+  }, [
+    applyToAllMatching,
+    linkHumanToSession,
+    onSelect,
+    suggestion,
+    suggestionOption,
+    t,
+  ]);
+
+  // Confirm before mutating the transcript: relabeling can remount its header.
+  if (confirmVoice && selectedOption) {
+    return (
+      <div className="flex flex-col gap-3 p-3">
+        <h3 className="font-medium">
+          <Trans>Remember this voice?</Trans>
+        </h3>
+        <p className="text-muted-foreground text-sm">
+          <Trans>
+            Only continue if {selectedOption.name} agreed to voice matching.
+            Check that the selected speech is theirs alone. Notare saves a
+            voiceprint on this device for suggestions. Forget it from their
+            contact at any time.
+          </Trans>
+        </p>
+        <div className="flex justify-end gap-2">
+          <Button
+            size="sm"
+            variant="ghost"
+            disabled={assigning}
+            onClick={() => setConfirmVoice(false)}
+          >
+            <Trans>Cancel</Trans>
+          </Button>
+          <Button size="sm" disabled={assigning} onClick={confirmSelection}>
+            <Trans>I have permission</Trans>
+          </Button>
+        </div>
+      </div>
+    );
+  }
   return (
     <div className="flex max-h-[min(var(--radix-popover-content-available-height),28rem)] flex-col gap-1 overflow-hidden">
       <AppFloatingPanel className="flex min-h-0 flex-1 flex-col overflow-hidden">
@@ -453,6 +618,42 @@ function ParticipantList({
             />
           </div>
         </div>
+        {suggestion && suggestionOption && (
+          <div
+            data-speaker-suggestion
+            className="border-border bg-muted/50 mx-2 mt-2 rounded-md border px-3 py-2"
+          >
+            <p className="text-muted-foreground text-[11px] font-medium uppercase">
+              <Trans>Possible match</Trans>
+            </p>
+            <p className="mt-1 text-sm">
+              <Trans>
+                Their saved voice sounds like {suggestionOption.name}. This is a
+                suggestion, not an assignment.
+              </Trans>
+            </p>
+            <div className="mt-2 flex gap-2">
+              <button
+                type="button"
+                className="bg-primary text-primary-foreground h-7 rounded-full px-3 text-xs font-medium disabled:opacity-50"
+                disabled={assigning}
+                onClick={handleAcceptSuggestion}
+              >
+                <Trans>Use this person</Trans>
+              </button>
+              <button
+                type="button"
+                className="border-border h-7 rounded-full border px-3 text-xs"
+                disabled={assigning}
+                onClick={() => {
+                  if (suggestion) dismissSpeakerSuggestion(suggestion);
+                }}
+              >
+                <Trans>Dismiss</Trans>
+              </button>
+            </div>
+          </div>
+        )}
         <div className="min-h-0 flex-1 overflow-auto py-1">
           {groups.map((group) => (
             <div key={group.title}>
@@ -501,15 +702,26 @@ function ParticipantList({
         </div>
       </AppFloatingPanel>
       <div className="flex items-center gap-3 pt-1 pb-3 pl-2">
-        <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-2">
-          <Checkbox
-            checked={applyToAllMatching}
-            onCheckedChange={(value) => setApplyToAllMatching(value === true)}
-          />
-          <span className="text-muted-foreground text-sm whitespace-nowrap">
-            <Trans>Apply to all</Trans>
-          </span>
-        </label>
+        <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+          <label className="flex cursor-pointer items-center gap-2">
+            <Checkbox
+              checked={applyToAllMatching}
+              onCheckedChange={(value) => setApplyToAllMatching(value === true)}
+            />
+            <span className="text-muted-foreground text-sm whitespace-nowrap">
+              <Trans>Apply to all</Trans>
+            </span>
+          </label>
+          <label className="flex cursor-pointer items-center gap-2">
+            <Checkbox
+              checked={rememberVoice}
+              onCheckedChange={(value) => setRememberVoice(value === true)}
+            />
+            <span className="text-muted-foreground text-sm whitespace-nowrap">
+              <Trans>Remember voice</Trans>
+            </span>
+          </label>
+        </div>
         <button
           type="button"
           className={cn([
@@ -518,7 +730,9 @@ function ParticipantList({
             "disabled:pointer-events-none disabled:opacity-50",
           ])}
           disabled={!selectedOption || assigning}
-          onClick={handleConfirm}
+          onClick={() =>
+            rememberVoice ? setConfirmVoice(true) : confirmSelection()
+          }
         >
           <Trans>Confirm</Trans>
         </button>

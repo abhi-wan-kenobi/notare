@@ -635,6 +635,10 @@ mod tests {
         );
 
         assert!(!registry.contains("migration_import_runs"));
+        assert!(
+            !registry.contains("voice_profiles"),
+            "biometric data is device-local"
+        );
         for table in SYNCED_TABLES {
             assert!(crr_alter_guard_required(table), "{table} is synced");
         }

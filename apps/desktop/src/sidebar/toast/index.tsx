@@ -236,8 +236,18 @@ export function ToastArea({
 
   const registryPriorityToast =
     currentToast?.id === "downloading-model" ? currentToast : null;
+  // Settings already exposes the model controls. Persistent prompts would
+  // cover the page header and its top action in smaller windows.
+  const setupPrompt =
+    currentTab?.type === "settings" &&
+    (currentToast?.id === "missing-stt" ||
+      currentToast?.id === "missing-llm" ||
+      currentToast?.id === "upgrade-to-pro");
   const displayToast =
-    registryPriorityToast ?? transientToast ?? devtoolsToast ?? currentToast;
+    registryPriorityToast ??
+    transientToast ??
+    devtoolsToast ??
+    (setupPrompt ? null : currentToast);
   const displayToastKey =
     registryPriorityToast?.id ??
     transientToast?.key ??

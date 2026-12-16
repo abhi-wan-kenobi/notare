@@ -19,6 +19,7 @@ import {
 import { Textarea } from "@hypr/ui/components/ui/textarea";
 import { cn } from "@hypr/utils";
 
+import { PersonVoiceField } from "./person-voice-field";
 import {
   createOrganization,
   type HumanRecord,
@@ -209,6 +210,7 @@ export function DetailsColumn({
                 personId={human.id}
                 value={human.memo}
               />
+              <PersonVoiceField key={`${human.id}:voice`} personId={human.id} />
             </div>
 
             {personSessions.length > 0 && (

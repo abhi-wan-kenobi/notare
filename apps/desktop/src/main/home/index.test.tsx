@@ -121,6 +121,23 @@ describe("TabContentHome", () => {
   const renderHome = () =>
     render(<TabContentHome tab={{ type: "empty" } as never} />);
 
+  it("counts both repeated hours at the end of DST and orders by instant", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-11-01T07:00:00Z"));
+    mocks.eventsTable = {
+      late: { title: "Second hour", started_at: "2026-11-01T01:10:00-08:00" },
+      early: { title: "First hour", started_at: "2026-11-01T01:50:00-07:00" },
+      evening: { title: "Late evening", started_at: "2026-11-02T07:30:00Z" },
+      tomorrow: { title: "Next day", started_at: "2026-11-02T08:00:00Z" },
+    };
+    renderHome();
+    expect(screen.getByText("3 scheduled today")).toBeTruthy();
+    expect(screen.getAllByText(/hour$/).map((el) => el.textContent)).toEqual([
+      "First hour",
+      "Second hour",
+    ]);
+  });
+
   it("shows the need-a-summary count and opens the matching surface when clicked", () => {
     mocks.sessionsNeedingSummaryCount = 2;
 
