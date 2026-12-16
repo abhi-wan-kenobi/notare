@@ -1,7 +1,7 @@
 import { Trans, useLingui } from "@lingui/react/macro";
 import { platform } from "@tauri-apps/plugin-os";
 import { Command as CommandPrimitive } from "cmdk";
-import { format } from "date-fns";
+import { addDays, format, startOfDay } from "date-fns";
 import {
   CalendarDaysIcon,
   FileTextIcon,
@@ -51,22 +51,11 @@ import { type SettingsTab, useTabs } from "~/store/zustand/tabs";
 
 const MAX_RECENT_DISPLAY = 5;
 
-interface OpenNoteDialogProps {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  mainContentCenterOffset?: number;
-}
-
 type OpenNoteDialogContextValue = { open: () => void };
 type SessionLink = {
   session_id: string;
   event_id: string;
   external_event_id: string;
-};
-type Session = {
-  id: string;
-  title: string;
-  createdAt: string;
 };
 const EMPTY_SESSION_LINKS: SessionLink[] = [];
 const OpenNoteDialogContext = createContext<OpenNoteDialogContextValue | null>(
@@ -79,7 +68,6 @@ export function OpenNoteDialogProvider({
   children: React.ReactNode;
 }) {
   const [open, setOpen] = useState(false);
-  const mainContentCenterOffset = useMainContentCenterOffset();
   const openDialog = useCallback(() => setOpen(true), []);
 
   useHotkeys("mod+k", openDialog, {
@@ -93,11 +81,7 @@ export function OpenNoteDialogProvider({
   return (
     <OpenNoteDialogContext.Provider value={value}>
       {children}
-      <OpenNoteDialog
-        open={open}
-        onOpenChange={setOpen}
-        mainContentCenterOffset={mainContentCenterOffset}
-      />
+      {open && <OpenNoteDialog onOpenChange={setOpen} />}
     </OpenNoteDialogContext.Provider>
   );
 }
@@ -113,10 +97,11 @@ export function useOpenNoteDialog() {
 }
 
 export function OpenNoteDialog({
-  open,
   onOpenChange,
-  mainContentCenterOffset = 0,
-}: OpenNoteDialogProps) {
+}: {
+  onOpenChange: (open: boolean) => void;
+}) {
+  const mainContentCenterOffset = useMainContentCenterOffset();
   const { t } = useLingui();
   const [query, setQuery] = useState("");
   const { inspector } = useShell();
@@ -153,20 +138,27 @@ export function OpenNoteDialog({
     { label: t`Account & Storage`, tab: "account" },
   ];
 
-  const sessionsMap = useMemo(
-    () =>
-      new Map<string, Session>(
-        sessions.map((session) => [
-          session.id,
-          {
-            id: session.id,
-            title: session.title || t`Untitled`,
-            createdAt: session.created_at,
-          },
-        ]),
-      ),
-    [sessions, t],
-  );
+  // The SQL query already returns newest first. Prepare the searchable
+  // labels once, rather than formatting every date twice on every keystroke.
+  const meetings = useMemo(() => {
+    const recent = recentlyOpenedSessionIds.slice(0, MAX_RECENT_DISPLAY);
+    const front = new Map<
+      string,
+      { id: string; title: string; date: string }
+    >();
+    const rest = [];
+    for (const session of sessions) {
+      const row = {
+        id: session.id,
+        title: session.title || t`Untitled`,
+        date: formatSessionDate(session.created_at),
+      };
+      if (recent.includes(row.id)) front.set(row.id, row);
+      else rest.push(row);
+    }
+    const ordered = recent.flatMap((id) => front.get(id) ?? []);
+    return ordered.concat(rest);
+  }, [sessions, recentlyOpenedSessionIds, t]);
   const sessionIdByEventId = useMemo(() => {
     const byEventId = new Map<string, string>();
     const byTrackingId = new Map<string, string>();
@@ -178,54 +170,26 @@ export function OpenNoteDialog({
     }
     return { byEventId, byTrackingId };
   }, [sessionLinks]);
-  const sortedSessions = useMemo(
-    () =>
-      Array.from(sessionsMap.values()).sort((a, b) =>
-        b.createdAt.localeCompare(a.createdAt),
-      ),
-    [sessionsMap],
-  );
-  const recentSessions = useMemo(
-    () =>
-      recentlyOpenedSessionIds
-        .slice(0, MAX_RECENT_DISPLAY)
-        .map((id) => sessionsMap.get(id))
-        .filter((session): session is Session => session !== undefined),
-    [recentlyOpenedSessionIds, sessionsMap],
-  );
-  const recentSessionIds = useMemo(
-    () => new Set(recentSessions.map((session) => session.id)),
-    [recentSessions],
-  );
-  const otherSessions = useMemo(
-    () => sortedSessions.filter((session) => !recentSessionIds.has(session.id)),
-    [recentSessionIds, sortedSessions],
-  );
   const todayEvents = useMemo(() => {
-    const today = format(toTz(now, timezone), "yyyy-MM-dd");
+    const today = startOfDay(toTz(now, timezone));
+    const tomorrow = addDays(today, 1).getTime();
     return Object.entries(events ?? {})
       .filter(([, event]) => {
         if (!event.title || !event.started_at) return false;
-        return format(toTz(event.started_at, timezone), "yyyy-MM-dd") === today;
+        const start = Date.parse(event.started_at);
+        return start >= today.getTime() && start < tomorrow;
       })
       .sort((a, b) =>
         String(a[1].started_at).localeCompare(String(b[1].started_at)),
       );
   }, [events, now, timezone]);
 
-  const handleOpenChange = useCallback(
-    (nextOpen: boolean) => {
-      if (!nextOpen) setQuery("");
-      onOpenChange(nextOpen);
-    },
-    [onOpenChange],
-  );
   const run = useCallback(
     (action: () => void) => {
-      handleOpenChange(false);
+      onOpenChange(false);
       action();
     },
-    [handleOpenChange],
+    [onOpenChange],
   );
   const selectSession = useCallback(
     (sessionId: string) =>
@@ -260,12 +224,10 @@ export function OpenNoteDialog({
   }, []);
   const todayLabel = format(toTz(now, timezone), "PP");
 
-  if (!open) return null;
-
   return createPortal(
     <div
       className="fixed inset-0 z-50 bg-black/20 backdrop-blur-xs"
-      onClick={() => handleOpenChange(false)}
+      onClick={() => onOpenChange(false)}
     >
       <div
         data-tauri-drag-region
@@ -287,7 +249,7 @@ export function OpenNoteDialog({
             shouldFilter
             className="flex flex-col"
             onKeyDown={(event) => {
-              if (event.key === "Escape") handleOpenChange(false);
+              if (event.key === "Escape") onOpenChange(false);
             }}
           >
             <div className="border-border/60 flex items-center gap-3 border-b px-4 py-3">
@@ -304,7 +266,7 @@ export function OpenNoteDialog({
               </kbd>
               <button
                 aria-label={t`Close`}
-                onClick={() => handleOpenChange(false)}
+                onClick={() => onOpenChange(false)}
                 className="bg-accent/80 text-muted-foreground hover:bg-accent flex h-5 w-5 items-center justify-center rounded-full text-xs transition-colors"
               >
                 <XIcon className="h-3 w-3" />
@@ -395,9 +357,7 @@ export function OpenNoteDialog({
                 />
               </CommandPrimitive.Group>
 
-              {(recentSessions.length > 0 ||
-                otherSessions.length > 0 ||
-                todayEvents.length > 0) && (
+              {(meetings.length > 0 || todayEvents.length > 0) && (
                 <CommandPrimitive.Group
                   heading={
                     <GroupHeading>
@@ -405,22 +365,12 @@ export function OpenNoteDialog({
                     </GroupHeading>
                   }
                 >
-                  {recentSessions.map((session) => (
-                    <PaletteItem
-                      key={`recent-${session.id}`}
-                      value={`${session.title} ${formatSessionDate(session.createdAt)}`}
-                      label={session.title}
-                      date={formatSessionDate(session.createdAt)}
-                      icon={<NotebookTextIcon />}
-                      onSelect={() => selectSession(session.id)}
-                    />
-                  ))}
-                  {otherSessions.map((session) => (
+                  {meetings.map((session) => (
                     <PaletteItem
                       key={session.id}
-                      value={`${session.title} ${formatSessionDate(session.createdAt)}`}
+                      value={`${session.title} ${session.date}`}
                       label={session.title}
-                      date={formatSessionDate(session.createdAt)}
+                      date={session.date}
                       icon={<NotebookTextIcon />}
                       onSelect={() => selectSession(session.id)}
                     />

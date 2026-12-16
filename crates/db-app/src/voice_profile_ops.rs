@@ -116,14 +116,11 @@ pub async fn upsert_voice_profile(
 }
 
 pub async fn delete_voice_profile(pool: &SqlitePool, id: &str) -> Result<(), sqlx::Error> {
-    sqlx::query(
-        "UPDATE voice_profiles
-         SET deleted_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
-         WHERE id = ? AND deleted_at IS NULL",
-    )
-    .bind(id)
-    .execute(pool)
-    .await?;
+    // A tombstone would retain the biometric data after the user chose Forget.
+    sqlx::query("DELETE FROM voice_profiles WHERE id = ?")
+        .bind(id)
+        .execute(pool)
+        .await?;
 
     Ok(())
 }
@@ -184,5 +181,10 @@ mod tests {
 
         delete_voice_profile(db.pool(), "vp-1").await.unwrap();
         assert!(list_voice_profiles(db.pool()).await.unwrap().is_empty());
+        let stored: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM voice_profiles")
+            .fetch_one(db.pool())
+            .await
+            .unwrap();
+        assert_eq!(stored, 0);
     }
 }

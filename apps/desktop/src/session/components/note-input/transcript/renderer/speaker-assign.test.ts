@@ -11,7 +11,7 @@ import {
   type ReactElement,
   type ReactNode,
 } from "react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   buildEventSpeakerParticipantOptions,
@@ -23,26 +23,66 @@ import {
   type SpeakerParticipantOption,
 } from "./speaker-assign";
 
+import {
+  getSpeakerSuggestions,
+  replaceSpeakerSuggestions,
+  type SpeakerSuggestion,
+} from "~/contacts/speaker-suggestions";
 import type { Segment } from "~/stt/live-segment";
 
 const {
   assignTranscriptSpeakerMock,
   addSessionParticipantMock,
+  audioPathMock,
   createHumanMock,
+  enrollVoiceMock,
   toastErrorMock,
+  toastSuccessMock,
+  transcriptMock,
   useHumansMock,
   useSessionParticipantsMock,
 } = vi.hoisted(() => ({
   assignTranscriptSpeakerMock: vi.fn(),
   addSessionParticipantMock: vi.fn(),
+  audioPathMock: vi.fn(),
   createHumanMock: vi.fn(),
+  enrollVoiceMock: vi.fn(),
   toastErrorMock: vi.fn(),
+  toastSuccessMock: vi.fn(),
+  transcriptMock: {
+    current: { sessionId: "session-1", words: [], speakerHints: [] } as {
+      sessionId: string;
+      words: unknown[];
+      speakerHints: unknown[];
+    },
+  },
   useHumansMock: vi.fn(),
   useSessionParticipantsMock: vi.fn(),
 }));
 
 vi.mock("@hypr/ui/components/ui/toast", () => ({
-  sonnerToast: { error: toastErrorMock },
+  sonnerToast: { error: toastErrorMock, success: toastSuccessMock },
+}));
+
+vi.mock("@hypr/plugin-fs-sync", () => ({
+  commands: { audioPath: audioPathMock },
+}));
+
+vi.mock("./data-hooks", () => ({
+  useTranscriptOffset: () => 0,
+}));
+
+vi.mock("~/db", () => ({
+  executeTransaction: vi.fn(),
+  liveQueryClient: { execute: vi.fn() },
+  useLiveQuery: vi.fn(),
+}));
+
+vi.mock("~/contacts/voice-profiles", async () => ({
+  ...(await vi.importActual<typeof import("~/contacts/voice-profiles")>(
+    "~/contacts/voice-profiles",
+  )),
+  enrollVoice: enrollVoiceMock,
 }));
 
 vi.mock("@hypr/ui/components/ui/popover", async () => {
@@ -140,17 +180,30 @@ vi.mock("~/session/queries", () => ({
 
 vi.mock("~/stt/queries", () => ({
   assignTranscriptSpeaker: assignTranscriptSpeakerMock,
-  useTranscript: () => ({ sessionId: "session-1" }),
+  useTranscript: () => transcriptMock.current,
 }));
 
 beforeEach(() => {
   cleanup();
   vi.clearAllMocks();
+  replaceSpeakerSuggestions("transcript-1", []);
+  replaceSpeakerSuggestions("other-transcript", []);
   assignTranscriptSpeakerMock.mockResolvedValue(undefined);
   addSessionParticipantMock.mockResolvedValue(undefined);
   createHumanMock.mockResolvedValue("human-new");
   useHumansMock.mockReturnValue([{ id: "human-1", name: "Alice", email: "" }]);
   useSessionParticipantsMock.mockReturnValue([]);
+  transcriptMock.current = {
+    sessionId: "session-1",
+    words: [],
+    speakerHints: [],
+  };
+  audioPathMock.mockResolvedValue({ status: "ok", data: "/notes/audio.wav" });
+  enrollVoiceMock.mockResolvedValue(undefined);
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
 });
 
 function option(
@@ -261,7 +314,7 @@ describe("SpeakerAssignPopover", () => {
     );
 
     fireEvent.click(screen.getByRole("button", { name: "Speaker 2" }));
-    fireEvent.click(screen.getByRole("checkbox"));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Apply to all" }));
     fireEvent.click(screen.getByRole("button", { name: "Alice" }));
     fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
 
@@ -340,6 +393,292 @@ describe("SpeakerAssignPopover", () => {
       expect(confirm.disabled).toBe(false);
     });
     expect(screen.getByRole("button", { name: "Alice" })).not.toBeNull();
+  });
+
+  describe("Remember voice", () => {
+    const speakerHint = (wordId: string, speakerIndex: number) => ({
+      word_id: wordId,
+      type: "provider_speaker_index",
+      value: JSON.stringify({
+        provider: "hyprnote",
+        speaker_index: speakerIndex,
+      }),
+    });
+    const word = (id: string, start: number, end: number, channel = 1) => ({
+      id,
+      text: id,
+      start_ms: start,
+      end_ms: end,
+      channel,
+    });
+    const segment = {
+      id: "segment-1",
+      key: { channel: "RemoteParty", speaker_index: 2, speaker_human_id: null },
+      start_ms: 0,
+      end_ms: 1_500,
+      text: "hello",
+      words: [
+        {
+          id: "w1",
+          text: "hello",
+          start_ms: 0,
+          end_ms: 1_500,
+          channel: "RemoteParty",
+          is_final: true,
+        },
+      ],
+    } as Segment;
+
+    function openWithVoice() {
+      render(
+        createElement(SpeakerAssignPopover, {
+          segment,
+          transcriptId: "transcript-1",
+          color: "red",
+          label: "Speaker 2",
+        }),
+      );
+      fireEvent.click(screen.getByRole("button", { name: "Speaker 2" }));
+      fireEvent.click(screen.getByRole("checkbox", { name: "Remember voice" }));
+      fireEvent.click(screen.getByRole("button", { name: "Alice" }));
+      fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
+    }
+
+    async function assignWithVoice() {
+      openWithVoice();
+      await waitFor(() =>
+        expect(screen.getByText("Remember this voice?")).toBeTruthy(),
+      );
+      fireEvent.click(
+        screen.getByRole("button", { name: "I have permission" }),
+      );
+    }
+
+    it("waits for explicit consent before enrolling a voice", async () => {
+      transcriptMock.current = {
+        sessionId: "session-1",
+        words: [word("w1", 0, 4_000)],
+        speakerHints: [speakerHint("w1", 2)],
+      };
+
+      openWithVoice();
+
+      expect(screen.getByText("Remember this voice?")).toBeTruthy();
+      expect(assignTranscriptSpeakerMock).not.toHaveBeenCalled();
+      expect(enrollVoiceMock).not.toHaveBeenCalled();
+
+      fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+
+      expect(screen.queryByText("Remember this voice?")).toBeNull();
+      expect(enrollVoiceMock).not.toHaveBeenCalled();
+    });
+
+    it("learns the voice from every turn of that speaker on that channel", async () => {
+      transcriptMock.current = {
+        sessionId: "session-1",
+        words: [
+          word("w1", 0, 1_500),
+          word("w2", 1_700, 3_000),
+          word("w3", 3_000, 9_000),
+          word("w4", 10_000, 12_000, 0),
+          word("w5", 20_000, 22_000),
+        ],
+        speakerHints: [
+          speakerHint("w1", 2),
+          speakerHint("w2", 2),
+          speakerHint("w3", 0),
+          speakerHint("w4", 2),
+          speakerHint("w5", 2),
+        ],
+      };
+
+      await assignWithVoice();
+
+      await waitFor(() => {
+        expect(enrollVoiceMock).toHaveBeenCalledWith({
+          humanId: "human-1",
+          audioPath: "/notes/audio.wav",
+          spans: [
+            { start_ms: 0, end_ms: 3_000 },
+            { start_ms: 20_000, end_ms: 22_000 },
+          ],
+        });
+      });
+      expect(audioPathMock).toHaveBeenCalledWith("session-1");
+      await waitFor(() => expect(toastSuccessMock).toHaveBeenCalled());
+    });
+
+    it("refuses too little speech instead of saving a weak profile", async () => {
+      transcriptMock.current = {
+        sessionId: "session-1",
+        words: [word("w1", 0, 1_500)],
+        speakerHints: [speakerHint("w1", 2)],
+      };
+
+      await assignWithVoice();
+
+      await waitFor(() => expect(toastErrorMock).toHaveBeenCalled());
+      expect(assignTranscriptSpeakerMock).toHaveBeenCalled();
+      expect(enrollVoiceMock).not.toHaveBeenCalled();
+    });
+
+    it("reports a recording lookup that throws instead of leaving a rejection unhandled", async () => {
+      const consoleError = vi
+        .spyOn(console, "error")
+        .mockImplementation(() => {});
+      try {
+        audioPathMock.mockRejectedValue(new Error("ipc down"));
+        transcriptMock.current = {
+          sessionId: "session-1",
+          words: [word("w1", 0, 4_000)],
+          speakerHints: [speakerHint("w1", 2)],
+        };
+
+        await assignWithVoice();
+
+        await waitFor(() => expect(toastErrorMock).toHaveBeenCalled());
+        expect(assignTranscriptSpeakerMock).toHaveBeenCalled();
+        expect(enrollVoiceMock).not.toHaveBeenCalled();
+      } finally {
+        consoleError.mockRestore();
+      }
+    });
+
+    it("only assigns when Remember voice is left unticked", async () => {
+      render(
+        createElement(SpeakerAssignPopover, {
+          segment,
+          transcriptId: "transcript-1",
+          color: "red",
+          label: "Speaker 2",
+        }),
+      );
+      fireEvent.click(screen.getByRole("button", { name: "Speaker 2" }));
+      fireEvent.click(screen.getByRole("button", { name: "Alice" }));
+      fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
+
+      await waitFor(() =>
+        expect(assignTranscriptSpeakerMock).toHaveBeenCalled(),
+      );
+      expect(audioPathMock).not.toHaveBeenCalled();
+      expect(enrollVoiceMock).not.toHaveBeenCalled();
+    });
+  });
+});
+
+describe("speaker suggestions", () => {
+  const segment = {
+    id: "segment-1",
+    key: { channel: "RemoteParty", speaker_index: 2, speaker_human_id: null },
+    start_ms: 0,
+    end_ms: 2_000,
+    text: "hello there",
+    words: [
+      {
+        id: "w1",
+        text: "hello",
+        start_ms: 0,
+        end_ms: 2_000,
+        channel: "RemoteParty",
+        is_final: true,
+      },
+    ],
+  } as Segment;
+
+  function suggestion(
+    overrides: Partial<SpeakerSuggestion> = {},
+  ): SpeakerSuggestion {
+    return {
+      transcriptId: "transcript-1",
+      sessionId: "session-1",
+      channel: 1,
+      speakerIndex: 2,
+      wordIds: ["w1"],
+      humanId: "human-1",
+      profileId: "profile-1",
+      ...overrides,
+    };
+  }
+
+  function renderPopover() {
+    render(
+      createElement(SpeakerAssignPopover, {
+        segment,
+        transcriptId: "transcript-1",
+        color: "red",
+        label: "Speaker 2",
+      }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Speaker 2" }));
+  }
+
+  it("never names a speaker from a suggestion alone", () => {
+    replaceSpeakerSuggestions("transcript-1", [suggestion()]);
+    renderPopover();
+
+    // The label is still "Speaker 2"; the match is offered, not applied.
+    expect(screen.getByText("Possible match")).toBeTruthy();
+    expect(assignTranscriptSpeakerMock).not.toHaveBeenCalled();
+  });
+
+  it("applies the same assignment as a manual pick when accepted", async () => {
+    replaceSpeakerSuggestions("transcript-1", [suggestion()]);
+    renderPopover();
+
+    fireEvent.click(screen.getByRole("button", { name: "Use this person" }));
+
+    await waitFor(() => {
+      expect(assignTranscriptSpeakerMock).toHaveBeenCalledWith({
+        transcriptId: "transcript-1",
+        segmentKey: {
+          channel: "RemoteParty",
+          speaker_index: 2,
+          speaker_human_id: null,
+        },
+        humanId: "human-1",
+        anchorWordId: "w1",
+        mode: "all",
+        wordIds: ["w1"],
+      });
+    });
+    expect(getSpeakerSuggestions("transcript-1")).toEqual([]);
+  });
+
+  it("drops a declined match and keeps it gone", () => {
+    replaceSpeakerSuggestions("transcript-1", [suggestion()]);
+    renderPopover();
+
+    fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
+
+    expect(screen.queryByText("Possible match")).toBeNull();
+    expect(assignTranscriptSpeakerMock).not.toHaveBeenCalled();
+    expect(getSpeakerSuggestions("transcript-1")).toEqual([]);
+  });
+
+  it("hides a suggestion once a manual assignment covers the speaker", () => {
+    transcriptMock.current = {
+      sessionId: "session-1",
+      words: [],
+      speakerHints: [
+        {
+          word_id: "w1",
+          type: "user_speaker_assignment",
+          value: JSON.stringify({ human_id: "someone-else" }),
+        },
+      ],
+    };
+    replaceSpeakerSuggestions("transcript-1", [suggestion()]);
+    renderPopover();
+
+    expect(screen.queryByText("Possible match")).toBeNull();
+    expect(assignTranscriptSpeakerMock).not.toHaveBeenCalled();
+  });
+
+  it("ignores a suggestion scoped to a different transcript", () => {
+    replaceSpeakerSuggestions("other-transcript", [suggestion()]);
+    renderPopover();
+
+    expect(screen.queryByText("Possible match")).toBeNull();
   });
 });
 

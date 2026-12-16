@@ -1,3 +1,4 @@
+import { useLingui } from "@lingui/react/macro";
 import { platform } from "@tauri-apps/plugin-os";
 import { useCallback } from "react";
 
@@ -12,6 +13,15 @@ import { useSTTConnection } from "./useSTTConnection";
 
 import { useAuth } from "~/auth";
 import { useBillingAccess } from "~/auth/billing";
+import {
+  buildSpeakerSuggestions,
+  pruneSpeakerSuggestionsForSession,
+  replaceSpeakerSuggestions,
+} from "~/contacts/speaker-suggestions";
+import {
+  loadEnrolledVoiceProfiles,
+  loadVoiceProfileFingerprints,
+} from "~/contacts/voice-profiles";
 import { env } from "~/env";
 import {
   deleteProcessedAudioForRetention,
@@ -238,6 +248,7 @@ export function getSessionSpeakerCount(
 }
 
 export const useRunBatch = (sessionId: string) => {
+  const { t } = useLingui();
   const session = useSession(sessionId);
   const participants = useSessionParticipants(sessionId);
 
@@ -374,8 +385,12 @@ export const useRunBatch = (sessionId: string) => {
       let transcriptId: string | null = null;
       // Final word set (id + timing) captured from persist so a local
       // diarization pass can label them by speaker after transcription.
-      let diarizationWords: { id: string; start_ms: number; end_ms: number }[] =
-        [];
+      let diarizationWords: {
+        id: string;
+        start_ms: number;
+        end_ms: number;
+        channel: number;
+      }[] = [];
       const inferredNumSpeakers =
         options?.numSpeakers === undefined &&
         options?.minSpeakers === undefined &&
@@ -438,8 +453,12 @@ export const useRunBatch = (sessionId: string) => {
           // Batch persists in "replace" mode (last call = the full transcript),
           // so replace; append only if a custom persist path asks for it.
           // Words without timing can't be aligned to a speaker span — skip them.
-          const captured: { id: string; start_ms: number; end_ms: number }[] =
-            [];
+          const captured: {
+            id: string;
+            start_ms: number;
+            end_ms: number;
+            channel: number;
+          }[] = [];
           for (const w of newWords) {
             if (
               typeof w.start_ms === "number" &&
@@ -449,6 +468,7 @@ export const useRunBatch = (sessionId: string) => {
                 id: w.id,
                 start_ms: w.start_ms,
                 end_ms: w.end_ms,
+                channel: w.channel ?? 0,
               });
             }
           }
@@ -484,10 +504,11 @@ export const useRunBatch = (sessionId: string) => {
           });
 
           if (!transcriptId) {
-            transcriptId = id();
+            const newTranscriptId = id();
+            transcriptId = newTranscriptId;
             trackTranscriptWrite(
               createTranscript({
-                id: transcriptId,
+                id: newTranscriptId,
                 sessionId,
                 ownerUserId: session?.user_id ?? "",
                 createdAt,
@@ -499,7 +520,9 @@ export const useRunBatch = (sessionId: string) => {
                 words: newWords,
                 speakerHints: newHints,
                 replaceSession: true,
-              }),
+              }).then(() =>
+                pruneSpeakerSuggestionsForSession(sessionId, newTranscriptId),
+              ),
             );
           } else {
             trackTranscriptWrite(
@@ -555,6 +578,15 @@ export const useRunBatch = (sessionId: string) => {
         shouldRunLocalDiarization(target.provider, target.model)
       ) {
         try {
+          const enrolled = await loadEnrolledVoiceProfiles().catch(() => {
+            sonnerToast.message(
+              t`Couldn’t load voice profiles. Speakers will stay anonymous.`,
+            );
+            return [];
+          });
+          // A rerun invalidates earlier matches even if this pass finds none
+          // (or fails): word ids and clusters are about to change.
+          replaceSpeakerSuggestions(transcriptId, []);
           const diarized = await transcriptionCommands.runDiarization(
             filePath,
             // Only an EXPLICIT user-set count constrains diarization to exactly
@@ -566,15 +598,24 @@ export const useRunBatch = (sessionId: string) => {
             // options.numSpeakers); undefined falls back to auto-detect.
             fixedNumSpeakers ?? null,
             diarizationWords,
-            // Enrolled voice profiles for recognition — wired to the
-            // voice_profiles store + enrollment UX in P2.6 (#15). Empty for now
-            // means diarization-only ("Speaker N", no auto-naming).
-            [],
+            // Enrolled voices: the diarizer reports which speakers may be
+            // which enrolled person. Used only for in-memory suggestions.
+            enrolled.map(({ human_id, embedding }) => ({
+              human_id,
+              embedding,
+            })),
           );
-          if (
-            diarized.status === "ok" &&
-            diarized.data.word_speakers.length > 0
-          ) {
+          if (diarized.status === "error") {
+            console.error(
+              "[runBatch] on-device diarization failed",
+              diarized.error,
+            );
+          } else if (diarized.data.word_speakers.length > 0) {
+            if (diarized.data.suggestions_incomplete) {
+              sonnerToast.message(
+                t`Some speaker suggestions were unavailable. You can still assign names manually.`,
+              );
+            }
             const speakerHints: SpeakerHintWithId[] =
               diarized.data.word_speakers.map((r) => ({
                 id: id(),
@@ -586,6 +627,30 @@ export const useRunBatch = (sessionId: string) => {
                 }),
               }));
             await appendTranscriptWordsAndHints(transcriptId, [], speakerHints);
+
+            // Recheck identity after inference. Forget, deletion or replacement
+            // during a long decode must invalidate the old vector's match.
+            if (diarized.data.speaker_humans.length > 0) {
+              const profiles = await loadVoiceProfileFingerprints();
+              const snapshot = new Map(
+                enrolled.map((p) => [p.human_id, p.profileId]),
+              );
+              replaceSpeakerSuggestions(
+                transcriptId,
+                buildSpeakerSuggestions({
+                  transcriptId,
+                  sessionId,
+                  wordSpeakers: diarized.data.word_speakers,
+                  speakerHumans: diarized.data.speaker_humans,
+                  wordChannels: new Map(
+                    diarizationWords.map((word) => [word.id, word.channel]),
+                  ),
+                  profiles: profiles.filter(
+                    (row) => snapshot.get(row.humanId) === row.profileId,
+                  ),
+                }),
+              );
+            }
           }
         } catch (error) {
           console.error("[runBatch] on-device diarization failed", error);
@@ -610,6 +675,7 @@ export const useRunBatch = (sessionId: string) => {
       speakerCountSetting,
       startTranscription,
       sessionId,
+      t,
     ],
   );
 };

@@ -9,6 +9,8 @@ const mocks = vi.hoisted(() => ({
   clearDevtoolsPreview: vi.fn(),
   setToastActionTarget: vi.fn(),
   sessionMode: "inactive",
+  tabType: "empty",
+  sttModel: "model",
 }));
 
 vi.mock("~/auth", () => ({
@@ -34,7 +36,7 @@ vi.mock("~/shared/config", () => ({
     current_llm_provider: "local",
     current_llm_model: "model",
     current_stt_provider: "local",
-    current_stt_model: "model",
+    current_stt_model: mocks.sttModel,
   }),
 }));
 
@@ -57,7 +59,7 @@ vi.mock("~/store/zustand/tabs", () => ({
     }) => unknown,
   ) =>
     selector({
-      currentTab: { type: "empty" },
+      currentTab: { type: mocks.tabType },
       openNew: mocks.openNew,
       updateSettingsTabState: mocks.updateSettingsTabState,
     }),
@@ -95,6 +97,8 @@ describe("ToastArea", () => {
     mocks.clearDevtoolsPreview.mockClear();
     mocks.setToastActionTarget.mockClear();
     mocks.sessionMode = "inactive";
+    mocks.tabType = "empty";
+    mocks.sttModel = "model";
     useTransientToast.getState().clearToast();
   });
 
@@ -103,6 +107,22 @@ describe("ToastArea", () => {
     cleanup();
     document.body.innerHTML = "";
     vi.useRealTimers();
+  });
+
+  it("keeps Settings unobstructed without dismissing the setup prompt on Home", () => {
+    mocks.sttModel = "";
+    mocks.tabType = "settings";
+    const view = render(<ToastArea />);
+    act(() => {
+      vi.advanceTimersByTime(500);
+    });
+    expect(screen.queryByText("Transcription model needed")).toBeNull();
+    mocks.tabType = "empty";
+    view.rerender(<ToastArea />);
+    act(() => {
+      vi.advanceTimersByTime(500);
+    });
+    expect(screen.getByText("Transcription model needed")).toBeTruthy();
   });
 
   it("keeps the default toast placement fixed to the top chrome position", () => {

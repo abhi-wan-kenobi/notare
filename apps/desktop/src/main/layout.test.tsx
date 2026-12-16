@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 // Everything the real providers reach for is stubbed; `~/contexts/shell` and
@@ -75,16 +75,46 @@ vi.mock("~/store/zustand/tabs", () => ({
 
 import { ClassicMainLayout } from "./layout";
 
+import { useOpenNoteDialog } from "~/shared/command-palette";
+
+function PaletteTrigger() {
+  const palette = useOpenNoteDialog();
+  return <button onClick={palette.open}>Find notes</button>;
+}
+
 describe("ClassicMainLayout", () => {
-  afterEach(cleanup);
+  afterEach(() => {
+    cleanup();
+    vi.unstubAllGlobals();
+    Reflect.deleteProperty(HTMLElement.prototype, "scrollIntoView");
+  });
 
   it("mounts the main window with the command palette inside the shell", () => {
+    Object.defineProperty(HTMLElement.prototype, "scrollIntoView", {
+      configurable: true,
+      value: vi.fn(),
+    });
+    vi.stubGlobal("matchMedia", () => ({ matches: false }));
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      },
+    );
     render(
       <ClassicMainLayout>
-        <div>main window</div>
+        <PaletteTrigger />
       </ClassicMainLayout>,
     );
-
-    expect(screen.getByText("main window")).toBeTruthy();
+    const open = screen.getByText("Find notes");
+    fireEvent.click(open);
+    const input = screen.getByRole("combobox");
+    fireEvent.change(input, { target: { value: "project" } });
+    fireEvent.keyDown(input, { key: "Escape" });
+    expect(screen.queryByRole("combobox")).toBeNull();
+    fireEvent.click(open);
+    expect((screen.getByRole("combobox") as HTMLInputElement).value).toBe("");
   });
 });

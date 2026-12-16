@@ -87,8 +87,7 @@ vi.mock("~/store/zustand/tabs", () => ({
 
 import { OpenNoteDialog } from "./index";
 
-const renderPalette = () =>
-  render(<OpenNoteDialog open onOpenChange={vi.fn()} />);
+const renderPalette = () => render(<OpenNoteDialog onOpenChange={vi.fn()} />);
 
 describe("command palette", () => {
   beforeEach(() => {

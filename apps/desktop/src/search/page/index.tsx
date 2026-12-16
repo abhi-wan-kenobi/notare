@@ -1,13 +1,6 @@
 import { Trans, useLingui } from "@lingui/react/macro";
 import { FileTextIcon, MicIcon, SearchIcon } from "lucide-react";
-import {
-  Fragment,
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 
 import { commands as embeddingSearch } from "@hypr/plugin-embedding-search";
 import { Card, CardContent, CardHeader } from "@hypr/ui/components/ui/card";
@@ -23,7 +16,7 @@ import {
   type LexicalHit,
   type SemanticHit,
 } from "~/search/hybrid";
-import { useSessionSummaries } from "~/session/queries";
+import { useSessionTitles } from "~/session/queries";
 import { seekTo } from "~/session/seek";
 import { StandardContentWrapper } from "~/shared/main";
 import { type Tab, useTabs } from "~/store/zustand/tabs";
@@ -35,96 +28,105 @@ const MAX_SNIPPETS_PER_CARD = 3;
 /** Dense-arm fan-out; RRF re-ranks so a wide-ish k is fine. */
 const SEMANTIC_K = 60;
 const DEBOUNCE_MS = 250;
+const SEARCH_WAIT_MS = 8_000;
 
-function useDebouncedValue<T>(value: T, delayMs: number): T {
-  const [debounced, setDebounced] = useState(value);
-  useEffect(() => {
-    const timer = setTimeout(() => setDebounced(value), delayMs);
-    return () => clearTimeout(timer);
-  }, [value, delayMs]);
-  return debounced;
-}
+type SearchResults = {
+  query: string;
+  lexical?: LexicalHit[];
+  semantic?: SemanticHit[];
+  timedOut?: boolean;
+};
 
 export function TabContentSearch({ tab }: { tab: SearchTab }) {
   const { t } = useLingui();
   const { search: lexicalSearch, isIndexing } = useSearchEngine();
   const openNew = useTabs((state) => state.openNew);
-  const sessions = useSessionSummaries();
-
-  const sessionTitleById = useMemo(() => {
-    const map = new Map<string, string>();
-    for (const session of sessions) {
-      map.set(session.id, session.title);
-    }
-    return map;
-  }, [sessions]);
-
   const [query, setQuery] = useState(tab.query ?? "");
-  const debouncedQuery = useDebouncedValue(query, DEBOUNCE_MS);
-
-  const [results, setResults] = useState<HybridResult[]>([]);
-  const [contacts, setContacts] = useState<LexicalHit[]>([]);
-  const [isSearching, setIsSearching] = useState(false);
-  // Monotonic token so a slow response for an old query can't overwrite a newer one.
-  const requestToken = useRef(0);
+  const trimmedQuery = query.trim();
+  const [hits, setHits] = useState<SearchResults>({ query: "" });
 
   useEffect(() => {
-    const trimmed = debouncedQuery.trim();
-    const token = ++requestToken.current;
-
-    if (!trimmed) {
-      setResults([]);
-      setContacts([]);
-      setIsSearching(false);
-      return;
-    }
-
-    setIsSearching(true);
-
-    void Promise.all([
-      // Lexical (Tantivy BM25) arm — reuses the shared search engine hook.
-      lexicalSearch(trimmed, null)
-        .then((hits): LexicalHit[] =>
-          hits.map((hit) => ({
-            id: hit.document.id,
-            entityType: hit.document.type,
-            title: hit.document.title,
-            content: hit.document.content,
-            score: hit.score,
-          })),
-        )
-        .catch(() => [] as LexicalHit[]),
-      // Dense (semantic) arm — swallow errors so the page still works with the
-      // dense arm disabled (index not built / model not downloaded / S0 NO-GO).
-      embeddingSearch
-        .semanticSearch(trimmed, SEMANTIC_K, null)
-        .then((result): SemanticHit[] =>
-          result.status === "ok"
-            ? result.data.map((hit) => ({
-                chunkId: hit.chunkId,
-                sessionId: hit.sessionId,
-                sourceType: hit.sourceType,
-                text: hit.text,
-                startMs: hit.startMs,
-                distance: hit.distance,
-              }))
-            : [],
-        )
-        .catch(() => [] as SemanticHit[]),
-    ]).then(([lexical, semantic]) => {
-      if (token !== requestToken.current) return;
-      setResults(hybridBySession(lexical, semantic));
-      const matches = new Map<string, LexicalHit>();
-      for (const hit of lexical) {
-        if (hit.entityType !== "human" && hit.entityType !== "organization")
-          continue;
-        const key = `${hit.entityType}:${hit.id}`;
-        if (!matches.has(key)) matches.set(key, hit);
+    if (!trimmedQuery) return;
+    let cancelled = false;
+    let deadline: number | undefined;
+    const run = async () => {
+      let remaining = 2;
+      deadline = window.setTimeout(() => {
+        if (!cancelled)
+          setHits((previous) =>
+            previous.query === trimmedQuery
+              ? { ...previous, timedOut: true }
+              : { query: trimmedQuery, timedOut: true },
+          );
+      }, SEARCH_WAIT_MS);
+      // Neither arm waits on the other. In particular a cold embedding model
+      // must not hold back the index or the contact results.
+      const publish = (
+        partial: Partial<Pick<SearchResults, "lexical" | "semantic">>,
+      ) => {
+        if (cancelled) return;
+        const complete = --remaining === 0;
+        if (complete) clearTimeout(deadline);
+        setHits((previous) => ({
+          ...(previous.query === trimmedQuery
+            ? previous
+            : { query: trimmedQuery }),
+          ...partial,
+          ...(complete ? { timedOut: false } : {}),
+        }));
+      };
+      void lexicalSearch(trimmedQuery, null).then(
+        (rows) =>
+          publish({
+            lexical: rows.map(({ document, score }) => ({
+              id: document.id,
+              entityType: document.type,
+              title: document.title,
+              content: document.content,
+              score,
+            })),
+          }),
+        () => publish({ lexical: [] }),
+      );
+      try {
+        const result = await embeddingSearch.semanticSearch(
+          trimmedQuery,
+          SEMANTIC_K,
+          null,
+        );
+        publish({ semantic: result.status === "ok" ? result.data : [] });
+      } catch {
+        publish({ semantic: [] });
       }
-      setContacts([...matches.values()]);
-      setIsSearching(false);
-    });
-  }, [debouncedQuery, lexicalSearch]);
+    };
+    const timer = setTimeout(run, DEBOUNCE_MS);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+      clearTimeout(deadline);
+    };
+  }, [trimmedQuery, lexicalSearch]);
+
+  const stale = hits.query !== trimmedQuery;
+  const { lexical, semantic } = hits;
+  const { results, missingTitles } = useMemo(() => {
+    const results = hybridBySession(lexical ?? [], semantic ?? []);
+    const missingTitles = results
+      .filter((hit) => !hit.lexical)
+      .map((hit) => hit.sessionId);
+    return { results, missingTitles };
+  }, [lexical, semantic]);
+  const sessionTitleById = useSessionTitles(missingTitles);
+  const contacts = useMemo(() => {
+    const matches = new Map<string, LexicalHit>();
+    for (const hit of lexical ?? []) {
+      if (hit.entityType !== "human" && hit.entityType !== "organization")
+        continue;
+      const key = `${hit.entityType}:${hit.id}`;
+      if (!matches.has(key)) matches.set(key, hit);
+    }
+    return [...matches.values()];
+  }, [lexical]);
 
   const openSession = useCallback(
     (sessionId: string, startMs?: number | null) => {
@@ -134,10 +136,12 @@ export function TabContentSearch({ tab }: { tab: SearchTab }) {
     [openNew],
   );
 
-  const trimmedQuery = debouncedQuery.trim();
   const hasQuery = trimmedQuery.length > 0;
+  const isSearching =
+    stale ||
+    (!hits.timedOut && (lexical === undefined || semantic === undefined));
   const noMatches = results.length === 0 && contacts.length === 0;
-  const showLoading = hasQuery && isSearching;
+  const showLoading = hasQuery && isSearching && noMatches;
   const showEmptyQuery = !hasQuery;
   const showNoResults = hasQuery && !isSearching && noMatches;
 
@@ -151,7 +155,11 @@ export function TabContentSearch({ tab }: { tab: SearchTab }) {
               // eslint-disable-next-line jsx-a11y/no-autofocus
               autoFocus
               value={query}
-              onChange={(event) => setQuery(event.target.value)}
+              onChange={(event) => {
+                const value = event.target.value;
+                setQuery(value);
+                if (!value.trim()) setHits({ query: "" });
+              }}
               placeholder={t`Search meetings, people and organizations...`}
               className="placeholder:text-muted-foreground flex-1 bg-transparent text-sm outline-hidden"
             />
@@ -177,6 +185,15 @@ export function TabContentSearch({ tab }: { tab: SearchTab }) {
             <div className="flex justify-center py-12">
               <Spinner className="text-muted-foreground h-6 w-6" />
             </div>
+          ) : showNoResults && hits.timedOut ? (
+            <p
+              role="status"
+              className="text-muted-foreground py-12 text-center text-sm"
+            >
+              <Trans>
+                Search is taking longer than usual. Results may still arrive.
+              </Trans>
+            </p>
           ) : showNoResults ? (
             <EmptyState
               icon={<SearchIcon className="h-6 w-6" />}
@@ -184,7 +201,13 @@ export function TabContentSearch({ tab }: { tab: SearchTab }) {
               description={t`Nothing matched "${trimmedQuery}". Try different words.`}
             />
           ) : (
-            <div className="mx-auto flex max-w-2xl flex-col gap-3">
+            <div
+              inert={stale}
+              className={cn(
+                "mx-auto flex max-w-2xl flex-col gap-3",
+                stale && "opacity-50",
+              )}
+            >
               {contacts.map((hit) => (
                 <button
                   key={`${hit.entityType}:${hit.id}`}
@@ -207,7 +230,7 @@ export function TabContentSearch({ tab }: { tab: SearchTab }) {
                 <SearchResultCard
                   key={result.sessionId}
                   result={result}
-                  query={trimmedQuery}
+                  query={hits.query}
                   title={
                     result.lexical?.title ??
                     sessionTitleById.get(result.sessionId) ??

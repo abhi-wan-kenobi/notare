@@ -110,6 +110,12 @@ describe("Integrations & Sync settings", () => {
       </QueryClientProvider>,
     );
 
+    expect(
+      screen.queryByRole("navigation", { name: "Settings hubs" }),
+    ).toBeNull();
+    expect(
+      screen.getByRole("heading", { name: "Integrations & Sync" }),
+    ).toBeTruthy();
     const signIn = await screen.findByRole("button", {
       name: "Sign in with Google",
     });

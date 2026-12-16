@@ -154,6 +154,7 @@ const EMPTY_ENHANCED_NOTES: EnhancedNoteRecord[] = [];
 const EMPTY_SESSION_DECISIONS: SessionDecisionRecord[] = [];
 const EMPTY_SESSION_PARTICIPANTS: SessionParticipantRecord[] = [];
 const EMPTY_SESSION_SUMMARIES: SessionSummaryRecord[] = [];
+const EMPTY_TITLES: ReadonlyMap<string, string> = new Map();
 const EMPTY_TRASHED_SESSIONS: TrashedSessionRecord[] = [];
 
 export type SessionDecisionRecord = {
@@ -250,6 +251,22 @@ export function useSessionSummary(
     mapRows: (rows) => rows[0] ?? null,
   });
   return sessionId ? data : null;
+}
+
+export function useSessionTitles(
+  ids: readonly string[],
+): ReadonlyMap<string, string> {
+  const { data = EMPTY_TITLES } = useLiveQuery<
+    Pick<SessionSummarySqlRow, "id" | "title">,
+    ReadonlyMap<string, string>
+  >({
+    sql: `SELECT id, title FROM sessions
+          WHERE id IN (SELECT value FROM json_each(?)) AND deleted_at IS NULL`,
+    params: [JSON.stringify(ids)],
+    enabled: ids.length > 0,
+    mapRows: (rows) => new Map(rows.map(({ id, title }) => [id, title])),
+  });
+  return ids.length ? data : EMPTY_TITLES;
 }
 
 export function useSessionSummaries(): SessionSummaryRecord[] {

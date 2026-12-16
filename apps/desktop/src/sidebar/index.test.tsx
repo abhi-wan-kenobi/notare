@@ -34,10 +34,11 @@ vi.mock("~/db", () => ({
 }));
 
 vi.mock("~/session/queries", () => ({
-  useSessionSummaries: () => [
-    { id: "s1", title: "Q4 Launch Sync", created_at: "2026-11-04T10:00:00Z" },
-    { id: "s2", title: "Sprint Planning", created_at: "2026-11-03T09:00:00Z" },
-  ],
+  useSessionTitles: () =>
+    new Map([
+      ["s1", "Q4 Launch Sync"],
+      ["s2", "Sprint Planning"],
+    ]),
 }));
 
 vi.mock("~/shared/command-palette", () => ({
