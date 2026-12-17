@@ -35,11 +35,21 @@ final class PhrasesTests: XCTestCase {
     XCTAssertEqual(decoded, input)
   }
 
+  func testQueuedVoiceDoesNotMakeAnEarlierSilenceDecodable() throws {
+    var queue = Phrases()
+    queue.append([Float](repeating: 0, count: Phrases.rate * 5))
+    queue.append([Float](repeating: 0.1, count: Phrases.rate))
+    let silence = try XCTUnwrap(queue.nextFinal(stopping: true))
+    XCTAssertFalse(queue.hasSpeech(in: silence))
+    queue.consume(silence)
+    XCTAssertTrue(queue.hasSpeech(in: queue.samples.count))
+  }
+
   func testNoWordsOfferedForSilence() {
     var queue = Phrases()
     queue.append([Float](repeating: 0, count: 16000))
     XCTAssertEqual(queue.nextFinal(stopping: true), 16000)
-    XCTAssertFalse(queue.hasSpeech)
+    XCTAssertFalse(queue.hasSpeech(in: 16000))
     XCTAssertNil(queue.preview())
   }
 }

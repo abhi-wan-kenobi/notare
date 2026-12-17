@@ -117,7 +117,12 @@ final class LiteApp: NSObject, NSApplicationDelegate {
     }
     model.registerShortcut?()
     if model.installed { model.prepare(download: false) }
-    if model.phase == .setup || model.shortcutError { openSettings() }
+    if model.phase == .setup || model.shortcutError
+      || !UserDefaults.standard.bool(forKey: "introduced")
+    {
+      openSettings()
+      UserDefaults.standard.set(true, forKey: "introduced")
+    }
   }
 
   func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool

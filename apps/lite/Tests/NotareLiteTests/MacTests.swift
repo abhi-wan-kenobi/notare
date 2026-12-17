@@ -49,7 +49,7 @@ final class MacTests: XCTestCase {
     var lastVoicedEnd = 0
     let start = Date()
     while let count = queue.nextFinal(stopping: true) {
-      if queue.hasSpeech {
+      if queue.hasSpeech(in: count) {
         let result = try await restored.transcribe(Array(queue.samples.prefix(count)))
         words += result.split(separator: " ").count
         if !result.isEmpty { lastVoicedEnd = covered + count }

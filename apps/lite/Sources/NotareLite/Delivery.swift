@@ -375,8 +375,8 @@ private final class PastePromise: NSObject, NSPasteboardItemDataProvider, @unche
     lock.lock()
     let read = wasRead
     lock.unlock()
-    if read { return .read }
     if pasteboard.changeCount != recordedChangeCount { return .replaced }
+    if read { return .read }
     return .pending
   }
 
@@ -460,19 +460,19 @@ final class Delivery {
     restore: Bool,
     learn: Bool,
     onEdit: @escaping (String, String) -> Void
-  ) async -> String {
-    guard !text.isEmpty else { return DeliveryOutcome.failed(.noText).message }
+  ) async -> DeliveryOutcome {
+    guard !text.isEmpty else { return .failed(.noText) }
 
     guard paste else {
       pasteboard.clearContents()
       guard pasteboard.setString(text, forType: .string) else {
-        return DeliveryOutcome.failed(.clipboard).message
+        return .failed(.clipboard)
       }
-      return DeliveryOutcome.copied.message
+      return .copied
     }
 
-    guard let target = capturedTarget else { return DeliveryOutcome.failed(.noTarget).message }
-    guard canPostEvents() else { return DeliveryOutcome.failed(.permissions).message }
+    guard let target = capturedTarget else { return .failed(.noTarget) }
+    guard canPostEvents() else { return .failed(.permissions) }
     guard
       FocusGuard.allowsInjection(
         captured: target,
@@ -480,13 +480,13 @@ final class Delivery {
         ownBundleIdentifier: ownBundleIdentifier,
         ownPid: ownProcessIdentifier
       )
-    else { return DeliveryOutcome.failed(.targetChanged).message }
+    else { return .failed(.targetChanged) }
 
     // Secure input is a session-wide flag covering password fields that a
     // dormant AX tree hides, so it is checked whether or not an element was
     // captured.
     guard !IsSecureEventInputEnabled() else {
-      return DeliveryOutcome.failed(.secureInput).message
+      return .failed(.secureInput)
     }
 
     // A different focused element is a different field: never paste there.
@@ -495,7 +495,7 @@ final class Delivery {
     let currentElement = focusedElement(pid: target.pid)
     if let captured = capturedElement {
       guard let currentElement, sameElement(captured, currentElement) else {
-        return DeliveryOutcome.failed(.targetChanged).message
+        return .failed(.targetChanged)
       }
     }
     var learnElement: AXUIElement?
@@ -503,10 +503,10 @@ final class Delivery {
     let isWindow = (candidate.flatMap { attribute($0, kAXRoleAttribute) as? String }) == "AXWindow"
     if let element = candidate, !isWindow {
       if isSecure(element) {
-        return DeliveryOutcome.failed(.secureInput).message
+        return .failed(.secureInput)
       }
       if isNonTextControl(element) {
-        return DeliveryOutcome.failed(.notEditable).message
+        return .failed(.notEditable)
       }
       if isEditable(element) {
         learnElement = element
@@ -530,7 +530,7 @@ final class Delivery {
         onEdit: onEdit
       )
     }
-    return outcome.message
+    return outcome
   }
 
   /// Types into Chromium-family browsers when typing equals a paste, and posts
@@ -576,6 +576,10 @@ final class Delivery {
 
     switch await promise.wait(timeout: 0.6) {
     case .read:
+      // Clipboard managers can read the promise before the target handles ⌘V.
+      // Give it a turn, then recheck ownership before restoring anything.
+      try? await Task.sleep(nanoseconds: 160_000_000)
+      guard promise.status != .replaced else { return .pasteUnconfirmed(textOnClipboard: false) }
       if let snapshot,
         ClipboardGuard.mayRestore(
           originalChangeCount: changeCount,
@@ -767,9 +771,6 @@ final class Delivery {
       let layoutData = keyboardLayoutData(
         from: TISCopyCurrentKeyboardLayoutInputSource()?.takeRetainedValue()
       )
-        ?? keyboardLayoutData(
-          from: TISCopyCurrentASCIICapableKeyboardLayoutInputSource()?.takeRetainedValue()
-        )
     else { return nil }
 
     let commandModifierState = UInt32(cmdKey) >> 8

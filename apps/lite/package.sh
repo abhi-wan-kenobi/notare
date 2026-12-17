@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
+umask 077
 cd "$(dirname "$0")"
 version=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' Info.plist)
+[[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
 if [[ ${1:-} == release && "${GITHUB_REF_NAME:-}" != "lite-v$version" ]]; then
   echo 'Lite tag does not match Info.plist' >&2
   exit 1
@@ -34,25 +36,28 @@ if [[ ${1:-} != release ]]; then
   exit 0
 fi
 # Signing material is available only in the trusted tag job, never in PRs.
+: "${APPLE_CERTIFICATE:?}" "${APPLE_CERTIFICATE_PASSWORD:?}" "${APPLE_API_KEY_P8_BASE64:?}" "${APPLE_API_KEY_ID:?}" "${APPLE_API_ISSUER_ID:?}"
 keychain="$out/signing.keychain-db"
 pass=$(openssl rand -hex 32)
 security create-keychain -p "$pass" "$keychain"
-trap 'security delete-keychain "$keychain"; rm -rf "$out"' EXIT
+trap 'security delete-keychain "$keychain" || :; rm -rf "$out"' EXIT
 security unlock-keychain -p "$pass" "$keychain"
 security set-keychain-settings -lut 3600 "$keychain"
 printf '%s' "$APPLE_CERTIFICATE" | base64 --decode >"$out/developer.p12"
 security import "$out/developer.p12" -k "$keychain" -P "$APPLE_CERTIFICATE_PASSWORD" -T /usr/bin/codesign >/dev/null
 security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$pass" "$keychain" >/dev/null
-security list-keychains -d user -s "$keychain" "$HOME/Library/Keychains/login.keychain-db"
 identity=$(security find-identity -v -p codesigning "$keychain" | awk '/Developer ID Application:/ {print $2; exit}')
 test -n "$identity"
 printf '%s' "$APPLE_API_KEY_P8_BASE64" | base64 --decode >"$out/key.p8"
 notarize() {
   xcrun notarytool submit "$1" --key "$out/key.p8" --key-id "$APPLE_API_KEY_ID" --issuer "$APPLE_API_ISSUER_ID" --wait --output-format json >"$out/receipt.json"
-  jq -e '.status == "Accepted"' "$out/receipt.json" >/dev/null
+  if ! jq -e '.status == "Accepted"' "$out/receipt.json" >/dev/null; then
+    jq '{id, status, message}' "$out/receipt.json" >&2
+    return 1
+  fi
   echo "Apple accepted $(basename "$1")"
 }
-codesign --force --timestamp --options runtime --sign "$identity" --entitlements Entitlements.plist "$app"
+codesign --force --timestamp --keychain "$keychain" --options runtime --sign "$identity" --entitlements Entitlements.plist "$app"
 codesign --verify --strict "$app"
 ditto -c -k --keepParent "$app" "$out/Lite.zip"
 notarize "$out/Lite.zip"
@@ -61,7 +66,7 @@ spctl -a -t exec "$app"
 ln -s /Applications "$out/image/Applications"
 dmg="Notare-Lite_${version}_aarch64.dmg"
 hdiutil create -quiet -volname 'Notare Lite' -srcfolder "$out/image" -format UDZO "$dmg"
-codesign --force --timestamp --sign "$identity" "$dmg"
+codesign --force --timestamp --keychain "$keychain" --sign "$identity" "$dmg"
 notarize "$dmg"
 xcrun stapler staple "$dmg"
 xcrun stapler validate "$dmg"

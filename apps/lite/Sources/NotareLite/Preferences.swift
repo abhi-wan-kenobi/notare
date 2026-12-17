@@ -153,7 +153,7 @@ struct Preferences: View {
       .onReceive(
         NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)
       ) { _ in trusted = AXIsProcessTrusted() }
-      .onChange(of: model.lastText, initial: true) { _, value in
+      .onReceive(model.$lastText) { value in
         original = value
         edited = value
       }

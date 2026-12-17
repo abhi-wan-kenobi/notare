@@ -13,7 +13,7 @@ permissions:
 
 jobs:
   mac:
-    runs-on: macos-26
+    runs-on: macos-latest
     timeout-minutes: 45
     defaults:
       run:
@@ -24,6 +24,10 @@ jobs:
           persist-credentials: false
       - name: Test model download, offline restart, microphone conversion, corrections and delivery
         run: |
+          if ! swift package dump-package >/dev/null 2>&1; then
+            export DEVELOPER_DIR="$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)/Contents/Developer"
+            echo "DEVELOPER_DIR=$DEVELOPER_DIR" >> "$GITHUB_ENV"
+          fi
           swift --version
           mkdir -p "$RUNNER_TEMP/lite-views"
           export LITE_AUDIO_FIXTURE="$GITHUB_WORKSPACE/crates/data/src/english_1/audio.wav"

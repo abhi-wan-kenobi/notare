@@ -53,7 +53,8 @@ final class Dictation: ObservableObject {
     restore = defaults.bool(forKey: "restore")
     learn = defaults.bool(forKey: "learn")
     showWords = defaults.bool(forKey: "showWords")
-    shortcut = defaults.integer(forKey: "shortcut")
+    let selected = defaults.integer(forKey: "shortcut")
+    shortcut = HotKey.labels.indices.contains(selected) ? selected : 0
     rules =
       (try? JSONDecoder().decode([Correction].self, from: defaults.data(forKey: "rules") ?? Data()))
       ?? []
@@ -118,7 +119,8 @@ final class Dictation: ObservableObject {
           while !Task.isCancelled {
             try? await Task.sleep(nanoseconds: 80_000_000)
             guard !Task.isCancelled else { return }
-            self?.tick()
+            guard let self else { return }
+            self.tick()
           }
         }
       }
@@ -139,7 +141,9 @@ final class Dictation: ObservableObject {
     if !chunk.audio.isEmpty { lastInput = Date() }
     phrases.append(chunk.audio)
     level = chunk.level
-    if chunk.failed || !mic.running || Date().timeIntervalSince(lastInput) > 4 {
+    if chunk.failed || !mic.running || Date().timeIntervalSince(lastInput) > 4
+      || phrases.samples.count > 120 * Phrases.rate
+    {
       interrupted = true
       stop()
     } else {
@@ -166,7 +170,7 @@ final class Dictation: ObservableObject {
   private func pump() {
     guard !decoding else { return }
     let finalCount = phrases.nextFinal(stopping: phase == .finishing)
-    if let n = finalCount, !phrases.hasSpeech {
+    if let n = finalCount, !phrases.hasSpeech(in: n) {
       phrases.consume(n)
       if phase == .finishing { pump() }
       return
@@ -187,14 +191,11 @@ final class Dictation: ObservableObject {
       do {
         let text = try await speech.transcribe(audio)
         if let n = finalCount {
-          if text.isEmpty && confirmed.isEmpty && phase == .finishing && phrases.samples.count == n
-          {
-            throw SpeechFailure.empty
-          }
-          if !text.isEmpty {
-            if !confirmed.isEmpty { confirmed += " " }
-            confirmed += text
-          }
+          // Don't consume a voiced but undecoded middle segment. Retry must
+          // start at this exact boundary, preserving the confirmed prefix.
+          guard !text.isEmpty else { throw SpeechFailure.empty }
+          if !confirmed.isEmpty { confirmed += " " }
+          confirmed += text
           phrases.consume(n)
           preview = String(confirmed.suffix(96))
         } else if phase == .listening && !text.isEmpty {
@@ -229,6 +230,7 @@ final class Dictation: ObservableObject {
       delivery.cancel()
       message = interrupted ? "Microphone interrupted" : "No speech detected"
       phase = .ready
+      if interrupted { showSettings?() }
       return
     }
     let text = Corrections.apply(rules, to: confirmed)
@@ -240,11 +242,13 @@ final class Dictation: ObservableObject {
         delivery.cancel()
         showSettings?()
       } else {
-        message = await delivery.deliver(text, paste: paste, restore: restore, learn: learn) {
+        let result = await delivery.deliver(text, paste: paste, restore: restore, learn: learn) {
           [weak self] original, edited in
           guard let self, self.learn else { return }
           self.suggest(original: original, edited: edited)
         }
+        message = result.message
+        if result != .copied && result != .pasted { showSettings?() }
       }
       phase = .ready
     }

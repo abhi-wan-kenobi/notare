@@ -52,7 +52,16 @@ struct Phrases {
     return stopping && !samples.isEmpty ? samples.count : nil
   }
 
-  var hasSpeech: Bool { speech || samples.contains { abs($0) > 0.003 } }
+  func hasSpeech(in count: Int) -> Bool {
+    let step = Self.rate / 50
+    for start in stride(from: 0, to: count, by: step) {
+      let frame = samples[start..<min(start + step, count)]
+      if frame.reduce(Float.zero, { $0 + $1 * $1 }) >= Float(frame.count) * 0.000009 {
+        return true
+      }
+    }
+    return false
+  }
 
   mutating func preview() -> [Float]? {
     guard speech, samples.count - previewed >= Self.rate * 4 / 5 else { return nil }
