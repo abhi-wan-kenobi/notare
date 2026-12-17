@@ -80,7 +80,7 @@ enum Cleanup {
     _ text: String, config: CleanupConfig, timeout: Duration = .seconds(10),
     generate: @escaping @Sendable (CleanupConfig, String) async throws -> String
   ) async -> CleanupResult {
-    guard config.provider != .off, !text.isEmpty else {
+    guard config.provider != .off, text.contains(where: { !$0.isWhitespace }) else {
       return CleanupResult(text: text, failure: nil)
     }
     let (results, continuation) = AsyncStream<CleanupResult>.makeStream(
@@ -88,7 +88,7 @@ enum Cleanup {
     let task = Task {
       do {
         var pending = text[...]
-        var pieces: [String] = []
+        var result = ""
         while !pending.isEmpty {
           try Task.checkCancellation()
           // Limit the Apple model context, never cut a word in half.
@@ -101,16 +101,24 @@ enum Cleanup {
           } else {
             throw CleanupError.changedWords
           }
-          let input = String(pending[..<end])
-          pending = pending[end...].drop(while: { $0.isWhitespace })
-          guard !input.isEmpty else { continue }
-          let edited = try await generate(config, input).trimmingCharacters(
-            in: .whitespacesAndNewlines)
-          guard accepts(edited, for: input) else { throw CleanupError.changedWords }
-          pieces.append(edited)
+          let next = pending[end...].drop(while: { $0.isWhitespace })
+          let input = pending[..<end].trimmingCharacters(in: .whitespacesAndNewlines)
+          if !input.isEmpty {
+            let edited = try await generate(config, input).trimmingCharacters(
+              in: .whitespacesAndNewlines)
+            guard accepts(edited, for: input) else { throw CleanupError.changedWords }
+            result += edited
+          }
+          if !next.isEmpty {
+            let gap =
+              pending[..<end].lastIndex(where: { !$0.isWhitespace }).map {
+                pending.index(after: $0)
+              } ?? end
+            result += pending[gap..<next.startIndex]
+          }
+          pending = next
         }
-        guard !pieces.isEmpty else { throw CleanupError.changedWords }
-        continuation.yield(CleanupResult(text: pieces.joined(separator: " "), failure: nil))
+        continuation.yield(CleanupResult(text: result, failure: nil))
       } catch {
         continuation.yield(CleanupResult(text: text, failure: error as? CleanupError ?? .response))
       }

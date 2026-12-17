@@ -68,6 +68,7 @@ final class DictationHistory: ObservableObject {
   private let limit: Int
   /// Record ids that only exist in memory, even though persistence is on.
   private var sessionOnly: Set<UUID> = []
+  private var unreadableFile = false
 
   private var fileURL: URL { directory.appendingPathComponent("dictations.json") }
 
@@ -143,7 +144,10 @@ final class DictationHistory: ObservableObject {
     defaults.set(retention.rawValue, forKey: Self.retentionKey)
     if retention.isPersistent {
       // Do not promote session-only entries without the user's consent.
-      if !old.isPersistent { sessionOnly = Set(records.map(\.id)) }
+      if !old.isPersistent {
+        sessionOnly = Set(records.map(\.id))
+        load()
+      }
       prune()
     } else if retention == .off {
       records.removeAll()
@@ -182,20 +186,27 @@ final class DictationHistory: ObservableObject {
     do {
       let data = try Data(contentsOf: fileURL)
       let decoded = try JSONDecoder().decode([DictationRecord].self, from: data)
-      records = decoded.sorted { $0.date > $1.date }
-      sessionOnly.removeAll()
+      unreadableFile = false
+      records.append(contentsOf: decoded.filter { !sessionOnly.contains($0.id) })
+      records.sort { $0.date > $1.date }
       let before = records.count
       expire(now: Date())
       trim()
       updateUnsaved()
       if records.count != before { save() }
     } catch {
+      unreadableFile = true
       failure = "Couldn't read dictation history: \(error.localizedDescription)"
     }
   }
 
   private func save() {
     guard retention.isPersistent else { return }
+    guard !unreadableFile else {
+      failure =
+        "History could not be read. New entries are in memory only. Clear All to reset storage."
+      return
+    }
     let persisted = records.filter { !sessionOnly.contains($0.id) }
     guard !persisted.isEmpty else {
       removeFile()
@@ -242,6 +253,7 @@ final class DictationHistory: ObservableObject {
     guard FileManager.default.fileExists(atPath: fileURL.path) else { return }
     do {
       try FileManager.default.removeItem(at: fileURL)
+      unreadableFile = false
       failure = nil
     } catch {
       failure = "Couldn't clear dictation history: \(error.localizedDescription)"

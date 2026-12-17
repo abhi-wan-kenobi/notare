@@ -58,6 +58,11 @@ final class HistoryTests: XCTestCase {
     XCTAssertTrue(history.records.isEmpty)
     XCTAssertEqual(try Data(contentsOf: file), existing)
     XCTAssertNil(history.failure)
+    history.record(original: "private", text: "Private.")
+    history.retention = .sevenDays
+    history.record(original: "new", text: "New.")
+    XCTAssertEqual(persisted().map(\.text), ["New.", "Kept."])
+    XCTAssertEqual(history.unsavedCount, 1)
   }
 
   @MainActor
@@ -210,6 +215,11 @@ final class HistoryTests: XCTestCase {
     let history = makeHistory()
     XCTAssertTrue(history.records.isEmpty)
     XCTAssertNotNil(history.failure)
+    history.record(original: "private", text: "Private.")
+    XCTAssertEqual(try Data(contentsOf: file), Data("not json".utf8))
+    history.clearAll()
+    history.record(original: "new", text: "New.")
+    XCTAssertEqual(persisted().map(\.text), ["New."])
   }
 
   @MainActor

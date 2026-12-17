@@ -32,6 +32,21 @@ final class CleanupTests: XCTestCase {
     XCTAssertFalse(Cleanup.accepts("Send /tmp/a_b to me.", for: "send /tmp/a_B to me"))
   }
 
+  func testParagraphBreaksSurviveAtWordLimit() async {
+    let source = String(repeating: "hi ", count: 532) + "ok\n\nlast paragraph"
+    let output = await Cleanup.run(source, config: .init(provider: .apple)) { _, part in part }
+    XCTAssertEqual(output.text, source)
+    XCTAssertNil(output.failure)
+  }
+
+  func testWhitespaceNeverLeavesTheDevice() async {
+    let output = await Cleanup.run(" \n ", config: .init(provider: .bedrock)) { _, _ in
+      XCTFail("No speech to send")
+      return "unexpected"
+    }
+    XCTAssertEqual(output.text, " \n ")
+  }
+
   func testLateOrFailedChunkPreservesCompleteOriginal() async {
     let source = String(repeating: "tell me why ", count: 160) + "and keep the ending"
     let result = await Cleanup.run(source, config: .init(provider: .ollama)) { _, part in
