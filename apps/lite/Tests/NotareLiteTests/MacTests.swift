@@ -83,7 +83,9 @@ final class MacTests: XCTestCase {
     restarted.remove(restarted.rules[0])
     XCTAssertTrue(Dictation(defaults: defaults).rules.isEmpty)
     guard let folder = ProcessInfo.processInfo.environment["LITE_SCREENSHOTS"] else { return }
-    let view = NSHostingView(rootView: Preferences(model: model).frame(width: 520, height: 660))
+    let view = NSHostingView(
+      rootView: Preferences(model: restarted).frame(width: 520, height: 660)
+        .background(Color(nsColor: .windowBackgroundColor)))
     view.frame = NSRect(x: 0, y: 0, width: 520, height: 660)
     let window = NSWindow(
       contentRect: view.bounds, styleMask: [.borderless], backing: .buffered, defer: false)

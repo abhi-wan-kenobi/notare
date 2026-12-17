@@ -85,7 +85,7 @@ struct OrbFace: View {
       Text(hasWords ? words : message)
         .font(.system(size: 14, weight: .medium, design: .rounded))
         .foregroundStyle(.white.opacity(hasWords ? 1 : 0.85))
-        .lineLimit(1).truncationMode(.head)
+        .lineLimit(2).truncationMode(.head)
         .frame(maxWidth: .infinity, alignment: .leading)
       if phase == .listening {
         Button(action: stop) {

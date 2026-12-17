@@ -23,7 +23,7 @@ if [[ ${1:-} != release ]]; then
   swift build -c release --product NotareLite
 fi
 cp .build/release/NotareLite "$app/Contents/MacOS/"
-lipo -verify_arch arm64 "$app/Contents/MacOS/NotareLite"
+test "$(lipo -archs "$app/Contents/MacOS/NotareLite")" = arm64
 if [[ ${1:-} != release ]]; then
   codesign --force --sign - --entitlements Entitlements.plist "$app"
   codesign --verify --strict "$app"
