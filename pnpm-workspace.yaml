@@ -63,8 +63,6 @@ overrides:
   "@humanfs/node": "^0.16.8"
   baseline-browser-mapping: "^2.11.0"
   "@ai-sdk/provider-utils@4": "^4.0.33"
-  "tar@6": "^8.0.2"
-  "tar@7": "^8.0.2"
   "@babel/core": "7.29.6"
   postcss: "8.5.23"
 
@@ -77,7 +75,7 @@ peerDependencyRules:
     esbuild: "0.25"
 
 allowBuilds:
-  "@infisical/cli": true
+  "@infisical/cli": false
   "@parcel/watcher": true
   "@sentry/cli": true
   cbor-extract: true
@@ -90,5 +88,5 @@ allowBuilds:
   protobufjs: true
   puppeteer: true
   sharp: true
-  supabase: true
+  supabase: false
   unix-dgram: true
