@@ -73,6 +73,42 @@ pub fn build_router(state: Arc<AppState>) -> axum::Router {
 #[derive(Clone)]
 struct DynamicListen(Arc<AppState>);
 
+// Keep the companion's Whisper catalog, live connections and throughput
+// monitor separate. Authenticate first; verify the mounted GGUF pair once,
+// before allowing llama.cpp to open it. Failed installs can be repaired in place.
+#[cfg(feature = "voxtral")]
+async fn voxtral_batch(state: &AppState, req: Request<Body>) -> Response {
+    use hypr_local_model::{LocalModel, VoxtralLlamaModel};
+    use hypr_model_downloader::ModelIntegrity;
+    let service = state
+        .voxtral
+        .get_or_try_init(|| async {
+            let model = LocalModel::VoxtralLlama(VoxtralLlamaModel::Mini3bQ4KM);
+            match state.downloader.verify_integrity(&model).await {
+                Ok(ModelIntegrity::Verified) => {
+                    Ok(hypr_transcribe_core::TranscribeService::builder()
+                        .model_path(model.install_path(&state.config.model_dir))
+                        .keep_resident()
+                        .build())
+                }
+                Ok(_) => Err("Voxtral model missing or corrupt"),
+                Err(error) => {
+                    tracing::warn!(%error, "could not verify Voxtral files");
+                    Err("Voxtral model verification failed")
+                }
+            }
+        })
+        .await;
+    let service = match service {
+        Ok(service) => service,
+        Err(message) => return (StatusCode::SERVICE_UNAVAILABLE, message).into_response(),
+    };
+    match service.clone().call(req).await {
+        Ok(response) => response,
+        Err(error) => (StatusCode::INTERNAL_SERVER_ERROR, error).into_response(),
+    }
+}
+
 impl Service<Request<Body>> for DynamicListen {
     type Response = Response;
     type Error = Infallible;
@@ -85,6 +121,26 @@ impl Service<Request<Body>> for DynamicListen {
     fn call(&mut self, req: Request<Body>) -> Self::Future {
         let state = self.0.clone();
         Box::pin(async move {
+            let voxtral =
+                url::form_urlencoded::parse(req.uri().query().unwrap_or_default().as_bytes())
+                    .any(|(key, value)| key == "model" && value == "voxtral-mini-3b-2507-q4km");
+            if voxtral {
+                if req.method() != axum::http::Method::POST {
+                    return Ok((
+                        StatusCode::METHOD_NOT_ALLOWED,
+                        "Voxtral supports batch POST only",
+                    )
+                        .into_response());
+                }
+                #[cfg(not(feature = "voxtral"))]
+                return Ok((
+                    StatusCode::SERVICE_UNAVAILABLE,
+                    "Enable the voxtral feature to use this model",
+                )
+                    .into_response());
+                #[cfg(feature = "voxtral")]
+                return Ok(voxtral_batch(&state, req).await);
+            }
             let mut core = state.active.read().await.core.clone();
             match core.call(req).await {
                 Ok(response) => Ok(response),
@@ -157,6 +213,21 @@ mod tests {
         };
         let state = Arc::new(AppState::new(config));
         (dir, state)
+    }
+
+    #[tokio::test]
+    async fn voxtral_never_silently_falls_back_to_whisper_or_streams() {
+        let (_dir, state) = state_with_no_model();
+        let app = build_router(state);
+        for (method, status) in [
+            ("POST", StatusCode::SERVICE_UNAVAILABLE),
+            ("GET", StatusCode::METHOD_NOT_ALLOWED),
+        ] {
+            let response=app.clone().oneshot(Request::builder().method(method)
+                .uri("/v1/listen?language=hi-Latn&model=voxtral-mini-3b-2507-q4km&language=en")
+                .body(Body::empty()).unwrap()).await.unwrap();
+            assert_eq!(response.status(), status);
+        }
     }
 
     #[tokio::test]

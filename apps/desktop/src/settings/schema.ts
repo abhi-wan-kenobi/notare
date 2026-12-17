@@ -236,6 +236,15 @@ export const SETTING_DEFINITIONS = {
     path: ["language", "spoken_languages"],
     default: "[]" as string,
   },
+  // How Hinglish is written back: "roman" (default — romanized Hindi with
+  // inline English, the way it is typed at work) or "devanagari" (Hindi words
+  // in Devanagari, English kept as English). Only Voxtral honours it; Whisper
+  // has no romanized mode. Read at session/batch start.
+  hinglish_script: {
+    type: "string",
+    path: ["language", "hinglish_script"],
+    default: "roman" as string,
+  },
   personalization_dictionary_terms: {
     type: "string",
     path: ["personalization", "dictionary_terms"],

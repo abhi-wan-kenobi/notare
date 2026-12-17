@@ -46,6 +46,12 @@ export const useSTTConnection = () => {
   const local = useQuery({
     enabled: current_stt_provider === "hyprnote",
     queryKey: ["stt-connection", current_stt_provider, localModel],
+    // This query talks to an in-process/local plugin, never the network, so
+    // it must not be gated by the webview's connectivity signal. With the
+    // default "online" mode a Tauri webview that reports offline (common on
+    // macOS at launch and in a hidden main window) pauses the query
+    // indefinitely and every dictation start sees a stale `null` connection.
+    networkMode: "always",
     refetchInterval: 1000,
     queryFn: async () => {
       if (!localModel) {

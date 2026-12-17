@@ -15,7 +15,10 @@ pub struct ModelManager<M: ModelLoader> {
     pub(crate) default_model: Arc<RwLock<Option<String>>>,
     pub(crate) active: Arc<Mutex<Option<ActiveModel<M>>>>,
     pub(crate) last_activity: Arc<Mutex<Option<tokio::time::Instant>>>,
-    pub(crate) inactivity_timeout: Duration,
+    /// `None` = keep the model resident for the manager's lifetime (dedicated
+    /// STT server, see `ModelManagerBuilder::keep_resident`); `Some` = idle
+    /// eviction as the desktop wants it.
+    pub(crate) inactivity_timeout: Option<Duration>,
     pub(crate) _drop_guard: Arc<DropGuard>,
 }
 
@@ -35,6 +38,15 @@ impl<M: ModelLoader> Clone for ModelManager<M> {
 impl<M: ModelLoader> ModelManager<M> {
     pub fn builder() -> crate::ModelManagerBuilder<M> {
         crate::ModelManagerBuilder::default()
+    }
+
+    /// True when this manager never evicts its model for inactivity — it was
+    /// built with [`crate::ModelManagerBuilder::keep_resident`]. Callers that
+    /// must not pay a cold load between requests (the dedicated STT server,
+    /// #118) assert/log this so a dropped builder flag can't silently
+    /// reinstate idle eviction.
+    pub fn keeps_model_resident(&self) -> bool {
+        self.inactivity_timeout.is_none()
     }
 
     pub fn default_model_name(&self) -> Option<String> {
@@ -95,7 +107,9 @@ impl<M: ModelLoader> ModelManager<M> {
         let mut last_activity = self.last_activity.lock().await;
         let now = tokio::time::Instant::now();
 
-        if last_activity.is_some_and(|t| now.duration_since(t) > self.inactivity_timeout) {
+        if let Some(inactivity_timeout) = self.inactivity_timeout
+            && last_activity.is_some_and(|t| now.duration_since(t) > inactivity_timeout)
+        {
             *active = None;
         }
         *last_activity = Some(now);
@@ -137,7 +151,9 @@ impl<M: ModelLoader> ModelManager<M> {
     ) {
         let active = Arc::clone(&self.active);
         let last_activity = Arc::clone(&self.last_activity);
-        let inactivity_timeout = self.inactivity_timeout;
+        let inactivity_timeout = self
+            .inactivity_timeout
+            .expect("spawn_monitor is only called when idle eviction is enabled");
 
         tokio::spawn(async move {
             let mut interval = tokio::time::interval(check_interval);
@@ -147,11 +163,12 @@ impl<M: ModelLoader> ModelManager<M> {
                 tokio::select! {
                     _ = shutdown_rx.changed() => break,
                     _ = interval.tick() => {
+                        // Match get()'s lock order and check freshness while
+                        // holding both locks, so a new session cannot be evicted.
+                        let mut current = active.lock().await;
                         let last = last_activity.lock().await;
-                        if let Some(t) = *last
-                            && t.elapsed() > inactivity_timeout
-                        {
-                            *active.lock().await = None;
+                        if last.is_some_and(|t| t.elapsed() > inactivity_timeout) {
+                            *current = None;
                         }
                     }
                 }

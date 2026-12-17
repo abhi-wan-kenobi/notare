@@ -37,6 +37,26 @@ type SelectedProvider = (&'static str, ExecutionProviderDispatch);
 /// unhealthy while staying tolerant of a single transient blip.
 pub(crate) const GPU_ERROR_FALLBACK_THRESHOLD: usize = 2;
 
+/// Which execution provider is actually backing the three ONNX sessions after
+/// construction. The encoder session picks the EP to try; each of the decoder
+/// and preprocessor graphs then registers it independently and can silently
+/// fall back to CPU, so the per-session outcome — not just the encoder's — is
+/// what must be reported.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum ProviderReport {
+    /// Every session is on CPU (no GPU EP was selected or all fell back).
+    Cpu,
+    /// Every session is on the same GPU EP `name`.
+    Gpu(&'static str),
+    /// The encoder is on GPU EP `name` but at least one other session fell
+    /// back to CPU (or a GPU EP was never selected for it).
+    Mixed {
+        name: &'static str,
+        decoder_on_gpu: bool,
+        preprocessor_on_gpu: bool,
+    },
+}
+
 /// What the resilience state machine wants the caller to do after one inference
 /// error. Pure and provider-agnostic so it unit-tests on any platform.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -174,13 +194,13 @@ impl ParakeetModel {
         // of the pipeline — then reuse that decision for the other two
         // sessions instead of re-probing (GPU context init isn't free).
         let (encoder, provider) = Self::init_encoder_session(model_dir, threads)?;
-        let decoder_joint = Self::init_session_with_provider(
+        let (decoder_joint, decoder_on_gpu) = Self::init_session_with_provider(
             model_dir,
             DECODER_JOINT_FILE,
             threads,
             provider.as_ref(),
         )?;
-        let preprocessor = Self::init_session_with_provider(
+        let (preprocessor, preprocessor_on_gpu) = Self::init_session_with_provider(
             model_dir,
             PREPROCESSOR_FILE,
             threads,
@@ -193,6 +213,41 @@ impl ParakeetModel {
         tracing::info!(vocab_size, blank_idx, "parakeet_vocabulary_loaded");
 
         let active_provider_name = provider.as_ref().map(|(name, _)| *name);
+        // The encoder session settles which EP to *try*; each of the other two
+        // graphs registers that EP independently and may fall back to CPU on
+        // its own. Report what is actually in force across all three sessions,
+        // not just the encoder — `parakeet_execution_provider_active` is the
+        // documented way to confirm offload (docs/BUILDING.md "GPU builds
+        // (Parakeet)"), so a mixed pipeline must not log the GPU name as if
+        // every session were accelerated.
+        // Kept under the same event name docs/BUILDING.md tells operators to
+        // grep, but the provider value can only be a bare EP name when every
+        // session is actually on it. A partial fallback logs
+        // `mixed:<name>` plus the per-session flags, so "GPU offload happened"
+        // can never be inferred from the encoder alone.
+        match ParakeetModel::provider_report(
+            active_provider_name,
+            decoder_on_gpu,
+            preprocessor_on_gpu,
+        ) {
+            ProviderReport::Cpu => {
+                tracing::info!(provider = "cpu", "parakeet_execution_provider_active")
+            }
+            ProviderReport::Gpu(name) => {
+                tracing::info!(provider = name, "parakeet_execution_provider_active")
+            }
+            ProviderReport::Mixed {
+                name,
+                decoder_on_gpu,
+                preprocessor_on_gpu,
+            } => tracing::warn!(
+                provider = %format_args!("mixed:{name}"),
+                encoder_on_gpu = true,
+                decoder_on_gpu,
+                preprocessor_on_gpu,
+                "parakeet_execution_provider_active"
+            ),
+        }
         let gpu_fallback = GpuFallbackState::new(active_provider_name.is_some());
 
         Ok(Self {
@@ -264,6 +319,25 @@ impl ParakeetModel {
         providers
     }
 
+    /// Decide the report for the pipeline given the encoder's selected provider
+    /// and the per-session GPU outcomes. Pure so it unit-tests on any platform;
+    /// `None` encoder provider means CPU was already the outcome.
+    fn provider_report(
+        encoder: Option<&'static str>,
+        decoder_on_gpu: bool,
+        preprocessor_on_gpu: bool,
+    ) -> ProviderReport {
+        match encoder {
+            None => ProviderReport::Cpu,
+            Some(name) if decoder_on_gpu && preprocessor_on_gpu => ProviderReport::Gpu(name),
+            Some(name) => ProviderReport::Mixed {
+                name,
+                decoder_on_gpu,
+                preprocessor_on_gpu,
+            },
+        }
+    }
+
     fn build_session(
         model_path: &Path,
         threads: usize,
@@ -298,10 +372,12 @@ impl ParakeetModel {
     ) -> Result<(Session, Option<SelectedProvider>), ParakeetError> {
         let model_path = model_dir.join(ENCODER_FILE);
 
+        // The `parakeet_execution_provider_active` line is emitted once by
+        // `new`, after all three sessions are built, so it reflects the real
+        // per-session outcome rather than just the encoder's pick.
         for (name, ep) in Self::gpu_execution_providers() {
             match Self::build_session(&model_path, threads, vec![ep.clone()]) {
                 Ok(session) => {
-                    tracing::info!(provider = name, "parakeet_execution_provider_active");
                     Self::log_session_inputs(&session, ENCODER_FILE);
                     return Ok((session, Some((name, ep))));
                 }
@@ -315,7 +391,6 @@ impl ParakeetModel {
             }
         }
 
-        tracing::info!(provider = "cpu", "parakeet_execution_provider_active");
         let session = Self::build_session(
             &model_path,
             threads,
@@ -327,20 +402,23 @@ impl ParakeetModel {
 
     /// Loads `file_name` using the GPU provider already selected for the
     /// encoder (if any), falling back to CPU if that provider unexpectedly
-    /// fails to register for this particular graph (never crashes).
+    /// fails to register for this particular graph (never crashes). Returns the
+    /// session plus whether it actually landed on the GPU EP, so the caller can
+    /// report the pipeline's real provider state instead of assuming the
+    /// encoder's choice held for every graph.
     fn init_session_with_provider(
         model_dir: &Path,
         file_name: &str,
         threads: usize,
         provider: Option<&(&'static str, ExecutionProviderDispatch)>,
-    ) -> Result<Session, ParakeetError> {
+    ) -> Result<(Session, bool), ParakeetError> {
         let model_path = model_dir.join(file_name);
 
         if let Some((name, ep)) = provider {
             match Self::build_session(&model_path, threads, vec![ep.clone()]) {
                 Ok(session) => {
                     Self::log_session_inputs(&session, file_name);
-                    return Ok(session);
+                    return Ok((session, true));
                 }
                 Err(error) => {
                     tracing::warn!(
@@ -359,7 +437,7 @@ impl ParakeetModel {
             vec![CPUExecutionProvider::default().build()],
         )?;
         Self::log_session_inputs(&session, file_name);
-        Ok(session)
+        Ok((session, false))
     }
 
     fn load_vocab<P: AsRef<Path>>(model_dir: P) -> Result<(Vec<String>, i32), ParakeetError> {
@@ -961,6 +1039,35 @@ mod tests {
             names.contains(&"directml"),
             "the directml EP must be attempted on Windows when the `directml` feature is on"
         );
+
+        #[cfg(not(all(feature = "coreml", target_os = "macos")))]
+        assert!(
+            !names.contains(&"coreml"),
+            "the coreml EP must only be attempted with the `coreml` feature on AND target_os = macos"
+        );
+        #[cfg(all(feature = "coreml", target_os = "macos"))]
+        assert!(
+            names.contains(&"coreml"),
+            "the coreml EP must be attempted on macOS when the `coreml` feature is on"
+        );
+    }
+
+    #[test]
+    fn coreml_is_never_constructed_off_macos_even_with_the_feature_on() {
+        // Same link-safety property the `directml` twin below guards, for
+        // CoreML: ONNX Runtime's non-Apple binaries don't export CoreML's FFI
+        // entry point, so constructing the provider off macOS risks a link
+        // failure on a full (non-`cargo check`) build. The `coreml` Cargo
+        // feature may be turned on anywhere for typechecking — the provider
+        // must still only be *constructed* under `target_os = "macos"`.
+        #[cfg(not(target_os = "macos"))]
+        {
+            let providers = ParakeetModel::gpu_execution_providers();
+            assert!(
+                providers.iter().all(|(name, _)| *name != "coreml"),
+                "coreml must never be constructed off macOS"
+            );
+        }
     }
 
     #[test]
@@ -1054,11 +1161,45 @@ mod tests {
     }
 
     #[test]
+    fn provider_report_reflects_every_session() {
+        // No GPU EP selected: everything is CPU, regardless of the flags.
+        assert_eq!(
+            ParakeetModel::provider_report(None, false, false),
+            ProviderReport::Cpu
+        );
+        // All three sessions landed on the GPU EP.
+        assert_eq!(
+            ParakeetModel::provider_report(Some("cuda"), true, true),
+            ProviderReport::Gpu("cuda")
+        );
+        // Encoder GPU, decoder fell back, preprocessor GPU → mixed.
+        assert_eq!(
+            ParakeetModel::provider_report(Some("directml"), false, true),
+            ProviderReport::Mixed {
+                name: "directml",
+                decoder_on_gpu: false,
+                preprocessor_on_gpu: true,
+            }
+        );
+        // Encoder GPU but both others CPU → still mixed, never `Gpu`.
+        assert_eq!(
+            ParakeetModel::provider_report(Some("coreml"), false, false),
+            ProviderReport::Mixed {
+                name: "coreml",
+                decoder_on_gpu: false,
+                preprocessor_on_gpu: false,
+            }
+        );
+    }
+
+    #[test]
     fn default_build_has_no_gpu_candidates() {
-        // With neither the `cuda` nor `directml` feature on (the plain `cargo
-        // test -p parakeet-onnx` gate), the model must fall straight to CPU —
-        // byte-for-byte the pre-GPU-feature behavior.
-        #[cfg(not(any(feature = "cuda", feature = "directml")))]
+        // With none of the GPU features on (the plain `cargo test -p
+        // parakeet-onnx` gate), the model must fall straight to CPU —
+        // byte-for-byte the pre-GPU-feature behavior. `coreml` counts: a
+        // macOS build that opts into it would otherwise make this assert
+        // fire on a valid, non-empty provider list.
+        #[cfg(not(any(feature = "cuda", feature = "directml", feature = "coreml")))]
         assert!(ParakeetModel::gpu_execution_providers().is_empty());
     }
 }

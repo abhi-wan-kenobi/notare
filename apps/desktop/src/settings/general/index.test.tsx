@@ -11,6 +11,7 @@ vi.mock("~/settings/queries", () => ({
 }));
 
 vi.mock("./app-settings", () => ({ AppSettingsView: () => null }));
+vi.mock("./hinglish-script", () => ({ HinglishScriptSelector: () => null }));
 vi.mock("./main-language", () => ({
   MainLanguageView: ({ value }: { value: string }) => (
     <span data-testid="main-language">{value}</span>

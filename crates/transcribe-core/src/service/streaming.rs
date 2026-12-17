@@ -105,6 +105,7 @@ impl<E: SttEngine> TranscribeService<E> {
 pub struct TranscribeServiceBuilder<E: SttEngine> {
     model_path: Option<PathBuf>,
     connection_manager: Option<ConnectionManager>,
+    keep_resident: bool,
     _engine: PhantomData<fn() -> E>,
 }
 
@@ -113,6 +114,7 @@ impl<E: SttEngine> Default for TranscribeServiceBuilder<E> {
         Self {
             model_path: None,
             connection_manager: None,
+            keep_resident: false,
             _engine: PhantomData,
         }
     }
@@ -124,14 +126,29 @@ impl<E: SttEngine> TranscribeServiceBuilder<E> {
         self
     }
 
+    /// Hold the engine model in memory/VRAM for the life of the service
+    /// instead of evicting it after 60s of inactivity. The dedicated STT
+    /// server uses this (`apps/stt-server`, #118): its per-request cold load
+    /// is a fixed 13-20s cost on every request after an idle gap, which
+    /// dominates short clips and makes the periodic RTF probe measure
+    /// cold-start rather than sustained throughput. The desktop keeps the
+    /// evicting default so VRAM is released between dictations.
+    pub fn keep_resident(mut self) -> Self {
+        self.keep_resident = true;
+        self
+    }
+
     pub fn build(self) -> TranscribeService<E> {
         let model_path = self
             .model_path
             .expect("TranscribeServiceBuilder requires model_path");
-        let manager = ModelManagerBuilder::default()
+        let mut manager_builder = ModelManagerBuilder::default()
             .register("default", &model_path)
-            .default_model("default")
-            .build();
+            .default_model("default");
+        if self.keep_resident {
+            manager_builder = manager_builder.keep_resident();
+        }
+        let manager = manager_builder.build();
 
         let warmup_manager = manager.clone();
         tokio::spawn(async move {
@@ -969,6 +986,29 @@ mod tests {
         TranscribeService::builder()
             .model_path(std::path::PathBuf::from("/nonexistent/mock.bin"))
             .build()
+    }
+
+    /// The default service evicts an idle model (desktop VRAM behavior), while
+    /// `keep_resident()` turns eviction off for the dedicated STT server (#118).
+    /// A dropped builder flag here would silently reinstate the per-request
+    /// 13-20s cold load on the server, so pin both halves of the wiring.
+    /// Async because `build()` spawns the background warmup task.
+    #[tokio::test]
+    async fn builder_keep_resident_controls_idle_eviction() {
+        let evicting = mock_service();
+        assert!(
+            !evicting.manager.keeps_model_resident(),
+            "the default service must still evict idle models"
+        );
+
+        let resident = TranscribeService::<MockEngine>::builder()
+            .model_path(std::path::PathBuf::from("/nonexistent/mock.bin"))
+            .keep_resident()
+            .build();
+        assert!(
+            resident.manager.keeps_model_resident(),
+            "keep_resident() must disable idle eviction"
+        );
     }
 
     #[tokio::test]

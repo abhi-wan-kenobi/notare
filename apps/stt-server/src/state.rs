@@ -65,6 +65,10 @@ pub struct AppState {
     pub config: Config,
     pub start_time: Instant,
     pub(crate) downloader: ModelDownloadManager<LocalModel>,
+    #[cfg(feature = "voxtral")]
+    pub(crate) voxtral: tokio::sync::OnceCell<
+        hypr_transcribe_core::TranscribeService<hypr_transcribe_voxtral_llama::LoadedVoxtral>,
+    >,
     pub(crate) progress: Arc<StdMutex<HashMap<String, DownloadStatus>>>,
     pub(crate) active: RwLock<ActiveService>,
     pub(crate) probe_result: RwLock<Option<f32>>,
@@ -102,11 +106,16 @@ impl AppState {
         });
         let downloader = ModelDownloadManager::new(runtime);
 
-        // Identical to Phase 1's `router::build_router` at startup: one
-        // `TranscribeService` built for the configured default model, warmed
-        // up in the background by its builder.
+        // One `TranscribeService` built for the configured default model,
+        // warmed up in the background by its builder. `keep_resident` is what
+        // makes this server's warmup meaningful (#118): without it the
+        // manager evicts the model 60s after the last request, and the next
+        // request — including every periodic RTF probe if the gap exceeds the
+        // idle timeout — pays the full 13-20s GGML/ORT cold load again. The
+        // desktop deliberately keeps the evicting default; this is server-only.
         let core = TranscribeService::builder()
             .model_path(config.model_path())
+            .keep_resident()
             .build();
 
         Self {
@@ -115,6 +124,8 @@ impl AppState {
                 core,
             }),
             downloader,
+            #[cfg(feature = "voxtral")]
+            voxtral: tokio::sync::OnceCell::new(),
             progress,
             probe_result: RwLock::new(None),
             periodic_probe_result: RwLock::new(None),
@@ -122,6 +133,24 @@ impl AppState {
             low_streak: AtomicU32::new(0),
             start_time: Instant::now(),
             config,
+        }
+    }
+
+    /// Drive the active service's model-manager load path (`manager.get(None)`,
+    /// the exact path `/v1/listen` uses) and return once the model is resident.
+    /// With `keep_resident` this is the process's single cold load; callers use
+    /// it to make sure the startup probe measures warm GPU throughput instead of
+    /// waiting behind (and timing) that load, which would otherwise deflate the
+    /// "GPU offload verified" realtime factor by the full 13-20s cold-start
+    /// (#118). Concurrent callers coalesce: the warmup task, this, and a real
+    /// request all queue on the same manager and only the first loads.
+    pub async fn warm_active_model(&self) {
+        let prewarm = {
+            let active = self.active.read().await;
+            active.core.prewarm_fn()
+        };
+        if let Err(error) = prewarm().await {
+            tracing::warn!(%error, "stt_startup_warmup_failed");
         }
     }
 
@@ -222,6 +251,7 @@ impl AppState {
 
         let core = TranscribeService::builder()
             .model_path(self.model_path_for(&model))
+            .keep_resident()
             .build();
 
         // Clear the probe result before swap

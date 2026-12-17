@@ -5,9 +5,11 @@ import { Loader2Icon } from "lucide-react";
 import { commands as analyticsCommands } from "@hypr/plugin-analytics";
 
 import { AppSettingsView } from "./app-settings";
+import { HinglishScriptSelector } from "./hinglish-script";
 import {
   CORE_TRANSCRIPTION_LANGUAGE_CODES,
   getAdditionalSpokenLanguages,
+  HINGLISH_LANGUAGE_CODE,
 } from "./language";
 import { MainLanguageView } from "./main-language";
 import { NotificationSettingsView } from "./notification";
@@ -271,6 +273,12 @@ function SettingsAppContent({
               />
             )}
           </form.Field>
+          {form.state.values.ai_language === HINGLISH_LANGUAGE_CODE ||
+          form.state.values.spoken_languages.includes(
+            HINGLISH_LANGUAGE_CODE,
+          ) ? (
+            <HinglishScriptSelector />
+          ) : null}
         </div>
       </div>
     </div>

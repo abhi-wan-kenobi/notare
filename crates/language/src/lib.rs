@@ -31,6 +31,11 @@ pub struct Language {
         regex(pattern = "^[a-zA-Z]{2}(-[a-zA-Z]{2,4})?(-[a-zA-Z]{2})?$")
     )]
     iso639: ISO639,
+    /// BCP-47 script subtag, e.g. `Latn`. Only Hindi carries one today:
+    /// Voxtral's Hinglish Roman output is `hi-Latn`, the tag for romanized
+    /// Hindi. `None` means "the language's default script".
+    #[schemars(skip)]
+    script: Option<String>,
     #[schemars(skip)]
     region: Option<String>,
 }
@@ -39,6 +44,7 @@ impl Language {
     pub fn new(iso639: ISO639) -> Self {
         Self {
             iso639,
+            script: None,
             region: None,
         }
     }
@@ -46,6 +52,7 @@ impl Language {
     pub fn with_region(iso639: ISO639, region: impl Into<String>) -> Self {
         Self {
             iso639,
+            script: None,
             region: Some(region.into()),
         }
     }
@@ -58,15 +65,25 @@ impl Language {
         self.iso639.code()
     }
 
+    pub fn script(&self) -> Option<&str> {
+        self.script.as_deref()
+    }
+
     pub fn region(&self) -> Option<&str> {
         self.region.as_deref()
     }
 
     pub fn bcp47_code(&self) -> String {
-        match &self.region {
-            Some(region) => format!("{}-{}", self.iso639.code(), region),
-            None => self.iso639.code().to_string(),
+        let mut code = self.iso639.code().to_string();
+        if let Some(script) = &self.script {
+            code.push('-');
+            code.push_str(script);
         }
+        if let Some(region) = &self.region {
+            code.push('-');
+            code.push_str(region);
+        }
+        code
     }
 
     pub fn matches_any_code(&self, supported: &[&str]) -> bool {
@@ -74,11 +91,26 @@ impl Language {
         if supported.contains(&bcp47.as_str()) {
             return true;
         }
-        if self.region().is_none() {
+        if self.region().is_none() && self.script().is_none() {
             return supported.contains(&self.iso639.code());
         }
         false
     }
+}
+
+/// A BCP-47 script subtag is exactly four alphabetic characters (`Latn`,
+/// `Deva`), optionally followed by a region (`hi-Latn-IN`). Two characters is
+/// a region (`US`), so the two never collide.
+fn extract_script(parts: &[&str]) -> Option<String> {
+    for part in parts.iter().skip(1) {
+        if part.len() == 4 && part.chars().all(|c| c.is_ascii_alphabetic()) {
+            let mut chars = part.chars();
+            let first = chars.next().unwrap().to_ascii_uppercase();
+            let rest = chars.as_str().to_ascii_lowercase();
+            return Some(format!("{first}{rest}"));
+        }
+    }
+    None
 }
 
 fn extract_region(parts: &[&str]) -> Option<String> {
@@ -100,6 +132,7 @@ impl Default for Language {
     fn default() -> Self {
         Self {
             iso639: ISO639::En,
+            script: None,
             region: None,
         }
     }
@@ -109,6 +142,7 @@ impl From<ISO639> for Language {
     fn from(language: ISO639) -> Self {
         Self {
             iso639: language,
+            script: None,
             region: None,
         }
     }
@@ -136,9 +170,14 @@ impl FromStr for Language {
         let iso639 =
             ISO639::from_str(&lang_part).map_err(|_| Error::InvalidLanguageCode(s.to_string()))?;
 
+        let script = extract_script(&parts);
         let region = extract_region(&parts);
 
-        Ok(Self { iso639, region })
+        Ok(Self {
+            iso639,
+            script,
+            region,
+        })
     }
 }
 
@@ -290,6 +329,26 @@ pub fn is_voxtral_mini_3b_language(language: &Language) -> bool {
     VOXTRAL_MINI_3B_LANGUAGE_CODES.contains(&language.iso639_code())
 }
 
+/// The romanized-Hindi script subtag: `hi-Latn` is Hindi written in Latin
+/// letters, the way Hinglish is typed. Not a Devanagari script.
+pub const ROMAN_SCRIPT_CODE: &str = "Latn";
+/// Devanagari's BCP-47 script subtag (`hi-Deva`).
+pub const DEVANAGARI_SCRIPT_CODE: &str = "Deva";
+
+/// Hindi in Roman script — the Hinglish output tag.
+pub fn hinglish_roman() -> Language {
+    Language {
+        iso639: ISO639::Hi,
+        script: Some(ROMAN_SCRIPT_CODE.into()),
+        region: None,
+    }
+}
+
+/// Whether this is romanized Hindi (Hinglish written in Latin letters).
+pub fn is_roman_hinglish(language: &Language) -> bool {
+    language.iso639_code() == "hi" && language.script() == Some(ROMAN_SCRIPT_CODE)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -322,8 +381,32 @@ mod tests {
     fn test_parse_with_script() {
         let lang: Language = "zh-Hans-CN".parse().unwrap();
         assert_eq!(lang.iso639(), ISO639::Zh);
+        assert_eq!(lang.script(), Some("Hans"));
         assert_eq!(lang.region(), Some("CN"));
-        assert_eq!(lang.bcp47_code(), "zh-CN");
+        assert_eq!(lang.bcp47_code(), "zh-Hans-CN");
+    }
+
+    #[test]
+    fn test_parse_roman_hindi_tag() {
+        // The Hinglish output tag: romanized Hindi, no region.
+        let lang: Language = "hi-Latn".parse().unwrap();
+        assert_eq!(lang.iso639(), ISO639::Hi);
+        assert_eq!(lang.script(), Some("Latn"));
+        assert_eq!(lang.region(), None);
+        assert_eq!(lang.bcp47_code(), "hi-Latn");
+        assert!(is_roman_hinglish(&lang));
+        assert_eq!(hinglish_roman().bcp47_code(), "hi-Latn");
+    }
+
+    #[test]
+    fn test_plain_hindi_and_devanagari_are_not_roman() {
+        let plain: Language = "hi".parse().unwrap();
+        assert_eq!(plain.script(), None);
+        assert!(!is_roman_hinglish(&plain));
+
+        let deva: Language = "hi-Deva".parse().unwrap();
+        assert_eq!(deva.script(), Some("Deva"));
+        assert!(!is_roman_hinglish(&deva));
     }
 
     #[test]

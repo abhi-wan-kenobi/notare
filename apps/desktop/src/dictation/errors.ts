@@ -15,7 +15,11 @@ export function isLikelyEngineBusyError(rawError?: string): boolean {
   if (!rawError) {
     return false;
   }
-  const e = rawError.toLowerCase();
+  // The native `Error::Session` wrapper prefixes every session failure with
+  // "dictation session error: ". Strip it before classifying: otherwise the
+  // word "session" alone made unrelated failures (a bad model id, a missing
+  // mic) read as engine contention.
+  const e = rawError.toLowerCase().replace(/^dictation session error:\s*/, "");
   return (
     e.includes("busy") ||
     e.includes("in use") ||
@@ -23,9 +27,10 @@ export function isLikelyEngineBusyError(rawError?: string): boolean {
     e.includes("connect") ||
     e.includes("refus") ||
     e.includes("unavailable") ||
-    e.includes("session") ||
     e.includes("timed out") ||
     e.includes("timeout") ||
-    e.includes("409")
+    /\b(?:http(?:\/[\d.]+)?|status(?: code)?)[: ]+409\b|\b409 conflict\b/.test(
+      e,
+    )
   );
 }

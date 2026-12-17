@@ -318,6 +318,12 @@ pub async fn activate_model(
             // displayed `probeRealtimeFactor`/`gpuOffload` in `/api/status`,
             // never transcription correctness.
             tokio::spawn(async move {
+                // Load the newly activated model before probing, so the
+                // recorded realtime factor measures warm inference rather than
+                // the one-time cold load (#118). `warm_active_model` reads
+                // whatever service is active at call time; the SEC-04 race
+                // note above already covers a model swap landing in between.
+                state_clone.warm_active_model().await;
                 state_clone.run_probe_for_model(model).await;
             });
             Json(json!({

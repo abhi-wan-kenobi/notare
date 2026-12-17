@@ -20,29 +20,28 @@ export function STT() {
         <SelectBatchModel />
         <section className="border-border rounded-lg border px-4 py-3 text-sm">
           <h3 className="font-medium">
-            <Trans>Hindi and Hinglish on Mac</Trans>
+            <Trans>Hindi and Hinglish</Trans>
           </h3>
           <p className="text-muted-foreground mt-2 leading-relaxed">
             <Trans>
-              Choose Hindi or Hinglish in Spoken languages, and use a
-              multilingual Whisper model. Parakeet and English-only models do
-              not cover Hindi.
+              Choose Hindi or Hinglish in Spoken languages. Parakeet and
+              English-only models do not cover Hindi.
             </Trans>
           </p>
           <p className="text-muted-foreground mt-2 leading-relaxed">
             <Trans>
-              For live notes, try Whisper Small or Large Turbo. For a
-              quality-first final pass, download Whisper Large v3 (Multilingual,
-              Q5), about 1 GB. It runs locally with Metal on Apple Silicon, but
-              uses more memory and takes longer than Turbo. Keep the recording
-              for the final pass.
+              Hinglish is written in Roman script by default (romanized Hindi
+              with English words kept as English). The Voxtral model can do this
+              and can also be switched to Devanagari in Language &amp; Region.
+              Whisper has no romanized mode, so it may write Hindi in
+              Devanagari.
             </Trans>
           </p>
           <p className="text-muted-foreground mt-2 leading-relaxed">
             <Trans>
-              Hinglish lets Whisper detect Hindi and English per audio chunk.
-              Hindi text may be written in Devanagari; Romanized Hindi is not
-              guaranteed.
+              Voxtral is a final-pass model: it transcribes after the recording
+              stops, not during the meeting. For live notes, use a Whisper or
+              Parakeet model.
             </Trans>
           </p>
         </section>
