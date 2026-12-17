@@ -1,0 +1,78 @@
+name: Notare Lite
+on:
+  pull_request:
+    paths:
+      - apps/lite/**
+      - .github/workflows/lite.yaml
+  push:
+    tags: ["lite-v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  mac:
+    runs-on: macos-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: apps/lite
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Test model download, offline restart, microphone conversion, corrections and delivery
+        run: |
+          if ! swift package dump-package >/dev/null 2>&1; then
+            export DEVELOPER_DIR="$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)/Contents/Developer"
+            echo "DEVELOPER_DIR=$DEVELOPER_DIR" >> "$GITHUB_ENV"
+          fi
+          swift --version
+          mkdir -p "$RUNNER_TEMP/lite-views"
+          export LITE_AUDIO_FIXTURE="$GITHUB_WORKSPACE/crates/data/src/english_1/audio.wav"
+          export LITE_SCREENSHOTS="$RUNNER_TEMP/lite-views"
+          swift test -c release
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        if: always()
+        with:
+          name: lite-views
+          path: ${{ runner.temp }}/lite-views/*.png
+          if-no-files-found: error
+      - name: Launch bundled menu bar app
+        run: bash package.sh smoke
+      - name: Sign, notarize and staple
+        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/lite-v')
+        run: bash package.sh release
+        env:
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE_P12_BASE64 }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_API_KEY_P8_BASE64: ${{ secrets.APPLE_API_KEY_P8_BASE64 }}
+          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          APPLE_API_ISSUER_ID: ${{ secrets.APPLE_API_ISSUER_ID }}
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        if: github.event_name == 'push'
+        with:
+          name: lite-dmg
+          path: apps/lite/Notare-Lite_*.dmg*
+          if-no-files-found: error
+
+  publish-lite:
+    needs: mac
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/lite-v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: lite-dmg
+      - name: Publish independently without changing the full Notare updater
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha256sum --check ./*.sha256
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --latest=false \
+            --title "Notare Lite ${GITHUB_REF_NAME#lite-v} · Apple Silicon" \
+            --notes 'Standalone dictation for Apple Silicon Macs (macOS 14+). Open the DMG, drag Notare Lite into Applications, open it and download Parakeet once. Press Control–Option–D to start and stop. Allow microphone access to dictate; Accessibility is optional for pasting. Copy-only mode works without it. Review words in the menu bar settings before saving a correction. Only approved replacements persist. This download does not replace full Notare.' \
+            ./*.dmg ./*.sha256

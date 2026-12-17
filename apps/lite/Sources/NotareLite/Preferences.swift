@@ -1,0 +1,164 @@
+import AVFoundation
+import AppKit
+import ApplicationServices
+import Combine
+import SwiftUI
+
+struct Preferences: View {
+  @ObservedObject var model: Dictation
+  @State private var edited = ""
+  @State private var original = ""
+  @State private var from = ""
+  @State private var to = ""
+  @State private var trusted = AXIsProcessTrusted()
+
+  var body: some View {
+    ScrollView {
+      VStack(alignment: .leading, spacing: 18) {
+        HStack {
+          Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 50, height: 50)
+          VStack(alignment: .leading, spacing: 3) {
+            Text("Notare Lite").font(.title2.bold())
+            Text("NVIDIA Parakeet TDT v3 · On this Mac").font(.callout).foregroundStyle(.secondary)
+          }
+          Spacer()
+          Circle().fill(model.phase == .ready ? Color.green : .orange).frame(width: 8, height: 8)
+        }
+        Text(model.message).font(.headline).textSelection(.enabled)
+        if model.phase == .setup {
+          Text(
+            "Download the speech model once (about 510 MB). Your recordings and corrections stay on this Mac. No sign-in or subscription."
+          )
+          Button("Download and prepare model") { model.prepare(download: true) }
+            .buttonStyle(.borderedProminent).controlSize(.large)
+        } else if model.phase == .loading {
+          ProgressView().progressViewStyle(.linear)
+        } else if model.phase == .retry {
+          HStack {
+            Button("Retry transcription", action: model.toggle).buttonStyle(.borderedProminent)
+            Button("Discard audio", role: .destructive, action: model.discard)
+          }
+        } else {
+          Text(
+            "Place the cursor in another app. Press the shortcut to start, then press again to finish. You can also use the waveform in the menu bar."
+          )
+          .foregroundStyle(.secondary)
+        }
+        Divider()
+        VStack(alignment: .leading, spacing: 13) {
+          Picker("Shortcut", selection: $model.shortcut) {
+            ForEach(HotKey.labels.indices, id: \.self) { i in Text(HotKey.labels[i]).tag(i) }
+          }.fixedSize()
+          if model.shortcutError {
+            Text("Shortcut unavailable. Choose another or use the menu bar.").foregroundStyle(
+              .orange)
+          }
+          Toggle("Show live words on the orb", isOn: $model.showWords)
+          Toggle("Paste at the cursor when I stop", isOn: $model.paste)
+          if model.paste {
+            Toggle("Restore the previous clipboard after pasting", isOn: $model.restore)
+            if !trusted {
+              Button("Allow Accessibility for pasting…") {
+                _ = AXIsProcessTrustedWithOptions(
+                  ["AXTrustedCheckOptionPrompt": true] as CFDictionary)
+                if let url = URL(
+                  string:
+                    "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")
+                {
+                  NSWorkspace.shared.open(url)
+                }
+              }
+            }
+          } else {
+            Text("Finished dictations are copied. Use ⌘V to paste.").foregroundStyle(.secondary)
+          }
+          if AVCaptureDevice.authorizationStatus(for: .audio) == .denied {
+            Link(
+              "Open microphone permissions",
+              destination: URL(
+                string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone"
+              )!)
+          }
+        }.disabled(model.busy)
+        if !model.lastText.isEmpty {
+          Divider()
+          HStack {
+            Text("Last dictation").font(.headline)
+            Spacer()
+            Button("Clear", action: model.clearLast).disabled(model.busy)
+            Button("Copy") { model.copy(edited) }.disabled(edited.isEmpty)
+          }
+          TextEditor(text: $edited).font(.body).frame(minHeight: 78, maxHeight: 130)
+            .padding(6).background(.background, in: RoundedRectangle(cornerRadius: 8))
+            .overlay(RoundedRectangle(cornerRadius: 8).stroke(.quaternary))
+          HStack {
+            Text("Edit mistakes here. Cleared on quit.").foregroundStyle(.secondary)
+            Spacer()
+            Button("Find corrections") { model.suggest(original: original, edited: edited) }
+              .disabled(original == edited || edited.isEmpty)
+          }
+        }
+        Divider()
+        VStack(alignment: .leading, spacing: 10) {
+          Text("Corrections").font(.headline)
+          Toggle("Suggest corrections from edits after pasting", isOn: $model.learn).disabled(
+            model.busy || !model.paste)
+          Text(
+            "In supported text fields, Lite checks only the words you just dictated for a short time. Only replacements you approve are saved. You can also add a phrase below."
+          )
+          .font(.callout).foregroundStyle(.secondary)
+          ForEach(model.proposals) { item in
+            HStack {
+              Text(item.from)
+              Image(systemName: "arrow.right")
+              Text(item.to).bold()
+              Spacer()
+              Button("Ignore") { model.dismiss(item) }
+              Button("Learn") { model.save(item) }.buttonStyle(.borderedProminent)
+            }
+          }
+          HStack {
+            TextField("What Lite heard", text: $from)
+            Image(systemName: "arrow.right").foregroundStyle(.secondary)
+            TextField("Use instead", text: $to)
+            Button("Add") {
+              model.save(Correction(from: source, to: replacement))
+              from = ""
+              to = ""
+            }
+            .disabled(
+              source.isEmpty || replacement.isEmpty || source == replacement || source.count > 100
+                || replacement.count > 100)
+          }
+          ForEach(model.rules) { rule in
+            HStack {
+              Text(rule.from).foregroundStyle(.secondary)
+              Image(systemName: "arrow.right")
+              Text(rule.to)
+              Spacer()
+              Button("Remove", role: .destructive) { model.remove(rule) }
+            }
+          }
+        }
+        Divider()
+        HStack {
+          Button("Licenses") {
+            if let url = Bundle.main.resourceURL { NSWorkspace.shared.open(url) }
+          }
+          Spacer()
+          Button("Quit Notare Lite") { NSApp.terminate(nil) }
+        }
+      }.padding(24).frame(maxWidth: .infinity, alignment: .leading)
+    }.frame(minWidth: 480, idealWidth: 520, minHeight: 480, idealHeight: 670)
+      .onReceive(
+        NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)
+      ) { _ in trusted = AXIsProcessTrusted() }
+      .onReceive(model.$lastText) { value in
+        original = value
+        edited = value
+      }
+  }
+
+  var source: String { from.trimmingCharacters(in: .whitespacesAndNewlines) }
+  var replacement: String { to.trimmingCharacters(in: .whitespacesAndNewlines) }
+}

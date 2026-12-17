@@ -1,0 +1,4 @@
+.build/
+.swiftpm/
+*.dmg
+*.dmg.sha256
