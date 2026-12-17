@@ -260,10 +260,6 @@ fn display_name(language: &hypr_language::Language) -> String {
         .to_string()
 }
 
-/// The script note for the target language's native script: Devanagari for
-/// Hindi, "the standard script" for everything else (the Voxtral Mini 3B
-/// supported set — es/fr/pt/de/nl/it — all use a single Latin/Cyrillic/etc.
-/// script that needs no special call-out).
 fn script_note(language: &hypr_language::Language) -> &'static str {
     if language.iso639_code() == "hi" {
         "Devanagari"
@@ -272,26 +268,34 @@ fn script_note(language: &hypr_language::Language) -> &'static str {
     }
 }
 
+/// Hindi words written in Latin letters, the way Hinglish is typed.
+const HINDI_ROMAN_RULE: &str = "Write Hindi words in Roman script (romanized, \
+     the way they are typed in chat: \"kal\", \"karna\", \"hai\"), and keep English words in English";
+/// Hindi words in Devanagari, with English words kept as English.
+const HINDI_DEVANAGARI_RULE: &str =
+    "Write Hindi words in Devanagari script, and keep English words in English";
+
 /// What to instruct Voxtral to transcribe into. Voxtral is an LLM, so the
 /// target is expressed as a natural-language instruction rather than a decode
-/// flag. Extend this enum (e.g. a Hinglish-in-Devanagari or Hindi-in-Roman
-/// variant) when the script-preference param plumbing lands — see issue #40.
+/// flag.
 #[derive(Debug, Clone, PartialEq)]
 pub enum TranscribeTarget {
     /// English verbatim — the default when no language (or English) is asked.
     English,
-    /// Verbatim transcription in a single language's native script.
+    /// Verbatim transcription in a single language's script (`hi-Latn` asks
+    /// for Roman; plain `hi` and the other languages use their native script).
     Language(hypr_language::Language),
-    /// Code-mixed Hindi-English ("Hinglish"), written in Roman script — the way
+    /// Code-mixed Hindi-English ("Hinglish") written in Roman script — the way
     /// it is actually typed in Indian offices (romanized Hindi + inline
     /// English). Forcing Devanagari (the plain-Hindi path) would mangle it.
     HinglishRoman,
+    /// Code-mixed Hindi-English written in Devanagari, with English words
+    /// left as English. The explicit script toggle's non-default choice.
+    HinglishDevanagari,
 }
 
 /// Build the user-turn instruction that accompanies the audio marker in the
-/// mtmd chat template. `English` keeps the verbatim default; `Language`
-/// forces that language's native script; `HinglishRoman` asks for romanized
-/// code-mixed output. All keep the same anti-summary guard.
+/// mtmd chat template. Every variant keeps the same anti-summary guard.
 fn build_instruction(target: &TranscribeTarget) -> String {
     let marker = llama_cpp_2::mtmd::mtmd_default_marker();
     match target {
@@ -300,6 +304,12 @@ fn build_instruction(target: &TranscribeTarget) -> String {
              Output only the verbatim transcript: no summary, no commentary, no headings, \
              no markdown, no added punctuation beyond what is spoken."
         ),
+        TranscribeTarget::Language(language) if hypr_language::is_roman_hinglish(language) => {
+            format!(
+                "{marker}Transcribe the audio verbatim in Hindi. Use Roman script (Latin letters). \
+             Do not translate, summarize, explain, or add any commentary."
+            )
+        }
         TranscribeTarget::Language(language) => {
             let name = display_name(language);
             let script = script_note(language);
@@ -309,14 +319,19 @@ fn build_instruction(target: &TranscribeTarget) -> String {
                  summarize, explain, or add any commentary."
             )
         }
-        TranscribeTarget::HinglishRoman => format!(
-            "{marker}Transcribe the audio verbatim. The speech is code-mixed Hindi and \
-             English (Hinglish), as spoken in Indian offices. Write the Hindi words in \
-             Roman script (romanized, the way they are typed in chat) and keep the English \
-             words in English. Do not convert anything to Devanagari, do not translate, and \
-             do not summarize, explain, or add any commentary. Output only the exact spoken \
-             words."
-        ),
+        TranscribeTarget::HinglishRoman | TranscribeTarget::HinglishDevanagari => {
+            let rule = if matches!(target, TranscribeTarget::HinglishRoman) {
+                HINDI_ROMAN_RULE
+            } else {
+                HINDI_DEVANAGARI_RULE
+            };
+            format!(
+                "{marker}Transcribe the audio verbatim. The speech is code-mixed Hindi and \
+                 English (Hinglish), as spoken in Indian offices. {rule}. Do not translate, \
+                 and do not summarize, explain, or add any commentary. Output only the exact \
+                 spoken words."
+            )
+        }
     }
 }
 
@@ -353,7 +368,25 @@ mod tests {
         let instruction = build_instruction(&TranscribeTarget::HinglishRoman);
         assert!(instruction.contains("code-mixed Hindi and English"));
         assert!(instruction.contains("Roman script"));
-        assert!(instruction.contains("keep the English words in English"));
-        assert!(instruction.contains("Do not convert anything to Devanagari"));
+        assert!(instruction.contains("keep English words in English"));
+        assert!(!instruction.contains("Devanagari script"));
+    }
+
+    #[test]
+    fn hinglish_devanagari_asks_for_devanagari_hindi() {
+        let instruction = build_instruction(&TranscribeTarget::HinglishDevanagari);
+        assert!(instruction.contains("code-mixed Hindi and English"));
+        assert!(instruction.contains("Devanagari"));
+        assert!(instruction.contains("keep English words in English"));
+        assert!(!instruction.contains("Roman script"));
+    }
+
+    #[test]
+    fn roman_hindi_language_target_names_the_roman_script() {
+        let hinglish = hypr_language::hinglish_roman();
+        let instruction = build_instruction(&TranscribeTarget::Language(hinglish));
+        assert!(instruction.contains("Transcribe the audio verbatim in Hindi."));
+        assert!(instruction.contains("Roman script"));
+        assert!(!instruction.contains("native script"));
     }
 }

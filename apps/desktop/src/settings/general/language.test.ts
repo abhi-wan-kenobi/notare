@@ -5,6 +5,9 @@ import {
   getAdditionalSpokenLanguages,
   getBaseLanguageDisplayName,
   HINGLISH_LANGUAGE_CODE,
+  HINGLISH_SCRIPT_DEVANAGARI,
+  HINGLISH_SCRIPT_ROMAN,
+  normalizeHinglishScript,
   parseLocale,
 } from "./language";
 
@@ -20,6 +23,21 @@ describe("Hinglish sentinel", () => {
   test("survives locale parsing intact instead of collapsing to en", () => {
     expect(parseLocale(HINGLISH_LANGUAGE_CODE).language).toBe(
       HINGLISH_LANGUAGE_CODE,
+    );
+  });
+});
+
+describe("normalizeHinglishScript", () => {
+  test("defaults to Roman — the way Hinglish is typed at work", () => {
+    expect(normalizeHinglishScript(undefined)).toBe(HINGLISH_SCRIPT_ROMAN);
+    expect(normalizeHinglishScript(null)).toBe(HINGLISH_SCRIPT_ROMAN);
+    expect(normalizeHinglishScript("")).toBe(HINGLISH_SCRIPT_ROMAN);
+    expect(normalizeHinglishScript("not-a-script")).toBe(HINGLISH_SCRIPT_ROMAN);
+  });
+
+  test("keeps an explicit Devanagari choice", () => {
+    expect(normalizeHinglishScript(HINGLISH_SCRIPT_DEVANAGARI)).toBe(
+      HINGLISH_SCRIPT_DEVANAGARI,
     );
   });
 });

@@ -62,6 +62,7 @@ export function useStartListening(sessionId: string) {
 
   const aiLanguage = useConfigValue("ai_language");
   const spokenLanguages = useConfigValue("spoken_languages");
+  const hinglishScript = useConfigValue("hinglish_script");
   const dictionaryTerms = useConfigValue("personalization_dictionary_terms");
   const micDenoise = useConfigValue("mic_denoise");
   const liveTranscriptionEnabled = useConfigValue("live_transcription_enabled");
@@ -174,6 +175,7 @@ export function useStartListening(sessionId: string) {
     const languages = expandHinglish(
       getTranscriptionLanguages(aiLanguage, spokenLanguages),
       { provider: conn?.provider, model: conn?.model },
+      hinglishScript,
     );
     const liveTranscriptionConfig = await getLiveTranscriptionConfig({
       provider: conn?.provider,
@@ -239,6 +241,7 @@ export function useStartListening(sessionId: string) {
     conn,
     dictionaryTerms,
     hadTranscriptBeforeStart,
+    hinglishScript,
     liveTranscriptionEnabled,
     micDenoise,
     participantHumanIds,

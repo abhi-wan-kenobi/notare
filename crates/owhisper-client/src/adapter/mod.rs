@@ -372,8 +372,8 @@ fn is_local_argmax(base_url: &str) -> bool {
 /// this catalog ever produces a `Quantized`-prefixed model id, it's safe to
 /// recognize it on any host that isn't a *known* cloud STT vendor domain —
 /// no legitimate remote endpoint would otherwise send that model name.
-fn is_local_whisper(base_url: &str, model: Option<&str>) -> bool {
-    model.is_some_and(|m| m.starts_with("Quantized"))
+fn is_companion_model(base_url: &str, model: Option<&str>) -> bool {
+    model.is_some_and(|m| m.starts_with("Quantized") || m == "voxtral-mini-3b-2507-q4km")
         && host_matches(base_url, |host| {
             is_local_host(host) || crate::providers::Provider::from_host(host).is_none()
         })
@@ -492,7 +492,7 @@ impl AdapterKind {
             return Self::Hyprnote;
         }
 
-        if is_local_whisper(base_url, model) {
+        if is_companion_model(base_url, model) {
             return Self::Hyprnote;
         }
 
@@ -973,6 +973,12 @@ mod tests {
                 "http://127.0.0.1:52693/v1",
                 &[En, Ko],
                 Some("QuantizedLargeTurbo"),
+                AdapterKind::Hyprnote,
+            ),
+            (
+                "https://companion.example.com/v1",
+                &[En],
+                Some("voxtral-mini-3b-2507-q4km"),
                 AdapterKind::Hyprnote,
             ),
             // Quantized model name on a remote host is not the internal server

@@ -49,6 +49,12 @@ pub fn is_supported_languages_live(
         if model.starts_with("am-") || model.starts_with("whisper-") {
             return Ok(false);
         }
+
+        // Voxtral is a batch/final-pass engine only (#36): its LLM decode
+        // degrades on the short VAD fragments live transcription produces.
+        if model == "voxtral-mini-3b-2507-q4km" {
+            return Ok(false);
+        }
     }
 
     let adapter_kind =
@@ -88,6 +94,17 @@ pub fn is_supported_languages_batch(
             return Ok(languages
                 .iter()
                 .all(hypr_language::is_parakeet_tdt_v3_language));
+        }
+
+        // Voxtral Mini 3B covers 8 languages (English, Spanish, French,
+        // Portuguese, Hindi, German, Dutch, Italian). Hindi also accepts the
+        // `hi-Latn` Hinglish tag — `is_voxtral_mini_3b_language` matches on the
+        // base ISO code, so the romanized-Hindi script does not read as an
+        // unsupported language.
+        if model == Some("voxtral-mini-3b-2507-q4km") {
+            return Ok(languages
+                .iter()
+                .all(hypr_language::is_voxtral_mini_3b_language));
         }
 
         return Ok(true);
@@ -172,6 +189,31 @@ mod tests {
         let languages = vec!["fr".parse().unwrap()];
 
         assert!(is_supported_languages_batch("hyprnote", Some("cloud"), &languages).unwrap());
+    }
+
+    #[test]
+    fn voxtral_batch_accepts_hinglish_and_rejects_unsupported_languages() {
+        let hinglish = vec!["hi-Latn".parse().unwrap(), "en".parse().unwrap()];
+        assert!(
+            is_supported_languages_batch("hyprnote", Some("voxtral-mini-3b-2507-q4km"), &hinglish)
+                .unwrap()
+        );
+
+        let korean = vec!["ko".parse().unwrap()];
+        assert!(
+            !is_supported_languages_batch("hyprnote", Some("voxtral-mini-3b-2507-q4km"), &korean)
+                .unwrap()
+        );
+    }
+
+    #[test]
+    fn voxtral_is_never_live_capable() {
+        let languages = vec!["en".parse().unwrap()];
+
+        assert!(
+            !is_supported_languages_live("hyprnote", Some("voxtral-mini-3b-2507-q4km"), &languages)
+                .unwrap()
+        );
     }
 
     #[test]

@@ -24,6 +24,7 @@ const mocks = vi.hoisted(() => ({
       dictation_cleanup: "none",
     } as Record<string, unknown>,
   },
+  showMain: vi.fn(async () => ({ status: "ok", data: null })),
   showOrb: vi.fn(async () => ({ status: "ok" as const, data: null })),
   hideOrb: vi.fn(async () => ({ status: "ok" as const, data: null })),
   startDictation: vi.fn<() => Promise<CmdResult>>(async () => ({
@@ -89,6 +90,10 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("@tauri-apps/plugin-os", () => ({
   platform: () => mocks.platform,
+}));
+
+vi.mock("@hypr/plugin-windows", () => ({
+  commands: { windowShow: mocks.showMain },
 }));
 
 vi.mock("@hypr/plugin-dictation", () => ({
@@ -299,6 +304,68 @@ describe("DictationOrbHost", () => {
     expect(mocks.sonnerInfo.mock.calls[0]![0]).toMatch(
       /downloaded local model/i,
     );
+  });
+
+  it.each(["orb", "shortcut"])(
+    "starts on the first %s press when a hidden window has stale model state",
+    async (control) => {
+      const refetch = vi.fn(async () => ({
+        data: {
+          connection: {
+            provider: "hyprnote",
+            model: "soniqo-parakeet-streaming",
+            baseUrl: "soniqo://local",
+          },
+        },
+      }));
+      mocks.sttConnection = Object.assign(
+        { conn: null, isLocalModel: true },
+        { local: { refetch } },
+      );
+      render(<DictationOrbHost />);
+      await waitFor(() => expect(mocks.orbClickListeners.length).toBe(1));
+      if (control === "orb") mocks.orbClickListeners[0]!();
+      else triggerHotkey("dictation_toggle", "ctrl+alt+space");
+      await waitFor(() =>
+        expect(mocks.startDictation).toHaveBeenCalledWith(
+          "soniqo://local",
+          "soniqo-parakeet-streaming",
+          "batch",
+        ),
+      );
+      expect(mocks.startDictation).toHaveBeenCalledOnce();
+      expect(mocks.showMain).not.toHaveBeenCalled();
+    },
+  );
+
+  it("does not start a microphone after releasing a hold during a cold model lookup", async () => {
+    mocks.settings.current.dictation_activation_mode = "push_to_talk";
+    const refetch = vi.fn(async () => ({
+      data: {
+        connection: {
+          provider: "hyprnote",
+          model: "soniqo-parakeet-streaming",
+          baseUrl: "soniqo://local",
+        },
+      },
+    }));
+    mocks.sttConnection = Object.assign(
+      { conn: null, isLocalModel: true },
+      { local: { refetch } },
+    );
+    render(<DictationOrbHost />);
+    await waitFor(() => expect(mocks.hotkeyListeners).toHaveLength(1));
+    triggerHotkey("dictation_toggle", "ctrl+alt+space");
+    triggerHotkey("dictation_toggle", "ctrl+alt+space", "released");
+    await waitFor(() => expect(refetch).toHaveBeenCalledOnce());
+    expect(mocks.startDictation).not.toHaveBeenCalled();
+  });
+
+  it("reveals shortcut registration failure instead of leaving a silent shortcut", async () => {
+    mocks.registerGlobalHotkey.mockRejectedValueOnce(new Error("taken"));
+    render(<DictationOrbHost />);
+    await waitFor(() => expect(mocks.sonnerError).toHaveBeenCalled());
+    expect(mocks.sonnerError.mock.calls[0][0]).toMatch(/shortcut/i);
   });
 
   it("starts dictation from the orb click when a local model is ready", async () => {

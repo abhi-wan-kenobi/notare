@@ -80,13 +80,12 @@ import {
 import {
   isConfiguredSttModel,
   isHyprnoteLocalSttModel,
+  isLiveCapableLocalModel,
   isLiveTranscriptionSupported,
-  isParakeetLocalSttModel,
   isRealtimeLocalModel,
   isSupportedLanguagesBatch,
   isSupportedLanguagesLive,
   isSupportedLocalSttModel,
-  isWhisperLocalSttModel,
 } from "~/stt/capabilities";
 import {
   getDefaultSttModel,
@@ -97,15 +96,9 @@ import {
 // stream final transcripts over the loopback /v1/listen websocket; the macOS
 // soniqo streaming model is realtime). Voxtral/am/soniqo-batch are batch-only,
 // so they are NOT offered in the live picker — selecting one would silently
-// degrade live to batch (the regression this split fixes).
-function isLiveCapableLocalModel(modelId: string) {
-  return (
-    isWhisperLocalSttModel(modelId) ||
-    isParakeetLocalSttModel(modelId) ||
-    isRealtimeLocalModel(modelId)
-  );
-}
-
+// degrade live to batch (the regression this split fixes), and Voxtral's LLM
+// decode also degrades on short VAD fragments (#36). The capability lives in
+// `stt/capabilities` so the live gate, dictation and the picker agree.
 export function SelectLiveModel() {
   const { current_stt_provider, current_stt_model } = useConfigValues([
     "current_stt_provider",

@@ -16,6 +16,7 @@ import {
   commands as shortcutCommands,
   events as shortcutEvents,
 } from "@hypr/plugin-shortcut";
+import { commands as windowsCommands } from "@hypr/plugin-windows";
 import { sonnerToast } from "@hypr/ui/components/ui/toast";
 
 import { type DictionaryEntry, parseDictionaryEntries } from "./dictionary";
@@ -29,6 +30,7 @@ import { deterministicGenerationSettings } from "~/ai/model-settings";
 import { useSetSettingValues, useStoredSettingValue } from "~/settings/queries";
 import { useConfigValues } from "~/shared/config";
 import { listenerStore } from "~/store/zustand/listener/instance";
+import { isVoxtralLocalSttModel } from "~/stt/capabilities";
 import { useSTTConnection } from "~/stt/useSTTConnection";
 
 // Emitted by the tray plugin (`plugins/tray/src/menu_items/tray_start.rs`).
@@ -40,6 +42,14 @@ const TRAY_DICTATION_TOGGLE_EVENT = "tray-dictation-toggle";
  * `id` the plugin echoes back: the dictation toggle and the paste-last-dictation
  * shortcut.
  */
+function revealStartFailure() {
+  if (document.visibilityState === "hidden") {
+    void windowsCommands.windowShow({ type: "main" }).catch(() => {
+      console.warn("[dictation] unable to reveal the startup error");
+    });
+  }
+}
+
 const HOTKEY_ID_TOGGLE = "dictation_toggle";
 const HOTKEY_ID_PASTE_LAST = "dictation_paste_last";
 
@@ -78,6 +88,8 @@ export function DictationOrbHost() {
   const isMacos = platform() === "macos";
   const {
     dictation_enabled,
+    current_stt_model,
+    current_stt_provider,
     dictation_shortcut,
     dictation_paste_last_shortcut,
     dictation_output_mode,
@@ -91,6 +103,8 @@ export function DictationOrbHost() {
     dictation_warm_mic,
   } = useConfigValues([
     "dictation_enabled",
+    "current_stt_model",
+    "current_stt_provider",
     "dictation_shortcut",
     "dictation_paste_last_shortcut",
     "dictation_output_mode",
@@ -164,7 +178,10 @@ export function DictationOrbHost() {
     }
   }, [isMacos, dictation_output_mode, setSettingValues]);
 
-  const { conn, isLocalModel } = useSTTConnection();
+  const { conn, isLocalModel, local } = useSTTConnection();
+  const lookup = useRef(0);
+  const localQuery = useRef(local);
+  localQuery.current = local;
   // Dictation streams to the internal whisper server, so only local models
   // are supported for now.
   const localConn = isLocalModel ? conn : null;
@@ -323,15 +340,41 @@ export function DictationOrbHost() {
   // hotkey (via `toggle`) and the push-to-talk key-down. On a successful start
   // it pauses playing media (if enabled); a failed start resumes it as a
   // safety net (a no-op if nothing was paused yet).
-  const startSession = useCallback(() => {
+  useEffect(
+    () => () => {
+      lookup.current++;
+      if (!sessionStartRef.current) startingRef.current = false;
+    },
+    [enabled, current_stt_provider, current_stt_model, pushToTalk],
+  );
+
+  const startSession = useCallback(async () => {
     if (startingRef.current) return;
     if (deliveringRef.current || pasteLastInFlightRef.current) {
       sonnerToast.info(t`Finishing dictation`);
       return;
     }
     pendingStopRef.current = false;
-    const conn = connRef.current;
+    let conn = connRef.current;
+    // The main webview can be hidden for the whole download. React Query
+    // pauses interval fetches there, so a null snapshot may be out of date.
+    if (!conn && isLocalModel) {
+      startingRef.current = true;
+      const request = ++lookup.current;
+      const result = await localQuery.current
+        .refetch({ cancelRefetch: false })
+        .catch(() => null);
+      if (request !== lookup.current) return;
+      startingRef.current = false;
+      if (pendingStopRef.current) {
+        pendingStopRef.current = false;
+        pttHeldRef.current = false;
+        return;
+      }
+      conn = result?.data?.connection ?? null;
+    }
     if (!conn) {
+      revealStartFailure();
       // No local live model is configured/downloaded — surface it instead of
       // silently swallowing the orb click (the pre-split no-op regression).
       console.warn(
@@ -343,6 +386,23 @@ export function DictationOrbHost() {
       );
       // A PTT hold that never produced a session must not leave a deferred
       // stop armed - it would instantly kill the NEXT successful session.
+      pendingStopRef.current = false;
+      pttHeldRef.current = false;
+      return;
+    }
+
+    // Voxtral is a batch/final-pass engine (#36): its LLM decode degrades on
+    // the short fragments dictation produces and runs far slower than
+    // realtime. Dictation is live-only, so refuse it rather than type
+    // degraded text — the live picker already hides this model.
+    if (isVoxtralLocalSttModel(conn.model)) {
+      revealStartFailure();
+      console.warn(
+        "[dictation] the selected model is batch-only; pick a live model",
+      );
+      sonnerToast.info(
+        t`Dictation needs a live transcription model — Voxtral is for the final pass only.`,
+      );
       pendingStopRef.current = false;
       pttHeldRef.current = false;
       return;
@@ -362,6 +422,7 @@ export function DictationOrbHost() {
           dropStart();
           pendingStopRef.current = false;
           pttHeldRef.current = false;
+          revealStartFailure();
           // The start failed, so nothing keeps media paused - resume as a
           // safety net (no-op unless a prior race left something paused).
           resumeMedia();
@@ -388,6 +449,7 @@ export function DictationOrbHost() {
         pendingStopRef.current = false;
         pttHeldRef.current = false;
         resumeMedia();
+        revealStartFailure();
         console.error(
           "[dictation] failed to start the dictation session",
           error,
@@ -396,7 +458,7 @@ export function DictationOrbHost() {
           t`Couldn't start dictation. Check that a local model is selected, then try again.`,
         );
       });
-  }, [t, pauseMediaIfEnabled, resumeMedia]);
+  }, [t, isLocalModel, pauseMediaIfEnabled, resumeMedia]);
 
   const toggle = useCallback(() => {
     if (deliveringRef.current) {
@@ -411,7 +473,7 @@ export function DictationOrbHost() {
       void dictationCommands.stopDictation();
       return;
     }
-    startSession();
+    void startSession();
   }, [startSession, t]);
 
   // Push-to-talk key-down: start on the first Pressed of a hold, ignore the
@@ -434,7 +496,7 @@ export function DictationOrbHost() {
     if (phaseRef.current === "listening" || phaseRef.current === "processing") {
       return;
     }
-    startSession();
+    void startSession();
   }, [toggle, startSession]);
 
   // Push-to-talk key-up: stop the session. In "toggle" mode releases are
@@ -769,21 +831,24 @@ export function DictationOrbHost() {
       return;
     }
 
+    let cancelled = false;
+    const failed = () => {
+      if (cancelled) return;
+      revealStartFailure();
+      sonnerToast.error(
+        t`Dictation shortcut unavailable. Choose a different shortcut in Settings → Dictation, or click the orb.`,
+      );
+    };
     void shortcutCommands
       .registerGlobalHotkey(HOTKEY_ID_TOGGLE, dictation_shortcut)
       .then((result) => {
-        if (result.status === "error") {
-          console.error(
-            `[dictation] failed to register hotkey "${dictation_shortcut}"`,
-            result.error,
-          );
-        }
-      });
-
+        if (result.status === "error") failed();
+      }, failed);
     return () => {
+      cancelled = true;
       void shortcutCommands.unregisterGlobalHotkey(HOTKEY_ID_TOGGLE);
     };
-  }, [enabled, dictation_shortcut]);
+  }, [enabled, dictation_shortcut, t]);
 
   // Global paste-last-dictation hotkey (independent second registration).
   // Gated on `dictation_enabled` like the toggle, and skipped when it would

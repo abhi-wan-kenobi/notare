@@ -4,7 +4,12 @@ import {
   type TranscriptionMode,
 } from "@hypr/plugin-transcription";
 
-import { HINGLISH_LANGUAGE_CODE } from "~/settings/general/language";
+import {
+  HINGLISH_LANGUAGE_CODE,
+  HINGLISH_SCRIPT_DEVANAGARI,
+  type HinglishScript,
+  normalizeHinglishScript,
+} from "~/settings/general/language";
 
 type LiveTranscriptionConfig = {
   languages: string[];
@@ -177,17 +182,33 @@ export function getTranscriptionLanguages(
   return languages;
 }
 
+/// The Hindi language tag that selects a Hinglish *script* for an engine.
+///
+/// Voxtral is promptable per request, so the script rides the existing
+/// `language` query param: `hi-Latn` is romanized Hindi (the default) and
+/// `hi-Deva` is Devanagari. Sending `en` alongside either one makes the
+/// engine treat the chunk as a code-mix.
+export function hinglishHindiTag(
+  engine: { model?: string | null },
+  script: HinglishScript,
+): string {
+  if (!isVoxtralLocalSttModel(engine.model)) return "hi";
+  return script === HINGLISH_SCRIPT_DEVANAGARI ? "hi-Deva" : "hi-Latn";
+}
+
 /// Expand the Hinglish sentinel into real language codes for the active engine.
 ///
 /// Hinglish has no ISO code. Multilingual Whisper must be allowed to detect
 /// Hindi as well as English per chunk; forcing `en` discards that choice and
 /// can turn Hindi speech into missing or unrelated English text. Output may
-/// use Devanagari: romanized Hindi is not a Whisper language mode.
+/// use Devanagari: romanized Hindi is not a Whisper language mode, so the
+/// script preference only reaches Voxtral (and only Voxtral can honour it).
 ///
 /// A no-op when the sentinel isn't present. Result is de-duplicated.
 export function expandHinglish(
   languages: string[],
   engine: { provider?: string | null; model?: string | null },
+  script?: string | null,
 ): string[] {
   if (!languages.includes(HINGLISH_LANGUAGE_CODE)) {
     return languages;
@@ -205,7 +226,7 @@ export function expandHinglish(
     !isEnglishOnlyWhisper;
   const replacement =
     isVoxtralLocalSttModel(engine.model) || multilingualWhisper
-      ? ["hi", "en"]
+      ? [hinglishHindiTag(engine, normalizeHinglishScript(script)), "en"]
       : ["en"];
 
   const out: string[] = [];
@@ -221,6 +242,21 @@ export function expandHinglish(
   return out;
 }
 
+/// Whether an on-device model can stream live without a quality penalty.
+///
+/// Voxtral (a 3B LLM decode loop) is deliberately excluded: on VAD-split
+/// short fragments it loses the sentence context it needs and can emit
+/// refusal/repetition artifacts, so it is a batch/final-pass engine only
+/// (issue #36). Treating it as live would silently trade transcript quality
+/// for latency.
+export function isLiveCapableLocalModel(model?: string | null) {
+  return (
+    isWhisperLocalSttModel(model) ||
+    isParakeetLocalSttModel(model) ||
+    isRealtimeLocalModel(model)
+  );
+}
+
 export function getOnDeviceTranscriptionConfig(
   model: string | null | undefined,
   languages: readonly string[],
@@ -233,6 +269,17 @@ export function getOnDeviceTranscriptionConfig(
     return {
       languages: [...languages],
       transcriptionMode: "live",
+    };
+  }
+
+  if (isVoxtralLocalSttModel(model)) {
+    // Voxtral is a batch/final-pass engine (#36). Streaming its LLM decode
+    // through short VAD fragments trades transcript quality for latency, so
+    // force the batch pass: the recording is still transcribed end to end,
+    // just once it stops, instead of shipping degraded live text.
+    return {
+      languages: [...languages],
+      transcriptionMode: "batch",
     };
   }
 
@@ -279,7 +326,10 @@ export async function getLiveTranscriptionConfig({
   model?: string | null;
   languages: readonly string[];
 }): Promise<LiveTranscriptionConfig> {
-  if (isHyprnoteLocalSttModel(provider, model)) {
+  if (
+    isHyprnoteLocalSttModel(provider, model) ||
+    (provider === "custom" && isVoxtralLocalSttModel(model))
+  ) {
     return getOnDeviceTranscriptionConfig(model, languages);
   }
 
@@ -323,6 +373,13 @@ export async function isLiveTranscriptionSupported(
   // are batch-only — never report them as live-capable, even if they speak a
   // Deepgram-compatible protocol (those go through the batch adapter).
   if (!isHyprnoteLocalSttModel(provider, model)) {
+    return false;
+  }
+
+  // Voxtral is batch-only by design (#36): its LLM decode degrades on the
+  // short VAD fragments live transcription produces. Reporting it as
+  // live-capable here would let the UI promise live text it must not run.
+  if (isVoxtralLocalSttModel(model)) {
     return false;
   }
 

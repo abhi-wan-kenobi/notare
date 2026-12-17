@@ -2,9 +2,32 @@ const displayNamesByLocale = new Map<string, Intl.DisplayNames>();
 
 /// Sentinel "language" for Hinglish (Hindi-English code-mix). It is not a real
 /// ISO/BCP-47 code; the STT request layer expands it per-engine (Whisper ->
-/// `en`, Voxtral -> `hi,en`). See `expandHinglish` in stt/capabilities.ts and
-/// issue #40. It is passed through the locale normalizers unchanged.
+/// `hi,en`, Voxtral -> `hi-Latn`/`hi-Deva` + `en`). See `expandHinglish` in
+/// stt/capabilities.ts and issue #40. It is passed through the locale
+/// normalizers unchanged.
 export const HINGLISH_LANGUAGE_CODE = "hinglish";
+
+/// How Hinglish is written back. "roman" (the default) is romanized Hindi with
+/// inline English — the way it is typed at work; "devanagari" writes the Hindi
+/// words in Devanagari and leaves English as English. Only Voxtral can honour
+/// this exactly (it is an LLM, prompted per request); Whisper has no romanized
+/// mode and always may produce Devanagari (see `expandHinglish`).
+export const HINGLISH_SCRIPT_ROMAN = "roman";
+export const HINGLISH_SCRIPT_DEVANAGARI = "devanagari";
+export type HinglishScript = "roman" | "devanagari";
+
+export const HINGLISH_SCRIPT_VALUES: readonly HinglishScript[] = [
+  HINGLISH_SCRIPT_ROMAN,
+  HINGLISH_SCRIPT_DEVANAGARI,
+];
+
+export function normalizeHinglishScript(
+  raw: string | null | undefined,
+): HinglishScript {
+  return raw === HINGLISH_SCRIPT_DEVANAGARI
+    ? HINGLISH_SCRIPT_DEVANAGARI
+    : HINGLISH_SCRIPT_ROMAN;
+}
 
 export const CORE_TRANSCRIPTION_LANGUAGE_CODES = [
   HINGLISH_LANGUAGE_CODE,

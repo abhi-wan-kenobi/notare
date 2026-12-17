@@ -51,7 +51,10 @@ async fn do_transcribe_file(
             q.append_pair("model", model);
         }
         for lang in &params.languages {
-            q.append_pair("language", &lang.to_string());
+            // `bcp47_code()` (not `Display`, which Derefs to the bare ISO
+            // code) so a script subtag survives the wire — `hi-Latn` is what
+            // makes the local Voxtral server produce romanized Hinglish.
+            q.append_pair("language", &lang.bcp47_code());
         }
         for kw in &params.keywords {
             q.append_pair("keyword", kw);
@@ -112,5 +115,21 @@ mod tests {
         append_path_if_missing(&mut url, "listen");
 
         assert_eq!(url.as_str(), "http://192.168.0.91:8383/v1/listen");
+    }
+
+    /// The Hinglish script toggle rides the `language` query param: `hi-Latn`
+    /// must reach `/v1/listen` intact, not collapse to a bare `hi`.
+    #[test]
+    fn hinglish_script_reaches_the_wire_as_a_bcp47_tag() {
+        let languages = [hypr_language::hinglish_roman(), "en".parse().unwrap()];
+        let pairs: Vec<(&str, String)> = languages
+            .iter()
+            .map(|lang| ("language", lang.bcp47_code()))
+            .collect();
+
+        assert!(pairs.iter().any(|(_, v)| v == "hi-Latn"));
+        assert!(pairs.iter().any(|(_, v)| v == "en"));
+        // Display would have dropped the script subtag entirely.
+        assert_ne!(hypr_language::hinglish_roman().to_string(), "hi-Latn");
     }
 }

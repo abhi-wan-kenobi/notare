@@ -691,8 +691,8 @@ msgid "Choose custom color"
 msgstr "Choose custom color"
 
 #: src/settings/ai/stt/index.tsx
-msgid "Choose Hindi or Hinglish in Spoken languages, and use a multilingual Whisper model. Parakeet and English-only models do not cover Hindi."
-msgstr "Choose Hindi or Hinglish in Spoken languages, and use a multilingual Whisper model. Parakeet and English-only models do not cover Hindi."
+msgid "Choose Hindi or Hinglish in Spoken languages. Parakeet and English-only models do not cover Hindi."
+msgstr "Choose Hindi or Hinglish in Spoken languages. Parakeet and English-only models do not cover Hindi."
 
 #: src/settings/general/theme.tsx
 msgid "Choose light, dark, or match your system setting."
@@ -1334,6 +1334,10 @@ msgstr "Detecting…"
 msgid "Detection delay"
 msgstr "Detection delay"
 
+#: src/settings/general/hinglish-script.tsx
+msgid "Devanagari (कल का client call)"
+msgstr "Devanagari (कल का client call)"
+
 #: src/settings/sync/index.tsx
 msgid "Device label"
 msgstr "Device label"
@@ -1371,6 +1375,10 @@ msgstr "Dictation may be incomplete. Check the text before continuing."
 msgid "Dictation needs a downloaded local model — choose one in Settings."
 msgstr "Dictation needs a downloaded local model — choose one in Settings."
 
+#: src/dictation/host.tsx
+msgid "Dictation needs a live transcription model — Voxtral is for the final pass only."
+msgstr "Dictation needs a live transcription model — Voxtral is for the final pass only."
+
 #: src/onboarding/index.tsx
 #: src/onboarding/mode.tsx
 msgid "Dictation only"
@@ -1379,6 +1387,10 @@ msgstr "Dictation only"
 #: src/settings/dictation/index.tsx
 msgid "Dictation shortcut"
 msgstr "Dictation shortcut"
+
+#: src/dictation/host.tsx
+msgid "Dictation shortcut unavailable. Choose a different shortcut in Settings → Dictation, or click the orb."
+msgstr "Dictation shortcut unavailable. Choose a different shortcut in Settings → Dictation, or click the orb."
 
 #: src/settings/personalization/dictionary-settings.tsx
 msgid "Dictionary"
@@ -1823,10 +1835,6 @@ msgstr "Food & Drink"
 msgid "For enabled notifications"
 msgstr "For enabled notifications"
 
-#: src/settings/ai/stt/index.tsx
-msgid "For live notes, try Whisper Small or Large Turbo. For a quality-first final pass, download Whisper Large v3 (Multilingual, Q5), about 1 GB. It runs locally with Metal on Apple Silicon, but uses more memory and takes longer than Turbo. Keep the recording for the final pass."
-msgstr "For live notes, try Whisper Small or Large Turbo. For a quality-first final pass, download Whisper Large v3 (Multilingual, Q5), about 1 GB. It runs locally with Metal on Apple Silicon, but uses more memory and takes longer than Turbo. Keep the recording for the final pass."
-
 #: src/settings/general/storage/index.tsx
 msgid "Forever"
 msgstr "Forever"
@@ -2022,12 +2030,16 @@ msgid "Highest accuracy; needs the most compute."
 msgstr "Highest accuracy; needs the most compute."
 
 #: src/settings/ai/stt/index.tsx
-msgid "Hindi and Hinglish on Mac"
-msgstr "Hindi and Hinglish on Mac"
+msgid "Hindi and Hinglish"
+msgstr "Hindi and Hinglish"
 
 #: src/settings/ai/stt/index.tsx
-msgid "Hinglish lets Whisper detect Hindi and English per audio chunk. Hindi text may be written in Devanagari; Romanized Hindi is not guaranteed."
-msgstr "Hinglish lets Whisper detect Hindi and English per audio chunk. Hindi text may be written in Devanagari; Romanized Hindi is not guaranteed."
+msgid "Hinglish is written in Roman script by default (romanized Hindi with English words kept as English). The Voxtral model can do this and can also be switched to Devanagari in Language & Region. Whisper has no romanized mode, so it may write Hindi in Devanagari."
+msgstr "Hinglish is written in Roman script by default (romanized Hindi with English words kept as English). The Voxtral model can do this and can also be switched to Devanagari in Language & Region. Whisper has no romanized mode, so it may write Hindi in Devanagari."
+
+#: src/settings/general/hinglish-script.tsx
+msgid "Hinglish script"
+msgstr "Hinglish script"
 
 #: src/settings/dictation/index.tsx
 msgid "History"
@@ -2056,6 +2068,10 @@ msgstr "How do I register an app?"
 #: src/settings/ai/llm/briefs.tsx
 msgid "How far in advance to generate briefs before events start."
 msgstr "How far in advance to generate briefs before events start."
+
+#: src/settings/general/hinglish-script.tsx
+msgid "How Hindi words are written back. English words stay English either way."
+msgstr "How Hindi words are written back. English words stay English either way."
 
 #: src/settings/general/notification.tsx
 msgid "How long the mic must be active before triggering"
@@ -3674,6 +3690,14 @@ msgstr "Reuses the live model for batch transcription."
 msgid "Reveal in folder"
 msgstr "Reveal in folder"
 
+#: src/settings/general/hinglish-script.tsx
+msgid "Roman (kal ka client call)"
+msgstr "Roman (kal ka client call)"
+
+#: src/settings/general/hinglish-script.tsx
+msgid "Roman output needs the Voxtral transcription model. Whisper can only write Hindi in Devanagari."
+msgstr "Roman output needs the Voxtral transcription model. Whisper can only write Hindi in Devanagari."
+
 #: src/settings/webhook/index.tsx
 msgid "Rotate"
 msgstr "Rotate"
@@ -3881,6 +3905,10 @@ msgstr "Select day"
 #: src/settings/general/main-language.tsx
 msgid "Select language"
 msgstr "Select language"
+
+#: src/settings/general/hinglish-script.tsx
+msgid "Select script"
+msgstr "Select script"
 
 #: src/settings/general/timezone.tsx
 msgid "Select timezone"
@@ -4805,6 +4833,10 @@ msgstr "Voice remembered. Speakers who sound like them will show up as a possibl
 #: src/contacts/person-voice-field.tsx
 msgid "Voice saved."
 msgstr "Voice saved."
+
+#: src/settings/ai/stt/index.tsx
+msgid "Voxtral is a final-pass model: it transcribes after the recording stops, not during the meeting. For live notes, use a Whisper or Parakeet model."
+msgstr "Voxtral is a final-pass model: it transcribes after the recording stops, not during the meeting. For live notes, use a Whisper or Parakeet model."
 
 #. placeholder {0}: selectedTarget.provider === "google" ? "Google" : "Outlook"
 #: src/session/components/outer-header/overflow/schedule-followup.tsx

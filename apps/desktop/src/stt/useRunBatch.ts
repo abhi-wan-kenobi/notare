@@ -258,6 +258,7 @@ export const useRunBatch = (sessionId: string) => {
   const billing = useBillingAccess();
   const aiLanguage = useConfigValue("ai_language");
   const spokenLanguages = useConfigValue("spoken_languages");
+  const hinglishScript = useConfigValue("hinglish_script");
   const dictionaryTerms = useConfigValue("personalization_dictionary_terms");
   const finalSttModel = useConfigValue("final_stt_model");
   const finalSttProvider = useConfigValue("final_stt_provider");
@@ -547,10 +548,14 @@ export const useRunBatch = (sessionId: string) => {
         // Expand a Hinglish selection against the resolved batch target
         // (Whisper -> en, Voxtral -> hi,en), which can differ from the live
         // engine since batch may retarget to a final-pass model.
-        languages: expandHinglish(languages, {
-          provider: target.provider,
-          model: target.model,
-        }),
+        languages: expandHinglish(
+          languages,
+          {
+            provider: target.provider,
+            model: target.model,
+          },
+          hinglishScript,
+        ),
         num_speakers: fixedNumSpeakers ?? inferredNumSpeakers,
         min_speakers: options?.minSpeakers,
         max_speakers: options?.maxSpeakers,
@@ -669,6 +674,7 @@ export const useRunBatch = (sessionId: string) => {
       finalSttModel,
       finalSttProvider,
       finalProviderConfig,
+      hinglishScript,
       session,
       participants,
       spokenLanguages,
