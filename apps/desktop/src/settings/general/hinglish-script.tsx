@@ -51,16 +51,16 @@ export function HinglishScriptSelector() {
   const voxtralHonoursScript = isVoxtralLocalSttModel(sttModel);
 
   return (
-    <div className="flex flex-row items-center justify-between">
+    <div className="flex flex-wrap items-center justify-between gap-3">
       <div>
         <h3 className="mb-1 text-sm font-medium">
-          <Trans>Hinglish script</Trans>
+          <Trans>Hinglish script (experimental)</Trans>
         </h3>
         <p className="text-muted-foreground text-xs">
           {voxtralHonoursScript ? (
             <Trans>
-              How Hindi words are written back. English words stay English
-              either way.
+              Voxtral may translate Hindi to English instead of using the
+              requested script. Check the transcript against the audio.
             </Trans>
           ) : (
             <Trans>
@@ -74,7 +74,10 @@ export function HinglishScriptSelector() {
         value={value}
         onValueChange={(next) => setScript(next as HinglishScript)}
       >
-        <SelectTrigger className="bg-card w-56 shadow-none focus:ring-0">
+        <SelectTrigger
+          className="bg-card w-64 shadow-none focus:ring-0"
+          aria-label={t`Hinglish script`}
+        >
           <SelectValue placeholder={t`Select script`} />
         </SelectTrigger>
         <SelectContent>

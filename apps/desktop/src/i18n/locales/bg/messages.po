@@ -2041,6 +2041,10 @@ msgstr ""
 msgid "Hinglish script"
 msgstr ""
 
+#: src/settings/general/hinglish-script.tsx
+msgid "Hinglish script (experimental)"
+msgstr ""
+
 #: src/settings/dictation/index.tsx
 msgid "History"
 msgstr ""
@@ -2067,10 +2071,6 @@ msgstr ""
 
 #: src/settings/ai/llm/briefs.tsx
 msgid "How far in advance to generate briefs before events start."
-msgstr ""
-
-#: src/settings/general/hinglish-script.tsx
-msgid "How Hindi words are written back. English words stay English either way."
 msgstr ""
 
 #: src/settings/general/notification.tsx
@@ -4836,6 +4836,10 @@ msgstr ""
 
 #: src/settings/ai/stt/index.tsx
 msgid "Voxtral is a final-pass model: it transcribes after the recording stops, not during the meeting. For live notes, use a Whisper or Parakeet model."
+msgstr ""
+
+#: src/settings/general/hinglish-script.tsx
+msgid "Voxtral may translate Hindi to English instead of using the requested script. Check the transcript against the audio."
 msgstr ""
 
 #. placeholder {0}: selectedTarget.provider === "google" ? "Google" : "Outlook"

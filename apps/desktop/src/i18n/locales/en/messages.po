@@ -2041,6 +2041,10 @@ msgstr "Hinglish is written in Roman script by default (romanized Hindi with Eng
 msgid "Hinglish script"
 msgstr "Hinglish script"
 
+#: src/settings/general/hinglish-script.tsx
+msgid "Hinglish script (experimental)"
+msgstr "Hinglish script (experimental)"
+
 #: src/settings/dictation/index.tsx
 msgid "History"
 msgstr "History"
@@ -2068,10 +2072,6 @@ msgstr "How do I register an app?"
 #: src/settings/ai/llm/briefs.tsx
 msgid "How far in advance to generate briefs before events start."
 msgstr "How far in advance to generate briefs before events start."
-
-#: src/settings/general/hinglish-script.tsx
-msgid "How Hindi words are written back. English words stay English either way."
-msgstr "How Hindi words are written back. English words stay English either way."
 
 #: src/settings/general/notification.tsx
 msgid "How long the mic must be active before triggering"
@@ -4837,6 +4837,10 @@ msgstr "Voice saved."
 #: src/settings/ai/stt/index.tsx
 msgid "Voxtral is a final-pass model: it transcribes after the recording stops, not during the meeting. For live notes, use a Whisper or Parakeet model."
 msgstr "Voxtral is a final-pass model: it transcribes after the recording stops, not during the meeting. For live notes, use a Whisper or Parakeet model."
+
+#: src/settings/general/hinglish-script.tsx
+msgid "Voxtral may translate Hindi to English instead of using the requested script. Check the transcript against the audio."
+msgstr "Voxtral may translate Hindi to English instead of using the requested script. Check the transcript against the audio."
 
 #. placeholder {0}: selectedTarget.provider === "google" ? "Google" : "Outlook"
 #: src/session/components/outer-header/overflow/schedule-followup.tsx
