@@ -791,7 +791,7 @@ final class Delivery {
           UInt32(LMGetKbdType()),
           OptionBits(kUCKeyTranslateNoDeadKeysBit),
           &deadKeyState,
-          UniCharCount(units.count),
+          units.count,
           &actualLength,
           &units
         )
