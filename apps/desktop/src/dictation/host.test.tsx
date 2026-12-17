@@ -239,6 +239,9 @@ describe("DictationOrbHost", () => {
     };
     mocks.pauseMedia.mockResolvedValue({ status: "ok", data: true });
     mocks.resumeMedia.mockResolvedValue({ status: "ok", data: null });
+    // Reset the implementation too: a test that leaves `isDictating` true
+    // would otherwise arm every later render and swallow their starts.
+    mocks.isDictating.mockResolvedValue({ status: "ok", data: false });
     mocks.historyEntries = [];
     mocks.deliverText.mockResolvedValue({ status: "ok", data: null });
     mocks.orbClickListeners = [];
@@ -556,6 +559,85 @@ describe("DictationOrbHost", () => {
     expect(mocks.deliverText).not.toHaveBeenCalled();
   });
 
+  // The orb/hotkey is used with the main window hidden, so a toast alone is
+  // invisible and the press reads as a dead no-op.
+  it("reveals the hidden main window for an empty transcript", async () => {
+    const descriptor = Object.getOwnPropertyDescriptor(
+      document,
+      "visibilityState",
+    );
+    Object.defineProperty(document, "visibilityState", {
+      configurable: true,
+      get: () => "hidden",
+    });
+    try {
+      render(<DictationOrbHost />);
+      await waitFor(() => expect(mocks.listen).toHaveBeenCalledOnce());
+      mocks.listen.mock.calls[0][0]({
+        payload: { mode: "batch", rawText: "  ", failed: true },
+      });
+      await waitFor(() => expect(mocks.showMain).toHaveBeenCalledTimes(1));
+      expect(mocks.sonnerError).toHaveBeenCalledTimes(1);
+    } finally {
+      if (descriptor) {
+        Object.defineProperty(document, "visibilityState", descriptor);
+      } else {
+        Reflect.deleteProperty(document, "visibilityState");
+      }
+    }
+  });
+
+  // A failed paste must not re-copy the text: the clipboard may already hold
+  // something newer the user copied. History is the recovery path, and the
+  // toast has to say so.
+  it("points at History when batch delivery fails, without re-copying", async () => {
+    mocks.sttConnection = {
+      conn: {
+        provider: "hyprnote",
+        model: "QuantizedTiny",
+        baseUrl: "http://127.0.0.1:5555",
+      },
+      isLocalModel: true,
+    };
+    mocks.deliverText.mockResolvedValueOnce({
+      status: "error",
+      error: "target did not read dictated text",
+    });
+
+    render(<DictationOrbHost />);
+    await waitFor(() => expect(mocks.listen).toHaveBeenCalledOnce());
+    mocks.listen.mock.calls[0][0]({
+      payload: { mode: "batch", rawText: "hello world", failed: false },
+    });
+
+    await waitFor(() => expect(mocks.saveHistory).toHaveBeenCalledOnce());
+    expect(mocks.saveHistory).toHaveBeenCalledWith(
+      expect.objectContaining({ status: "discarded", text: "hello world" }),
+    );
+    expect(mocks.deliverText).toHaveBeenCalledOnce();
+    expect(mocks.sonnerError).toHaveBeenCalledWith(
+      expect.stringMatching(/saved in History/i),
+    );
+  });
+
+  it("does not claim text was saved after a delivery and history failure", async () => {
+    mocks.deliverText.mockResolvedValueOnce({
+      status: "error",
+      error: "paste blocked",
+    });
+    mocks.saveHistory.mockRejectedValueOnce(new Error("disk full"));
+    render(<DictationOrbHost />);
+    await waitFor(() => expect(mocks.listen).toHaveBeenCalledOnce());
+    mocks.listen.mock.calls[0][0]({
+      payload: { mode: "batch", rawText: "transcript", failed: false },
+    });
+    await waitFor(() =>
+      expect(mocks.sonnerError).toHaveBeenCalledExactlyOnceWith(
+        expect.stringMatching(/couldn't deliver .*or save/i),
+      ),
+    );
+  });
+
   describe("paste-last-dictation hotkey", () => {
     it("registers the paste-last hotkey (keyed) when one is set", async () => {
       mocks.settings.current.dictation_paste_last_shortcut = "ctrl+alt+v";
@@ -754,17 +836,30 @@ describe("DictationOrbHost", () => {
 
     it("queues a second toggle during startup as a stop, not another microphone", async () => {
       mocks.sttConnection = { conn: readyConn, isLocalModel: true };
+      // Hold the start IPC open: this is the real "startup" window.
+      let resolveStart: (value: CmdResult) => void = () => {};
+      mocks.startDictation.mockImplementationOnce(
+        () =>
+          new Promise<CmdResult>((resolve) => {
+            resolveStart = resolve;
+          }),
+      );
       render(<DictationOrbHost />);
       await waitFor(() => expect(mocks.hotkeyListeners.length).toBe(1));
 
       triggerHotkey("dictation_toggle", "ctrl+alt+space");
-      triggerHotkey("dictation_toggle", "ctrl+alt+space", "released");
       triggerHotkey("dictation_toggle", "ctrl+alt+space");
       expect(mocks.startDictation).toHaveBeenCalledTimes(1);
       expect(mocks.stopDictation).not.toHaveBeenCalled();
+
+      // The start resolves but its `listening` event is lost: the queued stop
+      // must still run, and `listening` must not fire a second one.
+      resolveStart({ status: "ok", data: null });
+      await waitFor(() => expect(mocks.stopDictation).toHaveBeenCalledTimes(1));
       pushPhase("listening");
       pushPhase("listening");
       expect(mocks.stopDictation).toHaveBeenCalledTimes(1);
+      expect(mocks.startDictation).toHaveBeenCalledTimes(1);
     });
 
     it("starts on pressed and stops on released", async () => {
@@ -808,9 +903,18 @@ describe("DictationOrbHost", () => {
       expect(mocks.stopDictation).not.toHaveBeenCalled();
     });
 
-    it("defers the stop of a very short press until the session actually starts", async () => {
+    it("stops a very short press as soon as the pending start resolves", async () => {
       mocks.settings.current.dictation_activation_mode = "push_to_talk";
+      mocks.settings.current.dictation_pause_media = true;
       mocks.sttConnection = { conn: readyConn, isLocalModel: true };
+      // Hold the start IPC open so the release lands while the mic is opening.
+      let resolveStart: (value: CmdResult) => void = () => {};
+      mocks.startDictation.mockImplementationOnce(
+        () =>
+          new Promise<CmdResult>((resolve) => {
+            resolveStart = resolve;
+          }),
+      );
 
       render(<DictationOrbHost />);
       await waitFor(() => expect(mocks.hotkeyListeners.length).toBe(1));
@@ -820,15 +924,22 @@ describe("DictationOrbHost", () => {
         expect(mocks.startDictation).toHaveBeenCalledTimes(1),
       );
 
-      // Release BEFORE the session reaches `listening` (phase still idle): a
-      // stop now would be a lost no-op, so it must be deferred.
+      // Release BEFORE the session reaches `listening` (phase still idle): the
+      // stop must wait for the start to resolve, not be lost.
       triggerHotkey("dictation_toggle", "ctrl+alt+space", "released");
       await new Promise((resolve) => setTimeout(resolve, 0));
       expect(mocks.stopDictation).not.toHaveBeenCalled();
 
-      // Once the session actually starts, the deferred stop fires.
-      pushPhase("listening");
+      // Resolve without ever emitting `listening`: the stop still fires, and
+      // media is never paused for a session that was already stopping.
+      resolveStart({ status: "ok", data: null });
       await waitFor(() => expect(mocks.stopDictation).toHaveBeenCalledTimes(1));
+      expect(mocks.pauseMedia).not.toHaveBeenCalled();
+
+      // A late `listening` must not stop twice.
+      pushPhase("listening");
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(mocks.stopDictation).toHaveBeenCalledTimes(1);
     });
 
     it("drops a released edge with no matching hold", async () => {
@@ -981,6 +1092,224 @@ describe("DictationOrbHost", () => {
           expect.any(Number),
         ),
       );
+    });
+  });
+
+  // Regression coverage for the remaining state-machine bugs: a session whose
+  // `listening` event was lost (hidden/remounted webview), a remount that knows
+  // Rust is recording but not its phase, and a cold lookup that never resolves.
+  describe("lost event and remount resilience", () => {
+    const readyConn = {
+      provider: "hyprnote",
+      model: "QuantizedTiny",
+      baseUrl: "http://127.0.0.1:5555",
+    };
+
+    it("ignores late start acknowledgements after a terminal event and unrelated shortcuts", async () => {
+      mocks.sttConnection = { conn: readyConn, isLocalModel: true };
+      let complete!: (result: CmdResult) => void;
+      mocks.startDictation.mockImplementationOnce(
+        () =>
+          new Promise<CmdResult>((resolve) => {
+            complete = resolve;
+          }),
+      );
+      render(<DictationOrbHost />);
+      await waitFor(() => expect(mocks.hotkeyListeners).toHaveLength(1));
+      triggerHotkey("other_action", "ctrl+alt+f");
+      expect(mocks.startDictation).not.toHaveBeenCalled();
+      mocks.orbClickListeners[0]!();
+      pushPhase("idle");
+      complete({ status: "ok", data: null });
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      mocks.orbClickListeners[0]!();
+      expect(mocks.startDictation).toHaveBeenCalledTimes(2);
+      expect(mocks.stopDictation).not.toHaveBeenCalled();
+    });
+
+    it("stops a session found by Rust before the remount snapshot returns", async () => {
+      mocks.sttConnection = { conn: readyConn, isLocalModel: true };
+      mocks.startDictation.mockResolvedValueOnce({
+        status: "error",
+        error: "dictation session error: dictation already active",
+      });
+      render(<DictationOrbHost />);
+      await waitFor(() => expect(mocks.orbClickListeners).toHaveLength(1));
+      mocks.orbClickListeners[0]!();
+      await waitFor(() => expect(mocks.stopDictation).toHaveBeenCalledOnce());
+      expect(mocks.sonnerError).not.toHaveBeenCalled();
+    });
+
+    it("stops an adopted session instead of opening a mic from a late lookup", async () => {
+      let seed!: (state: { status: "ok"; data: boolean }) => void;
+      let ready!: (value: { data: { connection: typeof readyConn } }) => void;
+      mocks.isDictating.mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            seed = resolve;
+          }),
+      );
+      const refetch = () =>
+        new Promise<{ data: { connection: typeof readyConn } }>((resolve) => {
+          ready = resolve;
+        });
+      mocks.sttConnection = Object.assign(
+        { conn: null, isLocalModel: true },
+        { local: { refetch } },
+      );
+      render(<DictationOrbHost />);
+      await waitFor(() => expect(mocks.orbClickListeners).toHaveLength(1));
+      mocks.orbClickListeners[0]!();
+      seed({ status: "ok", data: true });
+      await waitFor(() => expect(mocks.stopDictation).toHaveBeenCalledOnce());
+      ready({ data: { connection: readyConn } });
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(mocks.startDictation).not.toHaveBeenCalled();
+    });
+
+    it("stops a session whose listening event was lost", async () => {
+      mocks.sttConnection = { conn: readyConn, isLocalModel: true };
+
+      render(<DictationOrbHost />);
+      await waitFor(() => expect(mocks.orbClickListeners.length).toBe(1));
+
+      mocks.orbClickListeners[0]!();
+      await waitFor(() =>
+        expect(mocks.startDictation).toHaveBeenCalledTimes(1),
+      );
+
+      // A second press with phase still idle (the event never arrived) must
+      // stop, not open a second microphone.
+      mocks.orbClickListeners[0]!();
+      await waitFor(() => expect(mocks.stopDictation).toHaveBeenCalledTimes(1));
+      expect(mocks.startDictation).toHaveBeenCalledTimes(1);
+    });
+
+    it("seeds the phase from isDictating so an orb click stops on a remount", async () => {
+      mocks.sttConnection = { conn: readyConn, isLocalModel: true };
+      mocks.isDictating.mockResolvedValueOnce({ status: "ok", data: true });
+
+      render(<DictationOrbHost />);
+      await waitFor(() => expect(mocks.isDictating).toHaveBeenCalled());
+      await waitFor(() => expect(mocks.orbClickListeners.length).toBe(1));
+      // The query resolves asynchronously; let the seed apply before pressing.
+      await new Promise((resolve) => setTimeout(resolve, 0));
+
+      mocks.orbClickListeners[0]!();
+
+      await waitFor(() => expect(mocks.stopDictation).toHaveBeenCalledTimes(1));
+      expect(mocks.startDictation).not.toHaveBeenCalled();
+    });
+
+    it("lets a fresh press start after a session already ended", async () => {
+      mocks.sttConnection = { conn: readyConn, isLocalModel: true };
+      mocks.isDictating.mockResolvedValueOnce({ status: "ok", data: true });
+
+      render(<DictationOrbHost />);
+      await waitFor(() => expect(mocks.orbClickListeners.length).toBe(1));
+      await new Promise((resolve) => setTimeout(resolve, 0));
+
+      // First press stops the adopted (already-dead) session.
+      mocks.orbClickListeners[0]!();
+      await waitFor(() => expect(mocks.stopDictation).toHaveBeenCalledTimes(1));
+
+      // The terminal event never lands; the next press must start again.
+      mocks.orbClickListeners[0]!();
+      await waitFor(() =>
+        expect(mocks.startDictation).toHaveBeenCalledTimes(1),
+      );
+    });
+
+    it("does not discard a fresh lookup when the previous session emits idle", async () => {
+      const refetch = async () => ({ data: { connection: readyConn } });
+      mocks.sttConnection = Object.assign(
+        { conn: null, isLocalModel: true },
+        { local: { refetch } },
+      );
+      render(<DictationOrbHost />);
+      await waitFor(() => expect(mocks.orbClickListeners).toHaveLength(1));
+      mocks.orbClickListeners[0]!();
+      pushPhase("idle");
+      await waitFor(() => expect(mocks.startDictation).toHaveBeenCalledOnce());
+    });
+
+    it("releases the start latch when the cold lookup never resolves", async () => {
+      // Only these timers are faked: `waitFor` in this test would otherwise
+      // poll on a fake clock that never advances.
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+      try {
+        const refetch = vi.fn(() => new Promise<never>(() => {}));
+        mocks.sttConnection = Object.assign(
+          { conn: null, isLocalModel: true },
+          { local: { refetch } },
+        );
+        render(<DictationOrbHost />);
+        expect(mocks.orbClickListeners.length).toBe(1);
+
+        mocks.orbClickListeners[0]!();
+        await vi.advanceTimersByTimeAsync(0);
+        expect(refetch).toHaveBeenCalledOnce();
+        expect(mocks.sonnerInfo).not.toHaveBeenCalled();
+        expect(mocks.startDictation).not.toHaveBeenCalled();
+
+        // The bounded lookup gives up instead of holding the latch forever.
+        await vi.advanceTimersByTimeAsync(8_000);
+        expect(mocks.sonnerInfo).toHaveBeenCalledWith(
+          expect.stringMatching(/didn't respond/i),
+        );
+
+        // A fresh press tries the lookup again rather than being swallowed as
+        // a stop of a nonexistent session.
+        mocks.orbClickListeners[0]!();
+        await vi.advanceTimersByTimeAsync(0);
+        expect(refetch).toHaveBeenCalledTimes(2);
+        expect(mocks.stopDictation).not.toHaveBeenCalled();
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it("cancels a cold lookup on release and starts cleanly on the next hold", async () => {
+      mocks.settings.current.dictation_activation_mode = "push_to_talk";
+      let resolveRefetch: (value: {
+        data: { connection: typeof readyConn };
+      }) => void = () => {};
+      const refetch = vi
+        .fn()
+        // First lookup hangs so the release lands mid-lookup.
+        .mockImplementationOnce(
+          () =>
+            new Promise<{ data: { connection: typeof readyConn } }>(
+              (resolve) => {
+                resolveRefetch = resolve;
+              },
+            ),
+        )
+        // The retry after the cancelled hold resolves normally.
+        .mockResolvedValue({ data: { connection: readyConn } });
+      mocks.sttConnection = Object.assign(
+        { conn: null, isLocalModel: true },
+        { local: { refetch } },
+      );
+
+      render(<DictationOrbHost />);
+      await waitFor(() => expect(mocks.hotkeyListeners.length).toBe(1));
+
+      triggerHotkey("dictation_toggle", "ctrl+alt+space", "pressed");
+      await waitFor(() => expect(refetch).toHaveBeenCalledOnce());
+      triggerHotkey("dictation_toggle", "ctrl+alt+space", "released");
+
+      // The cancelled lookup resolving late must not start anything.
+      resolveRefetch({ data: { connection: readyConn } });
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(mocks.startDictation).not.toHaveBeenCalled();
+
+      // A fresh hold starts immediately (the latch was released).
+      triggerHotkey("dictation_toggle", "ctrl+alt+space", "pressed");
+      await waitFor(() =>
+        expect(mocks.startDictation).toHaveBeenCalledTimes(1),
+      );
+      expect(refetch).toHaveBeenCalledTimes(2);
     });
   });
 

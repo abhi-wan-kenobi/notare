@@ -714,6 +714,14 @@ msgstr "Choose template icon"
 msgid "Claude Desktop (stdio bridge: notare-mcp)"
 msgstr "Claude Desktop (stdio bridge: notare-mcp)"
 
+#: src/settings/dictation/index.tsx
+msgid "Clean and copy on stop"
+msgstr "Clean and copy on stop"
+
+#: src/settings/dictation/index.tsx
+msgid "Clean and paste on stop"
+msgstr "Clean and paste on stop"
+
 #: src/settings/general/storage/legacy-cleanup.tsx
 msgid "Clean Up"
 msgstr "Clean Up"
@@ -737,10 +745,6 @@ msgstr "Cleanup (dictation)"
 #: src/settings/ai/llm/scoped-models.tsx
 msgid "Cleanup (dictation) model"
 msgstr "Cleanup (dictation) model"
-
-#: src/settings/dictation/index.tsx
-msgid "Cleanup and translation of finished transcripts."
-msgstr "Cleanup and translation of finished transcripts."
 
 #: src/settings/webhook/index.tsx
 msgid "Clear"
@@ -774,6 +778,10 @@ msgstr "Click Register, then copy the <0>Application (client) ID</0> and paste i
 #: src/settings/dictation/index.tsx
 msgid "Click the keys to change your shortcut."
 msgstr "Click the keys to change your shortcut."
+
+#: src/settings/dictation/index.tsx
+msgid "Click the keys, then press a shortcut such as Option–Z."
+msgstr "Click the keys, then press a shortcut such as Option–Z."
 
 #: src/settings/dictation/index.tsx
 msgid "Click the orb or use your shortcut to dictate in any app."
@@ -983,6 +991,10 @@ msgstr "Copy live transcript so far"
 msgid "Copy message"
 msgstr "Copy message"
 
+#: src/settings/dictation/index.tsx
+msgid "Copy past dictations, recover text and choose how long to keep it."
+msgstr "Copy past dictations, recover text and choose how long to keep it."
+
 #: src/settings/ai/stt/select.tsx
 msgid "Corrupt"
 msgstr "Corrupt"
@@ -1036,6 +1048,14 @@ msgstr "Couldn't delete {name}"
 #: src/snippets/index.tsx
 msgid "Couldn't delete snippet"
 msgstr "Couldn't delete snippet"
+
+#: src/dictation/host.tsx
+msgid "Couldn't deliver the dictation or save it in History."
+msgstr "Couldn't deliver the dictation or save it in History."
+
+#: src/dictation/host.tsx
+msgid "Couldn't deliver the dictation. Its text is saved in History — open Settings → Dictation to copy it."
+msgstr "Couldn't deliver the dictation. Its text is saved in History — open Settings → Dictation to copy it."
 
 #: src/settings/ai/llm/select.tsx
 msgid "Couldn't download {name}"
@@ -1105,6 +1125,10 @@ msgstr "Couldn't save MCP settings: {0}"
 #: src/snippets/index.tsx
 msgid "Couldn't save snippet"
 msgstr "Couldn't save snippet"
+
+#: src/dictation/host.tsx
+msgid "Couldn't save the dictation in History."
+msgstr "Couldn't save the dictation in History."
 
 #. placeholder {0}: saveSecret.error.message
 #: src/settings/webhook/index.tsx
@@ -1807,10 +1831,6 @@ msgstr "Fires when a session's AI summary is generated."
 msgid "First day of the week in the calendar view"
 msgstr "First day of the week in the calendar view"
 
-#: src/settings/dictation/index.tsx
-msgid "Fix punctuation and remove fillers and false starts with your configured AI model. Falls back to basic cleanup when no model is available."
-msgstr "Fix punctuation and remove fillers and false starts with your configured AI model. Falls back to basic cleanup when no model is available."
-
 #: src/settings/ai/shared/index.tsx
 msgid "Fix the highlighted fields before saving"
 msgstr "Fix the highlighted fields before saving"
@@ -2321,6 +2341,10 @@ msgstr "Live transcription"
 #: src/settings/ai/stt/select.tsx
 msgid "Live transcription model"
 msgstr "Live transcription model"
+
+#: src/settings/dictation/index.tsx
+msgid "Live typing sends raw words. Deliver on stop to clean a prompt before copying or pasting it."
+msgstr "Live typing sends raw words. Deliver on stop to clean a prompt before copying or pasting it."
 
 #: src/snippets/index.tsx
 msgid "Load more"
@@ -3947,6 +3971,10 @@ msgstr "Send Notare events to an endpoint you control. Off by default — nothin
 msgid "Send test event"
 msgstr "Send test event"
 
+#: src/settings/dictation/index.tsx
+msgid "Send the transcript to your selected AI model for punctuation and filler removal, not a reply. Uses basic cleanup if the model is unavailable."
+msgstr "Send the transcript to your selected AI model for punctuation and filler removal, not a reply. Uses basic cleanup if the model is unavailable."
+
 #: src/main/meetings/index.tsx
 msgid "Series"
 msgstr "Series"
@@ -4395,10 +4423,6 @@ msgstr "Test connection"
 msgid "Text file"
 msgstr "Text file"
 
-#: src/settings/dictation/index.tsx
-msgid "Text processing"
-msgstr "Text processing"
-
 #: src/settings/dictation/shortcut-recorder.tsx
 msgid "That key cannot be part of a global shortcut."
 msgstr "That key cannot be part of a global shortcut."
@@ -4407,6 +4431,10 @@ msgstr "That key cannot be part of a global shortcut."
 #: src/settings/general/storage/notes-location.tsx
 msgid "The app will restart after onboarding to apply your storage changes"
 msgstr "The app will restart after onboarding to apply your storage changes"
+
+#: src/dictation/host.tsx
+msgid "The local transcription engine didn't respond. Try again or reopen Notare."
+msgstr "The local transcription engine didn't respond. Try again or reopen Notare."
 
 #: src/settings/general/spoken-languages.tsx
 msgid "The main language is always included for transcription"
@@ -4593,9 +4621,17 @@ msgstr "Transcription model configured"
 msgid "Translate dictation"
 msgstr "Translate dictation"
 
+#: src/settings/dictation/index.tsx
+msgid "Translate the finished transcript into another language."
+msgstr "Translate the finished transcript into another language."
+
 #: src/settings/dictation/translation.tsx
 msgid "Translate to"
 msgstr "Translate to"
+
+#: src/settings/dictation/index.tsx
+msgid "Translation"
+msgstr "Translation"
 
 #: src/settings/dictation/translation.tsx
 msgid "Translation target language"

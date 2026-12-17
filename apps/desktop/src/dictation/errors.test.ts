@@ -30,4 +30,29 @@ describe("isLikelyEngineBusyError", () => {
       expect(isLikelyEngineBusyError(e)).toBe(false);
     }
   });
+
+  // The native `Error::Session` wrapper prefixes EVERY session failure with
+  // "dictation session error: ". Matching the word "session" alone made a bad
+  // model id or a missing device read as engine contention - the user was told
+  // to "try again once the recording finishes" for an error that never will.
+  test("ignores the session wrapper when the inner error is unrelated", () => {
+    for (const e of [
+      "dictation session error: invalid model id",
+      "dictation session error: microphone permission denied",
+      "dictation session error: unsupported model",
+      "dictation session error: soniqo_model_invalid: unknown model (409)",
+    ]) {
+      expect(isLikelyEngineBusyError(e)).toBe(false);
+    }
+  });
+
+  test("still classifies a wrapped contention error as busy", () => {
+    for (const e of [
+      "dictation session error: listen_ws_connect_failed: connection refused",
+      "dictation session error: dictation already active",
+      "dictation session error: HTTP 409 Conflict",
+    ]) {
+      expect(isLikelyEngineBusyError(e)).toBe(true);
+    }
+  });
 });
