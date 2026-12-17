@@ -6,7 +6,15 @@ import SwiftUI
 // Register just the selected chord. No event tap or input monitoring.
 @MainActor
 final class HotKey {
-  static let labels = ["⌃⌥D", "⌃⌥Space", "⌃⇧Space"]
+  static let labels = ["⌃⌥D", "⌃⌥Space", "⌃⇧Space", "⌥Z · Option–Z"]
+  static func chord(_ index: Int) -> (key: UInt32, modifiers: UInt32) {
+    switch index {
+    case 1: return (UInt32(kVK_Space), UInt32(controlKey | optionKey))
+    case 2: return (UInt32(kVK_Space), UInt32(controlKey | shiftKey))
+    case 3: return (UInt32(kVK_ANSI_Z), UInt32(optionKey))
+    default: return (UInt32(kVK_ANSI_D), UInt32(controlKey | optionKey))
+    }
+  }
   private var reference: EventHotKeyRef?
   private var handler: EventHandlerRef?
   private let action: () -> Void
@@ -36,9 +44,9 @@ final class HotKey {
     if let reference { UnregisterEventHotKey(reference) }
     reference = nil
     guard handler != nil else { return false }
+    let chord = Self.chord(index)
     return RegisterEventHotKey(
-      UInt32(index == 0 ? kVK_ANSI_D : kVK_Space),
-      UInt32(controlKey | (index == 2 ? shiftKey : optionKey)),
+      chord.key, chord.modifiers,
       EventHotKeyID(signature: 0x4E4C_6974, id: 1), GetApplicationEventTarget(), 0, &reference)
       == noErr
   }
@@ -56,6 +64,7 @@ final class LiteApp: NSObject, NSApplicationDelegate {
   private lazy var hotKey = HotKey { [weak self] in self?.model.toggle() }
   private lazy var orb = OrbPanel(model: model)
   private var settings: NSWindow?
+  private var historyWindow: NSWindow?
   private var statusItem: NSStatusItem!
   private var subscriptions = Set<AnyCancellable>()
 
@@ -76,6 +85,9 @@ final class LiteApp: NSObject, NSApplicationDelegate {
     let copy = menu.addItem(
       withTitle: "Copy last dictation", action: #selector(copyLast), keyEquivalent: "")
     copy.target = self
+    let history = menu.addItem(
+      withTitle: "Dictation History…", action: #selector(openHistory), keyEquivalent: "")
+    history.target = self
     menu.addItem(.separator())
     let preferences = menu.addItem(
       withTitle: "Notare Lite Settings…", action: #selector(openSettings), keyEquivalent: ",")
@@ -111,6 +123,7 @@ final class LiteApp: NSObject, NSApplicationDelegate {
         values.isEmpty ? "Notare Lite Settings…" : "Review corrections (\(values.count))…"
     }.store(in: &subscriptions)
     model.showSettings = { [weak self] in self?.openSettings() }
+    model.showHistory = { [weak self] in self?.openHistory() }
     model.registerShortcut = { [weak self] in
       guard let self else { return }
       model.shortcutError = !hotKey.register(model.shortcut)
@@ -133,6 +146,19 @@ final class LiteApp: NSObject, NSApplicationDelegate {
 
   @objc private func toggleCapture() { model.toggle() }
   @objc private func copyLast() { model.copy(model.lastText) }
+  @objc private func openHistory() {
+    if historyWindow == nil {
+      let window = NSWindow(
+        contentViewController: NSHostingController(rootView: HistoryView(history: model.history)))
+      window.title = "Dictation History"
+      window.setContentSize(NSSize(width: 600, height: 560))
+      window.isReleasedWhenClosed = false
+      window.center()
+      historyWindow = window
+    }
+    NSApp.activate(ignoringOtherApps: true)
+    historyWindow?.makeKeyAndOrderFront(nil)
+  }
   @objc private func openSettings() {
     if settings == nil {
       let window = NSWindow(

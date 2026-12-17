@@ -74,5 +74,5 @@ jobs:
           sha256sum --check ./*.sha256
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --latest=false \
             --title "Notare Lite ${GITHUB_REF_NAME#lite-v} · Apple Silicon" \
-            --notes 'Standalone dictation for Apple Silicon Macs (macOS 14+). Open the DMG, drag Notare Lite into Applications, open it and download Parakeet once. Press Control–Option–D to start and stop. Allow microphone access to dictate; Accessibility is optional for pasting. Copy-only mode works without it. Review words in the menu bar settings before saving a correction. Only approved replacements persist. This download does not replace full Notare.' \
+            --notes 'Standalone dictation for Apple Silicon (macOS 14+). Download Parakeet once. Press Control–Option–D or choose Option–Z in Settings. Search and copy previous dictations in History. Text stays in memory by default. AI cleanup before paste is off by default. Choose on-device Apple Intelligence (macOS 26+), or explicitly enable OpenRouter, Ollama Cloud or Amazon Bedrock with your API key. Cloud cleanup sends dictated text, not audio, and provider charges may apply. Full Notare is a separate download.' \
             ./*.dmg ./*.sha256

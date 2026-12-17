@@ -1,5 +1,6 @@
 import AVFoundation
 import AppKit
+import Carbon.HIToolbox
 import SwiftUI
 import XCTest
 
@@ -65,28 +66,80 @@ final class MacTests: XCTestCase {
     )
   }
 
+  func testProviderKeysCanRotateAndDeleteIndependently() async throws {
+    let store = CleanupKeys(service: "be.abhishek.notare.lite.test." + UUID().uuidString)
+    let first = UUID().uuidString
+    let second = UUID().uuidString
+    do {
+      try await store.save(first, for: .openRouter)
+      try await store.save(first, for: .ollama)
+      try await store.save(second, for: .openRouter)
+      let rotated = try await store.read(.openRouter)
+      let separate = try await store.read(.ollama)
+      XCTAssertTrue(rotated == second)
+      XCTAssertTrue(separate == first)
+      try await store.delete(.openRouter)
+      do {
+        _ = try await store.read(.openRouter)
+        XCTFail("Deleted credentials must not be readable")
+      } catch CleanupError.credentials {}
+      try await store.delete(.ollama)
+    } catch {
+      try? await store.delete(.openRouter)
+      try? await store.delete(.ollama)
+      throw error
+    }
+  }
+
   @MainActor func testPreferencesAndCorrectionsPersistWithoutRawText() async throws {
     _ = NSApplication.shared
     let name = UUID().uuidString
     let defaults = UserDefaults(suiteName: name)!
     defer { defaults.removePersistentDomain(forName: name) }
-    let model = Dictation(defaults: defaults)
+    let directory = FileManager.default.temporaryDirectory.appendingPathComponent(name)
+    defer { try? FileManager.default.removeItem(at: directory) }
+    let model = Dictation(defaults: defaults, historyDirectory: directory)
+    XCTAssertEqual(model.cleanup.provider, .off)
+    model.shortcut = 3
+    model.setCleanup(CleanupConfig(provider: .apple))
     XCTAssertFalse(model.learn)
     model.suggest(original: "Try Notary today", edited: "Try Notare today")
     XCTAssertTrue(model.rules.isEmpty)
     let rule = Correction(from: "Notary", to: "Notare")
     model.save(rule)
-    let restarted = Dictation(defaults: defaults)
+    let restarted = Dictation(defaults: defaults, historyDirectory: directory)
+    XCTAssertEqual(HotKey.chord(restarted.shortcut).key, UInt32(kVK_ANSI_Z))
+    XCTAssertEqual(HotKey.chord(restarted.shortcut).modifiers, UInt32(optionKey))
+    XCTAssertEqual(restarted.cleanup.provider, .apple)
     XCTAssertEqual(Corrections.apply(restarted.rules, to: "Use Notary"), "Use Notare")
     XCTAssertTrue(restarted.lastText.isEmpty)
     XCTAssertTrue(restarted.proposals.isEmpty)
     restarted.remove(restarted.rules[0])
-    XCTAssertTrue(Dictation(defaults: defaults).rules.isEmpty)
+    XCTAssertTrue(Dictation(defaults: defaults, historyDirectory: directory).rules.isEmpty)
     guard let folder = ProcessInfo.processInfo.environment["LITE_SCREENSHOTS"] else { return }
+    try await capture(
+      Preferences(model: restarted), size: CGSize(width: 520, height: 660), name: "preferences",
+      folder: folder)
+    restarted.setCleanup(
+      CleanupConfig(provider: .bedrock, model: CleanupProvider.bedrock.exampleModel))
+    try await capture(
+      CleanupSettings(model: restarted), size: CGSize(width: 470, height: 420), name: "cleanup",
+      folder: folder)
+    restarted.history.record(
+      original: "um draft a reply asking for a meeting on friday",
+      text: "Draft a reply asking for a meeting on Friday.")
+    try await capture(
+      HistoryView(history: restarted.history), size: CGSize(width: 600, height: 500),
+      name: "history", folder: folder)
+  }
+
+  @MainActor private func capture<V: View>(_ content: V, size: CGSize, name: String, folder: String)
+    async throws
+  {
     let view = NSHostingView(
-      rootView: Preferences(model: restarted).frame(width: 520, height: 660)
+      rootView: content.frame(width: size.width, height: size.height)
         .background(Color(nsColor: .windowBackgroundColor)))
-    view.frame = NSRect(x: 0, y: 0, width: 520, height: 660)
+    view.frame = NSRect(origin: .zero, size: size)
     let window = NSWindow(
       contentRect: view.bounds, styleMask: [.borderless], backing: .buffered, defer: false)
     window.contentView = view
@@ -95,7 +148,7 @@ final class MacTests: XCTestCase {
     let rep = try XCTUnwrap(view.bitmapImageRepForCachingDisplay(in: view.bounds))
     view.cacheDisplay(in: view.bounds, to: rep)
     let png = try XCTUnwrap(rep.representation(using: .png, properties: [:]))
-    try png.write(to: URL(fileURLWithPath: folder).appendingPathComponent("preferences.png"))
+    try png.write(to: URL(fileURLWithPath: folder).appendingPathComponent(name + ".png"))
     window.orderOut(nil)
   }
 }

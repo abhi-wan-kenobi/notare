@@ -11,6 +11,7 @@ struct Preferences: View {
   @State private var from = ""
   @State private var to = ""
   @State private var trusted = AXIsProcessTrusted()
+  @State private var configuringCleanup = false
 
   var body: some View {
     ScrollView {
@@ -80,6 +81,19 @@ struct Preferences: View {
               )!)
           }
         }.disabled(model.busy)
+        Divider()
+        HStack {
+          VStack(alignment: .leading, spacing: 4) {
+            Text("AI cleanup before paste").font(.headline)
+            Text(model.cleanup.provider.label).foregroundStyle(.secondary)
+          }
+          Spacer()
+          Button("Configure…") { configuringCleanup = true }.disabled(model.busy)
+        }
+        HStack {
+          Button("Dictation History…") { model.showHistory?() }
+          Text("Search, copy or manage saved text.").font(.callout).foregroundStyle(.secondary)
+        }
         if !model.lastText.isEmpty {
           Divider()
           HStack {
@@ -153,6 +167,7 @@ struct Preferences: View {
       .onReceive(
         NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)
       ) { _ in trusted = AXIsProcessTrusted() }
+      .sheet(isPresented: $configuringCleanup) { CleanupSettings(model: model) }
       .onReceive(model.$lastText) { value in
         original = value
         edited = value

@@ -11,6 +11,10 @@ final class Dictation: ObservableObject {
   @Published private(set) var preview = ""
   @Published private(set) var level: Float = 0
   @Published private(set) var lastText = ""
+  @Published private(set) var cleanup: CleanupConfig
+  private var captureCleanup = CleanupConfig()
+  let history: DictationHistory
+  var showHistory: (() -> Void)?
   @Published private(set) var proposals: [Correction] = []
   @Published private(set) var rules: [Correction]
   @Published var shortcutError = false
@@ -46,8 +50,13 @@ final class Dictation: ObservableObject {
   private var lastInput = Date()
   private var preparingMic = false
 
-  init(defaults: UserDefaults = .standard) {
+  init(defaults: UserDefaults = .standard, historyDirectory: URL? = nil) {
     self.defaults = defaults
+    history = DictationHistory(defaults: defaults, directory: historyDirectory)
+    cleanup =
+      defaults.data(forKey: "cleanup").flatMap {
+        try? JSONDecoder().decode(CleanupConfig.self, from: $0)
+      } ?? CleanupConfig()
     defaults.register(defaults: ["paste": true, "restore": true, "learn": false, "showWords": true])
     paste = defaults.bool(forKey: "paste")
     restore = defaults.bool(forKey: "restore")
@@ -58,6 +67,11 @@ final class Dictation: ObservableObject {
     rules =
       (try? JSONDecoder().decode([Correction].self, from: defaults.data(forKey: "rules") ?? Data()))
       ?? []
+  }
+
+  func setCleanup(_ config: CleanupConfig) {
+    cleanup = config
+    defaults.set(try? JSONEncoder().encode(config), forKey: "cleanup")
   }
 
   var busy: Bool { phase == .listening || phase == .finishing || preparingMic }
@@ -93,6 +107,7 @@ final class Dictation: ObservableObject {
     case .ready:
       guard !preparingMic else { return }
       delivery.captureTarget()
+      captureCleanup = cleanup
       preparingMic = true
       Task {
         defer { preparingMic = false }
@@ -233,22 +248,39 @@ final class Dictation: ObservableObject {
       if interrupted { showSettings?() }
       return
     }
-    let text = Corrections.apply(rules, to: confirmed)
+    let original = confirmed
+    let corrected = Corrections.apply(rules, to: original)
     confirmed = ""
-    lastText = text
+    // A settings change during capture never opts an existing recording into
+    // remote processing. Interrupted/partial speech is always kept local.
+    let config = !interrupted && cleanup == captureCleanup ? cleanup : CleanupConfig()
+    if config.provider != .off { message = "Cleaning up…" }
     Task {
+      let cleaned = await Cleanup.run(corrected, config: config) { config, text in
+        try await CleanupAPI.generate(config, text: text)
+      }
+      lastText = cleaned.text
+      history.record(original: original, text: cleaned.text)
       if interrupted {
         message = "Saved in Last dictation · review before copying"
         delivery.cancel()
         showSettings?()
       } else {
-        let result = await delivery.deliver(text, paste: paste, restore: restore, learn: learn) {
+        let result = await delivery.deliver(
+          cleaned.text, paste: paste, restore: restore, learn: learn
+        ) {
           [weak self] original, edited in
           guard let self, self.learn else { return }
           self.suggest(original: original, edited: edited)
         }
-        message = result.message
-        if result != .copied && result != .pasted { showSettings?() }
+        if result != .copied && result != .pasted {
+          message = result.message
+          showSettings?()
+        } else if let failure = cleaned.failure {
+          message = "\(result.message) original · \(failure.message)"
+        } else {
+          message = result.message
+        }
       }
       phase = .ready
     }
