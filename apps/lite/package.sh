@@ -39,8 +39,22 @@ fi
 : "${APPLE_CERTIFICATE:?}" "${APPLE_CERTIFICATE_PASSWORD:?}" "${APPLE_API_KEY_P8_BASE64:?}" "${APPLE_API_KEY_ID:?}" "${APPLE_API_ISSUER_ID:?}"
 keychain="$out/signing.keychain-db"
 pass=$(openssl rand -hex 32)
+# codesign resolves the identity through the user's search list even when
+# security find-identity can see it directly in an isolated keychain.
+security list-keychains -d user >"$out/search-list"
+previous=()
+while IFS= read -r entry; do
+  previous+=("$entry")
+done < <(sed -n 's/^[[:space:]]*"\(.*\)"[[:space:]]*$/\1/p' "$out/search-list")
+test "${#previous[@]}" -gt 0
+cleanup_signing() {
+  security list-keychains -d user -s "${previous[@]}" || :
+  security delete-keychain "$keychain" || :
+  rm -rf "$out"
+}
 security create-keychain -p "$pass" "$keychain"
-trap 'security delete-keychain "$keychain" || :; rm -rf "$out"' EXIT
+trap cleanup_signing EXIT
+security list-keychains -d user -s "$keychain" "${previous[@]}"
 security unlock-keychain -p "$pass" "$keychain"
 security set-keychain-settings -lut 3600 "$keychain"
 printf '%s' "$APPLE_CERTIFICATE" | base64 --decode >"$out/developer.p12"
@@ -48,6 +62,7 @@ security import "$out/developer.p12" -k "$keychain" -P "$APPLE_CERTIFICATE_PASSW
 security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$pass" "$keychain" >/dev/null
 identity=$(security find-identity -v -p codesigning "$keychain" | awk '/Developer ID Application:/ {print $2; exit}')
 test -n "$identity"
+security find-identity -v -p codesigning | grep -F "$identity" >/dev/null
 printf '%s' "$APPLE_API_KEY_P8_BASE64" | base64 --decode >"$out/key.p8"
 notarize() {
   xcrun notarytool submit "$1" --key "$out/key.p8" --key-id "$APPLE_API_KEY_ID" --issuer "$APPLE_API_ISSUER_ID" --wait --output-format json >"$out/receipt.json"
@@ -57,7 +72,7 @@ notarize() {
   fi
   echo "Apple accepted $(basename "$1")"
 }
-codesign --force --timestamp --keychain "$keychain" --options runtime --sign "$identity" --entitlements Entitlements.plist "$app"
+codesign --force --timestamp --options runtime --sign "$identity" --entitlements Entitlements.plist "$app"
 codesign --verify --strict "$app"
 ditto -c -k --keepParent "$app" "$out/Lite.zip"
 notarize "$out/Lite.zip"
@@ -66,7 +81,7 @@ spctl -a -t exec "$app"
 ln -s /Applications "$out/image/Applications"
 dmg="Notare-Lite_${version}_aarch64.dmg"
 hdiutil create -quiet -volname 'Notare Lite' -srcfolder "$out/image" -format UDZO "$dmg"
-codesign --force --timestamp --keychain "$keychain" --sign "$identity" "$dmg"
+codesign --force --timestamp --sign "$identity" "$dmg"
 notarize "$dmg"
 xcrun stapler staple "$dmg"
 xcrun stapler validate "$dmg"
