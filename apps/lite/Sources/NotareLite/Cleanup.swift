@@ -64,9 +64,9 @@ enum Cleanup {
     }
     func literals(_ text: String) -> [Substring] {
       text.split(whereSeparator: { $0.isWhitespace }).compactMap { part in
-        let token = part.drop(while: { ",.;:!?".contains($0) })
+        let token = part.drop(while: { ",.;:!?…，。！？、".contains($0) })
         guard token.contains(where: { $0.isNumber || "@/=_`".contains($0) }) else { return nil }
-        guard let end = token.lastIndex(where: { !",.;:!?".contains($0) }) else { return nil }
+        guard let end = token.lastIndex(where: { !",.;:!?…，。！？、".contains($0) }) else { return nil }
         return token[...end]
       }
     }

@@ -58,6 +58,7 @@ final class DictationHistory: ObservableObject {
   }
 
   private static let retentionKey = "history.retention"
+  private static let byteLimit = 16 * 1024 * 1024
   private static var defaultDirectory: URL {
     FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
       .appendingPathComponent("NotareLite/History", isDirectory: true)
@@ -125,9 +126,11 @@ final class DictationHistory: ObservableObject {
   /// Explicit consent to write this session's earlier entries to disk.
   func saveSessionEntries() {
     guard retention.isPersistent, !sessionOnly.isEmpty else { return }
-    sessionOnly.removeAll()
-    save()
-    updateUnsaved()
+    save(includingSession: true)
+    if failure == nil {
+      sessionOnly.removeAll()
+      updateUnsaved()
+    }
   }
 
   /// Drops expired persistent entries. Called on load and by the history
@@ -184,7 +187,11 @@ final class DictationHistory: ObservableObject {
   private func load() {
     guard FileManager.default.fileExists(atPath: fileURL.path) else { return }
     do {
-      let data = try Data(contentsOf: fileURL)
+      let handle = try FileHandle(forReadingFrom: fileURL)
+      defer { try? handle.close() }
+      guard let data = try handle.read(upToCount: Self.byteLimit + 1),
+        data.count <= Self.byteLimit
+      else { throw CocoaError(.fileReadCorruptFile) }
       let decoded = try JSONDecoder().decode([DictationRecord].self, from: data)
       unreadableFile = false
       records.append(contentsOf: decoded.filter { !sessionOnly.contains($0.id) })
@@ -200,14 +207,16 @@ final class DictationHistory: ObservableObject {
     }
   }
 
-  private func save() {
+  private func save(includingSession: Bool = false) {
     guard retention.isPersistent else { return }
     guard !unreadableFile else {
       failure =
         "History could not be read. New entries are in memory only. Clear All to reset storage."
       return
     }
-    let persisted = records.filter { !sessionOnly.contains($0.id) }
+    let persisted =
+      includingSession || sessionOnly.isEmpty
+      ? records : records.filter { !sessionOnly.contains($0.id) }
     guard !persisted.isEmpty else {
       removeFile()
       return
@@ -215,6 +224,10 @@ final class DictationHistory: ObservableObject {
     do {
       try ensureDirectory()
       let data = try JSONEncoder().encode(persisted)
+      guard data.count <= Self.byteLimit else {
+        failure = "History storage is full. Delete some older dictations to save new ones."
+        return
+      }
       let temporary = directory.appendingPathComponent("dictations.json.tmp")
       try? FileManager.default.removeItem(at: temporary)
       guard
@@ -250,9 +263,10 @@ final class DictationHistory: ObservableObject {
   }
 
   private func removeFile() {
-    guard FileManager.default.fileExists(atPath: fileURL.path) else { return }
     do {
-      try FileManager.default.removeItem(at: fileURL)
+      if FileManager.default.fileExists(atPath: fileURL.path) {
+        try FileManager.default.removeItem(at: fileURL)
+      }
       unreadableFile = false
       failure = nil
     } catch {

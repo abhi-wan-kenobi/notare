@@ -223,6 +223,22 @@ final class HistoryTests: XCTestCase {
   }
 
   @MainActor
+  func testFailedOptInDoesNotClaimSessionTextWasSaved() throws {
+    let history = makeHistory()
+    history.record(original: "session", text: "Session.")
+    try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+    try Data("invalid".utf8).write(to: file)
+    history.retention = .sevenDays
+    history.saveSessionEntries()
+    XCTAssertNotNil(history.failure)
+    XCTAssertEqual(history.unsavedCount, 1)
+    try FileManager.default.removeItem(at: file)
+    history.clearAll()
+    history.record(original: "after reset", text: "After reset.")
+    XCTAssertEqual(makeHistory().records.map(\.text), ["After reset."])
+  }
+
+  @MainActor
   func testSaveFailureIsSurfaced() {
     let history = makeHistory()
     history.retention = .sevenDays
