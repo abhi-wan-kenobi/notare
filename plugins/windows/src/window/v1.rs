@@ -136,6 +136,13 @@ impl WindowImpl for AppWindow {
                     .maximizable(true)
                     .minimizable(true)
                     .min_inner_size(500.0, 500.0);
+                // The global shortcut and orb both dispatch to Main, even
+                // when it starts hidden. Let WebKit throttle background work
+                // but not suspend this event consumer on macOS 14+.
+                #[cfg(target_os = "macos")]
+                let builder = builder.background_throttling(
+                    tauri::utils::config::BackgroundThrottlingPolicy::Throttle,
+                );
                 let window = builder.build()?;
                 window.set_size(LogicalSize::new(910.0, 600.0))?;
                 window

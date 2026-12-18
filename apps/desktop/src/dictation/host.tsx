@@ -16,6 +16,7 @@ import {
   commands as shortcutCommands,
   events as shortcutEvents,
 } from "@hypr/plugin-shortcut";
+import { commands as windowsCommands } from "@hypr/plugin-windows";
 import { sonnerToast } from "@hypr/ui/components/ui/toast";
 
 import { type DictionaryEntry, parseDictionaryEntries } from "./dictionary";
@@ -29,17 +30,21 @@ import { deterministicGenerationSettings } from "~/ai/model-settings";
 import { useSetSettingValues, useStoredSettingValue } from "~/settings/queries";
 import { useConfigValues } from "~/shared/config";
 import { listenerStore } from "~/store/zustand/listener/instance";
+import { getOnDeviceTranscriptionMode } from "~/stt/capabilities";
 import { useSTTConnection } from "~/stt/useSTTConnection";
 
 // Emitted by the tray plugin (`plugins/tray/src/menu_items/tray_start.rs`).
 const TRAY_DICTATION_TOGGLE_EVENT = "tray-dictation-toggle";
 
-/**
- * Keyed-hotkey registration ids for the shortcut plugin. Two global hotkeys run
- * concurrently off the same `globalHotkeyTriggered` event, distinguished by the
- * `id` the plugin echoes back: the dictation toggle and the paste-last-dictation
- * shortcut.
- */
+// Only reveal failures, never steal focus from a successful paste.
+function revealHiddenWindow() {
+  if (document.visibilityState === "hidden") {
+    void windowsCommands.windowShow({ type: "main" }).catch(() => {
+      console.warn("[dictation] unable to reveal the startup error");
+    });
+  }
+}
+
 const HOTKEY_ID_TOGGLE = "dictation_toggle";
 const HOTKEY_ID_PASTE_LAST = "dictation_paste_last";
 
@@ -52,6 +57,24 @@ const HOTKEY_ID_PASTE_LAST = "dictation_paste_last";
  */
 let warmMicSeq = 0;
 const nextWarmMicSeq = () => ++warmMicSeq;
+
+/**
+ * Upper bound on the cold local-connection lookup (`local.refetch`). A plugin
+ * call that never settles must not hold the start latch: every later press
+ * would then only queue a stop, and toggles would look permanently dead.
+ */
+const CONNECTION_LOOKUP_TIMEOUT_MS = 8_000;
+
+interface StartAttempt {
+  /** `startDictation` has been sent; the mic may already be opening. */
+  sent: boolean;
+  /** The user asked to stop before the session became observable. */
+  stopRequested: boolean;
+  /** The deferred stop already ran; don't pause media for this attempt. */
+  stopped: boolean;
+  /** A delayed finalization event may belong to the previous session. */
+  checkActive?: boolean;
+}
 
 /**
  * Main-window controller for the persistent dictation orb, active on every
@@ -78,6 +101,8 @@ export function DictationOrbHost() {
   const isMacos = platform() === "macos";
   const {
     dictation_enabled,
+    current_stt_model,
+    current_stt_provider,
     dictation_shortcut,
     dictation_paste_last_shortcut,
     dictation_output_mode,
@@ -91,6 +116,8 @@ export function DictationOrbHost() {
     dictation_warm_mic,
   } = useConfigValues([
     "dictation_enabled",
+    "current_stt_model",
+    "current_stt_provider",
     "dictation_shortcut",
     "dictation_paste_last_shortcut",
     "dictation_output_mode",
@@ -164,7 +191,9 @@ export function DictationOrbHost() {
     }
   }, [isMacos, dictation_output_mode, setSettingValues]);
 
-  const { conn, isLocalModel } = useSTTConnection();
+  const { conn, isLocalModel, local } = useSTTConnection();
+  const localQuery = useRef(local);
+  localQuery.current = local;
   // Dictation streams to the internal whisper server, so only local models
   // are supported for now.
   const localConn = isLocalModel ? conn : null;
@@ -172,9 +201,14 @@ export function DictationOrbHost() {
   connRef.current = localConn;
 
   const phaseRef = useRef<DictationPhase>("idle");
-  const startingRef = useRef(false);
   const deliveringRef = useRef(false);
   const pasteLastInFlightRef = useRef(false);
+
+  // Rust emits listening before the start IPC resolves. Either signal can
+  // arrive first in a hidden webview. A positive IPC or mount-time snapshot
+  // arms Stop even if no state event arrives.
+  const attemptRef = useRef<StartAttempt | null>(null);
+  const sessionArmedRef = useRef(false);
 
   // Activation mode: "toggle" (press to start, press again to stop) or
   // "push_to_talk" (hold to record, release to stop). Read through a ref so the
@@ -197,19 +231,12 @@ export function DictationOrbHost() {
   // - `pttHeld` dedupes OS key auto-repeat (Windows repeats `Pressed` while a
   //   key is held) - only the first Pressed of a hold acts; the rest are
   //   ignored, and a Released with no matching hold is dropped.
-  // - `pendingStop` handles the very short press: a Released that arrives while
-  //   the async start is still in flight (phase still `idle`, the Rust session
-  //   not yet registered so a `stopDictation` now would be a lost no-op). We
-  //   defer the stop until the session actually reaches `listening`.
+  // - `attempt.stopRequested` handles the very short press: a Released that
+  //   arrives while the start is still in flight. A not-yet-sent connection
+  //   lookup is cancelled outright (no microphone was opened); an already-sent
+  //   `startDictation` is stopped the moment it resolves or reaches
+  //   `listening`, whichever comes first.
   const pttHeldRef = useRef(false);
-  const pendingStopRef = useRef(false);
-
-  // Any lifecycle flip (feature off/on, activation-mode change) invalidates
-  // in-flight hold bookkeeping - stale latches strand the next PTT press.
-  useEffect(() => {
-    pttHeldRef.current = false;
-    pendingStopRef.current = false;
-  }, [enabled, pushToTalk]);
 
   // Lane B1a "warm model": while dictation is enabled with a local model, keep
   // that model resident in the embedded STT server so a dictation started
@@ -323,15 +350,56 @@ export function DictationOrbHost() {
   // hotkey (via `toggle`) and the push-to-talk key-down. On a successful start
   // it pauses playing media (if enabled); a failed start resumes it as a
   // safety net (a no-op if nothing was paused yet).
-  const startSession = useCallback(() => {
-    if (startingRef.current) return;
+  const startSession = useCallback(async () => {
+    if (attemptRef.current) return;
     if (deliveringRef.current || pasteLastInFlightRef.current) {
       sonnerToast.info(t`Finishing dictation`);
       return;
     }
-    pendingStopRef.current = false;
-    const conn = connRef.current;
+    // Refuse a second microphone: Rust may already hold a session whose
+    // `listening` event we never saw (hidden/remounted webview).
+    if (sessionArmedRef.current) return;
+    const attempt: StartAttempt = {
+      sent: false,
+      stopRequested: false,
+      stopped: false,
+    };
+    attemptRef.current = attempt;
+    const stale = () => attemptRef.current !== attempt;
+    let conn = connRef.current;
+    // The main webview can be hidden for the whole download. React Query
+    // pauses interval fetches there, so a null snapshot may be out of date.
+    // `networkMode: "always"` on the query (useSTTConnection) keeps that
+    // refetch live even while the webview reports offline.
+    if (!conn && isLocalModel) {
+      // Bound the lookup: a plugin call that never settles would otherwise
+      // hold the start latch forever and every later press would only queue a
+      // stop (toggles looking dead).
+      let lookupTimer: ReturnType<typeof setTimeout> | undefined;
+      const result = await Promise.race([
+        localQuery.current.refetch({ cancelRefetch: false }).catch(() => null),
+        new Promise<null>((resolve) => {
+          lookupTimer = setTimeout(
+            () => resolve(null),
+            CONNECTION_LOOKUP_TIMEOUT_MS,
+          );
+        }),
+      ]);
+      clearTimeout(lookupTimer);
+      if (stale()) return;
+      if (!result || result.isError) {
+        attemptRef.current = null;
+        pttHeldRef.current = false;
+        revealHiddenWindow();
+        sonnerToast.info(
+          t`The local transcription engine didn't respond. Try again or reopen Notare.`,
+        );
+        return;
+      }
+      conn = result.data?.connection ?? null;
+    }
     if (!conn) {
+      revealHiddenWindow();
       // No local live model is configured/downloaded — surface it instead of
       // silently swallowing the orb click (the pre-split no-op regression).
       console.warn(
@@ -343,25 +411,62 @@ export function DictationOrbHost() {
       );
       // A PTT hold that never produced a session must not leave a deferred
       // stop armed - it would instantly kill the NEXT successful session.
-      pendingStopRef.current = false;
+      attemptRef.current = null;
       pttHeldRef.current = false;
       return;
     }
 
-    startingRef.current = true;
+    // Deliver on stop still starts a live speech stream. A downloaded
+    // file-only model can have a ready URL but cannot accept mic frames.
+    if (getOnDeviceTranscriptionMode(conn.model) !== "live") {
+      revealHiddenWindow();
+      console.warn(
+        "[dictation] the selected model is batch-only; pick a live model",
+      );
+      sonnerToast.info(
+        t`Dictation needs a live transcription model. Choose Parakeet Streaming or a live Whisper model in Settings → Dictation.`,
+      );
+      attemptRef.current = null;
+      pttHeldRef.current = false;
+      return;
+    }
+
     const start = { startedAt: Date.now(), model: conn.model ?? null };
     sessionStartRef.current = start;
-    const dropStart = () => {
-      startingRef.current = false;
-      sessionStartRef.current = null;
-    };
+    attempt.sent = true;
     void dictationCommands
       .startDictation(conn.baseUrl, conn.model, outputModeRef.current)
-      .then((result) => {
+      .then(async (result) => {
+        if (stale()) return;
+        if (result.status === "ok" && attempt.checkActive) {
+          // A delayed idle from the previous cleanup and a genuinely finished
+          // mic look identical until Rust acknowledges this start.
+          const active = await dictationCommands
+            .isDictating()
+            .catch(() => null);
+          if (stale()) return;
+          if (active?.status === "ok" && !active.data) {
+            sessionStartRef.current = null;
+            attemptRef.current = null;
+            return;
+          }
+        }
+        attemptRef.current = null;
         if (result.status === "error") {
-          dropStart();
-          pendingStopRef.current = false;
+          sessionStartRef.current = null;
+          // The activation beat the mount-time query. Rust's exclusive
+          // reservation distinguishes this from another engine being busy.
+          if (result.error.includes("dictation already active")) {
+            if (pttHeldRef.current && !attempt.stopRequested) {
+              sessionArmedRef.current = true;
+            } else {
+              sessionArmedRef.current = false;
+              void dictationCommands.stopDictation();
+            }
+            return;
+          }
           pttHeldRef.current = false;
+          revealHiddenWindow();
           // The start failed, so nothing keeps media paused - resume as a
           // safety net (no-op unless a prior race left something paused).
           resumeMedia();
@@ -381,13 +486,21 @@ export function DictationOrbHost() {
           );
           return;
         }
+        if (attempt.stopped) return;
+        if (attempt.stopRequested) {
+          void dictationCommands.stopDictation();
+          return;
+        }
+        sessionArmedRef.current = true;
         if (sessionStartRef.current === start) pauseMediaIfEnabled();
       })
       .catch((error) => {
-        dropStart();
-        pendingStopRef.current = false;
+        if (stale()) return;
+        attemptRef.current = null;
+        sessionStartRef.current = null;
         pttHeldRef.current = false;
         resumeMedia();
+        revealHiddenWindow();
         console.error(
           "[dictation] failed to start the dictation session",
           error,
@@ -396,23 +509,72 @@ export function DictationOrbHost() {
           t`Couldn't start dictation. Check that a local model is selected, then try again.`,
         );
       });
-  }, [t, pauseMediaIfEnabled, resumeMedia]);
+  }, [t, isLocalModel, pauseMediaIfEnabled, resumeMedia]);
+
+  // Stop whatever is running or starting.
+  //
+  // - No microphone open yet (cold connection lookup): cancel the attempt
+  //   outright - the latch is released immediately so a fresh press starts
+  //   cleanly instead of only queueing stops.
+  // - `startDictation` already sent: record the intent. The stop runs the
+  //   instant the start resolves or `listening` arrives, whichever lands
+  //   first, so a very short press never leaves a recording running.
+  // - `sessionArmed` covers a session whose `listening` event was lost across
+  //   a remount: the phase reads idle while Rust is still recording.
+  const requestStop = useCallback(() => {
+    const attempt = attemptRef.current;
+    if (attempt && !attempt.sent) {
+      attemptRef.current = null;
+      pttHeldRef.current = false;
+      return;
+    }
+    const active =
+      phaseRef.current === "listening" || phaseRef.current === "processing";
+    if (attempt && !active) {
+      attempt.stopRequested = true;
+      return;
+    }
+    if (active || sessionArmedRef.current) {
+      if (attempt) attempt.stopped = true;
+      sessionArmedRef.current = false;
+      void dictationCommands.stopDictation();
+    }
+  }, []);
+
+  // Changing the binding/model can lose the release edge of a held shortcut.
+  // Stop that hold (or cancel its lookup) before disarming the old binding.
+  useEffect(
+    () => () => {
+      if (pttHeldRef.current || attemptRef.current) requestStop();
+      pttHeldRef.current = false;
+    },
+    [
+      enabled,
+      current_stt_provider,
+      current_stt_model,
+      dictation_shortcut,
+      pushToTalk,
+      requestStop,
+    ],
+  );
 
   const toggle = useCallback(() => {
     if (deliveringRef.current) {
       sonnerToast.info(t`Finishing dictation`);
       return;
     }
-    if (startingRef.current) {
-      pendingStopRef.current = true;
+    // Any pending or live session: this press means stop, never a second mic.
+    if (
+      attemptRef.current ||
+      sessionArmedRef.current ||
+      phaseRef.current === "listening" ||
+      phaseRef.current === "processing"
+    ) {
+      requestStop();
       return;
     }
-    if (phaseRef.current === "listening" || phaseRef.current === "processing") {
-      void dictationCommands.stopDictation();
-      return;
-    }
-    startSession();
-  }, [startSession, t]);
+    void startSession();
+  }, [startSession, requestStop, t]);
 
   // Push-to-talk key-down: start on the first Pressed of a hold, ignore the
   // OS auto-repeat Pressed events while still held, and never stop (release
@@ -428,13 +590,16 @@ export function DictationOrbHost() {
       return;
     }
     pttHeldRef.current = true;
-    pendingStopRef.current = false;
     // A session already running (e.g. started by an orb click): the hold now
     // owns it so release stops it - don't start a second one.
-    if (phaseRef.current === "listening" || phaseRef.current === "processing") {
+    if (
+      phaseRef.current === "listening" ||
+      phaseRef.current === "processing" ||
+      sessionArmedRef.current
+    ) {
       return;
     }
-    startSession();
+    void startSession();
   }, [toggle, startSession]);
 
   // Push-to-talk key-up: stop the session. In "toggle" mode releases are
@@ -451,16 +616,8 @@ export function DictationOrbHost() {
       return;
     }
     pttHeldRef.current = false;
-    if (phaseRef.current === "listening" || phaseRef.current === "processing") {
-      void dictationCommands.stopDictation();
-      return;
-    }
-    // Very short press: the async start is still in flight (phase idle), and
-    // the Rust session isn't registered yet, so a stop now would be a lost
-    // no-op. Defer it until the session reaches `listening` (handled in the
-    // state-event listener below).
-    pendingStopRef.current = true;
-  }, []);
+    requestStop();
+  }, [requestStop]);
 
   // Paste-last-dictation hotkey handler: fetch the newest *delivered* history
   // entry with non-empty text and paste it at the cursor (with clipboard
@@ -471,7 +628,8 @@ export function DictationOrbHost() {
       return;
     }
     if (
-      startingRef.current ||
+      attemptRef.current ||
+      sessionArmedRef.current ||
       deliveringRef.current ||
       phaseRef.current === "listening" ||
       phaseRef.current === "processing"
@@ -494,6 +652,7 @@ export function DictationOrbHost() {
           candidate.status === "delivered" && candidate.text.trim().length > 0,
       );
       if (!entry) {
+        revealHiddenWindow();
         sonnerToast.info(t`No dictation to paste yet.`);
         return;
       }
@@ -503,10 +662,12 @@ export function DictationOrbHost() {
           "[dictation] failed to paste the last dictation",
           result.error,
         );
+        revealHiddenWindow();
         sonnerToast.error(t`Couldn't paste the last dictation. Try again.`);
       }
     } catch (error) {
       console.error("[dictation] failed to paste the last dictation", error);
+      revealHiddenWindow();
       sonnerToast.error(t`Couldn't paste the last dictation. Try again.`);
     } finally {
       pasteLastInFlightRef.current = false;
@@ -520,11 +681,22 @@ export function DictationOrbHost() {
       const sessionStart = sessionStartRef.current;
       sessionStartRef.current = null;
       deliveringRef.current = event.mode === "batch";
+      // The native session is ending, so no start is pending and nothing is
+      // armed any more - even if the terminal phase event never lands.
+      sessionArmedRef.current = false;
+      phaseRef.current = "idle";
+      attemptRef.current = null;
       const durationMs =
         sessionStart != null ? Date.now() - sessionStart.startedAt : null;
+      // Distinguishes "the transcript was fine but delivery failed" from the
+      // other discarded causes (died mid-flight, cleaned down to nothing).
+      let deliveryFailed = false;
 
       try {
         if (!event.rawText.trim()) {
+          // The main window is often hidden while dictating; an error toast
+          // there is invisible, so the press reads as a silent dead no-op.
+          revealHiddenWindow();
           sonnerToast.error(
             t`No transcript was returned. Check your microphone and local model.`,
           );
@@ -563,18 +735,28 @@ export function DictationOrbHost() {
                 }
               : null,
             deliver: async (text, pasteAtCursor) => {
-              unwrap(await dictationCommands.deliverText(text, pasteAtCursor));
+              try {
+                unwrap(
+                  await dictationCommands.deliverText(text, pasteAtCursor),
+                );
+              } catch (error) {
+                deliveryFailed = true;
+                throw error;
+              }
             },
             saveHistory: async (entry) => {
-              if (entry.status === "discarded") {
-                sonnerToast.error(
-                  t`Dictation may be incomplete. Check the text before continuing.`,
-                );
-              }
               await addDictationHistoryEntry({
                 ...entry,
                 retention: retentionRef.current,
               });
+              if (entry.status === "discarded") {
+                revealHiddenWindow();
+                sonnerToast.error(
+                  deliveryFailed
+                    ? t`Couldn't deliver the dictation. Its text is saved in History — open Settings → Dictation to copy it.`
+                    : t`Dictation may be incomplete. Check the text before continuing.`,
+                );
+              }
             },
             // Keep the orb (and phaseRef, via the state listener) in
             // "processing" while cleanup + paste run: Rust emits idle
@@ -602,6 +784,12 @@ export function DictationOrbHost() {
           },
         );
       } catch (error) {
+        revealHiddenWindow();
+        sonnerToast.error(
+          deliveryFailed
+            ? t`Couldn't deliver the dictation or save it in History.`
+            : t`Couldn't save the dictation in History.`,
+        );
         console.error("[dictation] failed to finalize the dictation", error);
       } finally {
         if (event.mode === "batch") deliveringRef.current = false;
@@ -677,14 +865,34 @@ export function DictationOrbHost() {
 
     // The effect can mount with a session already live (e.g. the previous
     // effect run's async stop failed) - dictating must not default to a
-    // value that hides the indicator of a running mic. State events are the
-    // source of truth from here on; this only seeds the initial value.
+    // value that hides the indicator of a running mic, and the phase ref must
+    // know about it so the next press STOPS instead of opening a second mic.
+    // State events are the source of truth from here on; a state event that
+    // already landed is fresher than this query, so the seed is then dropped
+    // (otherwise a stale `true` would re-arm a session that has ended).
+    let sawStateEvent = false;
     void dictationCommands
       .isDictating()
       .then((result) => {
-        if (cancelled || result.status !== "ok" || !result.data) {
+        if (
+          cancelled ||
+          sawStateEvent ||
+          result.status !== "ok" ||
+          !result.data
+        )
           return;
+        const attempt = attemptRef.current;
+        // A sent command may be the very session in this snapshot. Its
+        // acknowledgement owns that race. An unsent lookup cannot be.
+        if (attempt?.sent) return;
+        if (attempt) {
+          attemptRef.current = null;
+          if (!pttHeldRef.current) {
+            void dictationCommands.stopDictation();
+            return;
+          }
         }
+        sessionArmedRef.current = true;
         if (!dictating) {
           dictating = true;
           sync();
@@ -724,6 +932,7 @@ export function DictationOrbHost() {
     collect(
       dictationEvents.dictationStateEvent.listen((event) => {
         const phase = event.payload.phase;
+        sawStateEvent = true;
         const active = phase === "listening" || phase === "processing";
         if (active && !dictating) {
           // A session actually started: any right-click dismissal is over.
@@ -769,21 +978,24 @@ export function DictationOrbHost() {
       return;
     }
 
+    let cancelled = false;
+    const failed = () => {
+      if (cancelled) return;
+      revealHiddenWindow();
+      sonnerToast.error(
+        t`Dictation shortcut unavailable. Choose a different shortcut in Settings → Dictation, or click the orb.`,
+      );
+    };
     void shortcutCommands
       .registerGlobalHotkey(HOTKEY_ID_TOGGLE, dictation_shortcut)
       .then((result) => {
-        if (result.status === "error") {
-          console.error(
-            `[dictation] failed to register hotkey "${dictation_shortcut}"`,
-            result.error,
-          );
-        }
-      });
-
+        if (result.status === "error") failed();
+      }, failed);
     return () => {
+      cancelled = true;
       void shortcutCommands.unregisterGlobalHotkey(HOTKEY_ID_TOGGLE);
     };
-  }, [enabled, dictation_shortcut]);
+  }, [enabled, dictation_shortcut, t]);
 
   // Global paste-last-dictation hotkey (independent second registration).
   // Gated on `dictation_enabled` like the toggle, and skipped when it would
@@ -827,8 +1039,9 @@ export function DictationOrbHost() {
   useEffect(() => {
     if (!enabled) {
       phaseRef.current = "idle";
-      startingRef.current = false;
       sessionStartRef.current = null;
+      attemptRef.current = null;
+      sessionArmedRef.current = false;
       return;
     }
 
@@ -848,23 +1061,26 @@ export function DictationOrbHost() {
       dictationEvents.dictationStateEvent.listen((event) => {
         const phase = event.payload.phase;
         phaseRef.current = phase;
-        if (phase === "listening") startingRef.current = false;
 
-        // Push-to-talk short press: a release that arrived while the start was
-        // still in flight deferred its stop to here. Now that the session is
-        // actually running, honor it.
-        if (pendingStopRef.current && phase === "listening") {
-          // "listening" only: by "processing" the session is already stopping
-          // (or finalize is re-emitting the phase) and a stop would just be a
-          // noisy no-op against a dead session.
-          pendingStopRef.current = false;
+        // A release that arrived while the start was still in flight defers
+        // its stop to here. Honor it on "listening" only: by "processing" the
+        // session is already stopping (or finalize re-emitted the phase) and a
+        // stop would be a noisy no-op against a dead session.
+        const attempt = attemptRef.current;
+        if (
+          phase === "listening" &&
+          attempt?.stopRequested &&
+          !attempt.stopped
+        ) {
+          attempt.stopped = true;
           void dictationCommands.stopDictation();
         }
 
         // Resume media even when the session returned no words.
         if (phase === "idle" || phase === "error") {
-          startingRef.current = false;
-          sessionStartRef.current = null;
+          if (attempt?.sent) attempt.checkActive = true;
+          else sessionStartRef.current = null;
+          sessionArmedRef.current = false;
           resumeMedia();
         }
       }),
@@ -884,6 +1100,7 @@ export function DictationOrbHost() {
           }
           return;
         }
+        if (id !== HOTKEY_ID_TOGGLE) return;
         // Toggle hotkey: route the edge to the press/release handlers.
         if (state === "pressed") {
           onTogglePressed();
