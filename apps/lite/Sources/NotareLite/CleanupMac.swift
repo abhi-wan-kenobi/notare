@@ -10,9 +10,9 @@ enum OnDeviceCleanup {
     return false
   }
 
-  static func generate(_ text: String) async throws -> String {
+  static func generate(_ text: String, context: CleanupContext = .general) async throws -> String {
     guard #available(macOS 26.0, *), available else { throw CleanupError.unavailable }
-    let session = LanguageModelSession(instructions: Cleanup.instruction)
+    let session = LanguageModelSession(instructions: Cleanup.instruction(for: context))
     let response = try await session.respond(to: text, options: GenerationOptions(temperature: 0))
     return response.content
   }

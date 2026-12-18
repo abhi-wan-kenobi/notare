@@ -111,7 +111,9 @@ final class LiteApp: NSObject, NSApplicationDelegate {
       orb.update(for: phase)
       toggle.title =
         phase == .listening
-        ? "Stop dictation" : phase == .retry ? "Retry transcription" : "Start dictation"
+        ? "Stop dictation"
+        : phase == .starting
+          ? "Cancel start" : phase == .retry ? "Retry transcription" : "Start dictation"
       toggle.isEnabled = phase != .loading && phase != .finishing
       statusItem.button?.image = NSImage(
         systemSymbolName: phase == .listening ? "stop.circle.fill" : "waveform",

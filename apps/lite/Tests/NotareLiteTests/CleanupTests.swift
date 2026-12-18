@@ -108,6 +108,156 @@ final class CleanupTests: XCTestCase {
     }
   }
 
+  func testLocalOllamaStaysOnLoopbackWithoutCredentials() throws {
+    let config = CleanupConfig(provider: .localOllama, model: "llama3.2")
+    let request = try CleanupAPI.request(config, text: "ship it", key: "")
+    XCTAssertEqual(request.url?.absoluteString, "http://127.0.0.1:11434/api/chat")
+    XCTAssertNil(request.value(forHTTPHeaderField: "Authorization"))
+    XCTAssertNil(request.value(forHTTPHeaderField: "Proxy-Authorization"))
+    let show = try CleanupAPI.localShowRequest(model: config.model)
+    XCTAssertEqual(show.url?.absoluteString, "http://127.0.0.1:11434/api/show")
+    XCTAssertEqual(show.httpMethod, "POST")
+    XCTAssertNil(show.value(forHTTPHeaderField: "Authorization"))
+    XCTAssertEqual(
+      try CleanupAPI.response(
+        Data(#"{"done":true,"message":{"content":"Ship it."}}"#.utf8), provider: .localOllama),
+      "Ship it.")
+  }
+
+  func testCloudModelsAndRemoteHostsAreRefusedLocally() throws {
+    for model in [
+      "gpt-oss:120b-cloud", "qwen3:235b-cloud", "gpt-oss:cloud", "gemma3:latest-cloud",
+    ] {
+      XCTAssertFalse(CleanupAPI.isLocalModel(model), model)
+      XCTAssertThrowsError(
+        try CleanupAPI.endpoint(.init(provider: .localOllama, model: model)), model)
+      XCTAssertThrowsError(try CleanupAPI.localShowRequest(model: model), model)
+    }
+    XCTAssertTrue(CleanupAPI.isLocalModel("llama3.2"))
+    XCTAssertTrue(CleanupAPI.isLocalModel("qwen2.5-coder:7b-instruct-q4_K_M"))
+    XCTAssertThrowsError(try CleanupAPI.endpoint(.init(provider: .localOllama, model: "")))
+    XCTAssertThrowsError(try CleanupAPI.endpoint(.init(provider: .localOllama, model: "a/../b")))
+    for body in [
+      #"{"remote_model":"gpt-oss:120b","remote_host":"https://ollama.com"}"#,
+      #"{"remote_host":"ollama.com"}"#,
+      #"{"details":{"format":"cloud"}}"#,
+      "not json",
+    ] {
+      XCTAssertFalse(CleanupAPI.isLocalShow(Data(body.utf8)), body)
+    }
+    XCTAssertFalse(
+      CleanupAPI.isLocalShow(
+        Data(#"{"details":{"format":"gguf"},"capabilities":["embedding"]}"#.utf8)))
+    XCTAssertFalse(CleanupAPI.isLocalShow(Data(#"{"license":"MIT"}"#.utf8)))
+    XCTAssertTrue(
+      CleanupAPI.isLocalShow(
+        Data(#"{"details":{"format":"gguf"},"capabilities":["completion"]}"#.utf8)))
+    XCTAssertFalse(
+      CleanupAPI.isLocalShow(
+        Data(
+          #"{"remote_model":"private-alias","details":{"format":"gguf"},"capabilities":["completion"]}"#
+            .utf8)))
+  }
+
+  func testLocalAndCloudOllamaStayDistinct() throws {
+    let cloud = try CleanupAPI.request(
+      .init(provider: .ollama, model: "gpt-oss:120b"), text: "x", key: "test-key")
+    let local = try CleanupAPI.request(
+      .init(provider: .localOllama, model: "gpt-oss:120b"), text: "x", key: "test-key")
+    XCTAssertEqual(cloud.url?.host, "ollama.com")
+    XCTAssertEqual(cloud.value(forHTTPHeaderField: "Authorization"), "Bearer test-key")
+    XCTAssertEqual(local.url?.host, "127.0.0.1")
+    XCTAssertNil(local.value(forHTTPHeaderField: "Authorization"))
+    XCTAssertTrue(CleanupProvider.ollama.remote)
+    XCTAssertFalse(CleanupProvider.localOllama.remote)
+    XCTAssertTrue(CleanupProvider.localOllama.label.contains("Mac"))
+  }
+
+  func testOldConfigDecodesWithGeneralContextAndKeepsConsent() throws {
+    let old = #"{"provider":"ollama","model":"gpt-oss:20b","region":"us-east-1"}"#
+    let config = try JSONDecoder().decode(CleanupConfig.self, from: Data(old.utf8))
+    XCTAssertEqual(config.provider, .ollama)
+    XCTAssertEqual(config.model, "gpt-oss:20b")
+    XCTAssertEqual(config.context, .general)
+    let empty = try JSONDecoder().decode(CleanupConfig.self, from: Data("{}".utf8))
+    XCTAssertEqual(empty.context, .general)
+    XCTAssertEqual(empty.provider, .off)
+    let round = try JSONDecoder().decode(
+      CleanupConfig.self,
+      from: try JSONEncoder().encode(
+        CleanupConfig(
+          provider: .localOllama, model: "llama3.2", context: .code)))
+    XCTAssertEqual(round.provider, .localOllama)
+    XCTAssertEqual(round.context, .code)
+  }
+
+  func testAutomaticStyleUsesOnlyLocalBundleIdentityAndManualChoiceWins() throws {
+    for (app, expected) in [
+      ("com.apple.mail", CleanupContext.email), ("com.tinyspeck.slackmacgap", .message),
+      ("com.microsoft.VSCode", .code), ("com.apple.Safari", .general),
+    ] {
+      let style = CleanupContext.automatic.resolved(for: app)
+      XCTAssertEqual(style, expected)
+      XCTAssertEqual(CleanupContext.email.resolved(for: app), .email)
+      let request = try CleanupAPI.request(
+        .init(provider: .localOllama, model: "llama3.2", context: style), text: "hello", key: "")
+      let body = String(decoding: try XCTUnwrap(request.httpBody), as: UTF8.self)
+      XCTAssertFalse(body.contains(app))
+    }
+    XCTAssertEqual(CleanupContext.automatic.resolved(for: nil), .general)
+  }
+
+  func testContextInstructionReachesEveryProviderBody() throws {
+    let cases: [(CleanupProvider, String)] = [
+      (.openRouter, "openai/gpt-4.1-mini"), (.ollama, "gpt-oss:20b"),
+      (.localOllama, "llama3.2"), (.bedrock, "us.amazon.nova-lite-v1:0"),
+    ]
+    for (provider, model) in cases {
+      for context in CleanupContext.allCases {
+        let request = try CleanupAPI.request(
+          .init(provider: provider, model: model, context: context), text: "x", key: "k")
+        let json = try XCTUnwrap(
+          try JSONSerialization.jsonObject(with: XCTUnwrap(request.httpBody)) as? [String: Any])
+        let sent: String
+        if provider == .bedrock {
+          sent = try XCTUnwrap(
+            ((json["system"] as? [[String: String]])?.first)?["text"])
+        } else {
+          let messages = try XCTUnwrap(json["messages"] as? [[String: String]])
+          sent = try XCTUnwrap(messages.first?["content"])
+          XCTAssertEqual(messages.first?["role"], "system")
+        }
+        XCTAssertEqual(sent, Cleanup.instruction(for: context))
+      }
+    }
+  }
+
+  func testCodeContextKeepsIdentifiersNumbersAndNegation() async {
+    let source = "call getUser with 1.05 and do not retry"
+    let clean = "Call getUser with 1.05 and do not retry."
+    let output = await Cleanup.run(
+      source, config: .init(provider: .apple, context: .code)
+    ) { config, _ in
+      XCTAssertEqual(config.context, .code)
+      return clean
+    }
+    XCTAssertEqual(output.text, clean)
+    XCTAssertNil(output.failure)
+    for wrong in [
+      "Call getuser with 1.05 and do not retry.",
+      "Call getUser with 1.5 and do not retry.",
+      "Call getUser with 1.05 and do retry.",
+    ] {
+      let fallback = await Cleanup.run(
+        source, config: .init(provider: .apple, context: .code)
+      ) { _, _ in wrong }
+      XCTAssertEqual(fallback.text, source, wrong)
+      XCTAssertEqual(fallback.failure, .changedWords, wrong)
+    }
+    // Prose casing is still editable in general context.
+    XCTAssertTrue(Cleanup.accepts("HELLO there.", for: "hello there"))
+  }
+
   func testNoArbitraryDestinationOrHeaderInjection() {
     for region in ["us-east-1@host", "us-east-1.attacker.test/", "us-east-1\n", ""] {
       XCTAssertThrowsError(

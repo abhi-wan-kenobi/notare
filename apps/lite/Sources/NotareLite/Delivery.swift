@@ -422,12 +422,12 @@ final class Delivery {
   /// Captures the frontmost external application and its focused editable
   /// element. Call before the recording UI takes focus. Also stops any
   /// observation left over from the previous dictation.
-  func captureTarget() {
+  func captureTarget(_ app: NSRunningApplication?) {
     learnGeneration &+= 1
     capturedTarget = nil
     capturedElement = nil
 
-    guard let app = NSWorkspace.shared.frontmostApplication else { return }
+    guard let app, !app.isTerminated else { return }
     let identity = TargetIdentity(
       pid: app.processIdentifier, bundleIdentifier: app.bundleIdentifier)
     guard identity.pid != ownProcessIdentifier else { return }
@@ -826,9 +826,12 @@ final class Delivery {
 
   private func focusedElement(pid: pid_t) -> AXUIElement? {
     let application = AXUIElementCreateApplication(pid)
+    AXUIElementSetMessagingTimeout(application, 0.25)
     guard let raw = attribute(application, kAXFocusedUIElementAttribute) else { return nil }
     guard CFGetTypeID(raw) == AXUIElementGetTypeID() else { return nil }
-    return (raw as! AXUIElement)
+    let element = raw as! AXUIElement
+    AXUIElementSetMessagingTimeout(element, 0.25)
+    return element
   }
 
   /// Secure text fields never receive dictated text, and secure input covers

@@ -12,10 +12,14 @@ let package = Package(
       revision: "84f3724aa6fd7b53cb90360270acdf0276665fb4", traits: [])
   ],
   targets: [
+    .binaryTarget(
+      name: "whisper",
+      url: "https://github.com/ggml-org/whisper.cpp/releases/download/b5907/whisper-b5907-xcframework.zip",
+      checksum: "2482ad38f3c8f25a0521d284c9ad3e5838aaa812f57c936f32624b9b7b1bc36c"),
     .executableTarget(
       name: "NotareLite",
       dependencies: [
-        .product(name: "FluidAudio", package: "FluidAudio")
+        .product(name: "FluidAudio", package: "FluidAudio"), "whisper"
       ]),
     .testTarget(name: "NotareLiteTests", dependencies: ["NotareLite"]),
   ],

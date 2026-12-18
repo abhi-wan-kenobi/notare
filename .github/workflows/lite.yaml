@@ -22,7 +22,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - name: Test model download, offline restart, microphone conversion, corrections and delivery
+      - name: Test Parakeet at 10, 20 and 30 minutes, multilingual Whisper, cleanup and delivery
         run: |
           if ! swift package dump-package >/dev/null 2>&1; then
             export DEVELOPER_DIR="$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)/Contents/Developer"
@@ -74,5 +74,5 @@ jobs:
           sha256sum --check ./*.sha256
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --latest=false \
             --title "Notare Lite ${GITHUB_REF_NAME#lite-v} · Apple Silicon" \
-            --notes 'Standalone dictation for Apple Silicon (macOS 14+). Download Parakeet once. Press Control–Option–D or choose Option–Z in Settings. Search and copy previous dictations in History. Text stays in memory by default. AI cleanup before paste is off by default. Choose on-device Apple Intelligence (macOS 26+), or explicitly enable OpenRouter, Ollama Cloud or Amazon Bedrock with your API key. Cloud cleanup sends dictated text, not audio, and provider charges may apply. Full Notare is a separate download.' \
+            --notes 'Standalone dictation for Apple Silicon on macOS 14+. Parakeet stays the default. Choose Whisper Large v3 Turbo for multilingual speech (optional 874 MB model). Start opens the microphone in parallel with focus detection. Stop reuses complete previews and retries missing speech in order. Correction suggestions now prioritize repeated edits; you still approve each rule. AI cleanup stays off by default. Choose Apple Intelligence or a local Ollama chat model, or opt into a cloud provider with your key. Choose Code, Email, Message, General or Automatic for app-aware formatting. Replace the old app in Applications to upgrade. Full Notare is a separate download.' \
             ./*.dmg ./*.sha256

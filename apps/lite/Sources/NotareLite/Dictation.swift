@@ -1,11 +1,11 @@
 import AVFoundation
 import AppKit
 import Combine
-import FluidAudio
 
 @MainActor
 final class Dictation: ObservableObject {
-  enum Phase: Equatable { case setup, loading, ready, listening, finishing, retry }
+  enum Phase: Equatable { case setup, loading, ready, starting, listening, finishing, retry }
+  @Published private(set) var speechModel: SpeechModel
   @Published private(set) var phase: Phase = .setup
   @Published private(set) var message = "Download Parakeet to start"
   @Published private(set) var preview = ""
@@ -13,6 +13,9 @@ final class Dictation: ObservableObject {
   @Published private(set) var lastText = ""
   @Published private(set) var cleanup: CleanupConfig
   private var captureCleanup = CleanupConfig()
+  private var captureContext = CleanupContext.general
+  private var learning = CorrectionLearning()
+  private var lastRecording = UUID()
   let history: DictationHistory
   var showHistory: (() -> Void)?
   @Published private(set) var proposals: [Correction] = []
@@ -24,6 +27,7 @@ final class Dictation: ObservableObject {
     didSet {
       defaults.set(learn, forKey: "learn")
       if !learn {
+        learning = CorrectionLearning()
         proposals.removeAll()
         delivery.cancel()
       }
@@ -41,17 +45,20 @@ final class Dictation: ObservableObject {
   private let defaults: UserDefaults
   private let delivery = Delivery()
   private let speech = Speech()
-  private var mic: Microphone?
+  private let microphone = Microphone()
+  private var mic: MicBuffer?
   private var pulse: Task<Void, Never>?
-  private var decoding = false
   private var interrupted = false
-  private var phrases = Phrases()
-  private var confirmed = ""
-  private var lastInput = Date()
-  private var preparingMic = false
+  private var transcript = TranscriptBuffer()
+  private var lastInput = ContinuousClock.now
+  private var cancelStart = false
 
   init(defaults: UserDefaults = .standard, historyDirectory: URL? = nil) {
     self.defaults = defaults
+    let selectedModel =
+      SpeechModel(rawValue: defaults.string(forKey: "speechModel") ?? "") ?? .parakeet
+    speechModel = selectedModel
+    message = "Download \(selectedModel.name) to start"
     history = DictationHistory(defaults: defaults, directory: historyDirectory)
     cleanup =
       defaults.data(forKey: "cleanup").flatMap {
@@ -74,21 +81,30 @@ final class Dictation: ObservableObject {
     defaults.set(try? JSONEncoder().encode(config), forKey: "cleanup")
   }
 
-  var busy: Bool { phase == .listening || phase == .finishing || preparingMic }
-  var installed: Bool {
-    AsrModels.modelsExist(at: AsrModels.defaultCacheDirectory(for: .v3), version: .v3)
+  var busy: Bool { phase == .listening || phase == .finishing || phase == .starting }
+  var installed: Bool { speechModel.installed }
+
+  func selectModel(_ model: SpeechModel) {
+    guard !busy, phase != .loading, phase != .retry, model != speechModel else { return }
+    speechModel = model
+    defaults.set(model.rawValue, forKey: "speechModel")
+    phase = .setup
+    message = "Download \(model.name) to start"
+    if installed { prepare(download: false) }
   }
 
   func prepare(download: Bool) {
     guard phase == .setup else { return }
     phase = .loading
-    message = download ? "Downloading Parakeet…" : "Opening Parakeet…"
+    let model = speechModel
+    message = download ? "Downloading \(model.name)…" : "Opening \(model.name)…"
     Task {
       do {
-        try await speech.load(download: download) { [weak self] value in
+        try await speech.load(model: model, download: download) { [weak self] value in
           Task { @MainActor in
             guard self?.phase == .loading else { return }
-            self?.message = value >= 1 ? "Preparing Core ML…" : "Downloading · \(Int(value * 100))%"
+            self?.message =
+              value >= 1 ? "Preparing \(model.name)…" : "Downloading · \(Int(value * 100))%"
           }
         }
         message = "Ready"
@@ -104,37 +120,61 @@ final class Dictation: ObservableObject {
   func toggle() {
     switch phase {
     case .listening: stop()
+    case .starting:
+      cancelStart = true
+      message = "Cancelling…"
     case .ready:
-      guard !preparingMic else { return }
-      delivery.captureTarget()
+      phase = .starting
+      message = "Starting…"
+      cancelStart = false
       captureCleanup = cleanup
-      preparingMic = true
+      let target = NSWorkspace.shared.frontmostApplication
+      captureContext = cleanup.context.resolved(for: target?.bundleIdentifier)
+      let authorized = AVCaptureDevice.authorizationStatus(for: .audio) == .authorized
+      if !authorized && paste { delivery.captureTarget(target) }
       Task {
-        defer { preparingMic = false }
-        guard await AVCaptureDevice.requestAccess(for: .audio) else {
-          message = "Allow microphone access in System Settings."
+        if !authorized {
+          let allowed = await AVCaptureDevice.requestAccess(for: .audio)
+          guard allowed, !cancelStart else {
+            phase = .ready
+            message = allowed ? "Cancelled" : "Allow microphone access in System Settings."
+            if !allowed { showSettings?() }
+            return
+          }
+        }
+        guard !cancelStart else {
+          phase = .ready
+          message = "Cancelled"
+          return
+        }
+        // Open the device in parallel with the potentially slow AX focus lookup.
+        async let opening = microphone.start()
+        if !paste { delivery.cancel() } else if authorized { delivery.captureTarget(target) }
+        do { mic = try await opening } catch {
+          message = "Microphone unavailable. Check your input device."
           delivery.cancel()
+          phase = .ready
           showSettings?()
           return
         }
-        do { mic = try Microphone() } catch {
-          message = "Microphone unavailable. Check your input device."
+        if cancelStart {
+          await microphone.stop()
+          mic = nil
           delivery.cancel()
-          showSettings?()
+          phase = .ready
+          message = "Cancelled"
           return
         }
         interrupted = false
         preview = ""
-        confirmed = ""
-        phrases = Phrases()
-        lastInput = Date()
+        transcript = TranscriptBuffer()
+        lastInput = .now
         message = "Listening"
         phase = .listening
         pulse = Task { [weak self] in
           while !Task.isCancelled {
             try? await Task.sleep(nanoseconds: 80_000_000)
-            guard !Task.isCancelled else { return }
-            guard let self else { return }
+            guard !Task.isCancelled, let self else { return }
             self.tick()
           }
         }
@@ -144,6 +184,7 @@ final class Dictation: ObservableObject {
       interrupted = true
       phase = .finishing
       message = "Retrying…"
+      transcript.retry()
       pump()
     case .setup, .loading: showSettings?()
     case .finishing: break
@@ -152,12 +193,12 @@ final class Dictation: ObservableObject {
 
   private func tick() {
     guard let mic, phase == .listening else { return }
-    let chunk = mic.buffer.drain(stop: false)
-    if !chunk.audio.isEmpty { lastInput = Date() }
-    phrases.append(chunk.audio)
+    let chunk = mic.drain(stop: false)
+    if !chunk.audio.isEmpty { lastInput = .now }
+    transcript.append(chunk.audio)
     level = chunk.level
-    if chunk.failed || !mic.running || Date().timeIntervalSince(lastInput) > 4
-      || phrases.samples.count > 120 * Phrases.rate
+    if chunk.failed || lastInput.duration(to: .now) > .seconds(4)
+      || transcript.bufferedSamples > 120 * Phrases.rate
     {
       interrupted = true
       stop()
@@ -170,97 +211,74 @@ final class Dictation: ObservableObject {
     guard let mic else { return }
     pulse?.cancel()
     pulse = nil
-    let tail = mic.stop()
-    self.mic = nil
-    interrupted = interrupted || tail.failed
-    phrases.append(tail.audio)
     level = 0
     message = "Finishing…"
     phase = .finishing
-    pump()
+    Task {
+      await microphone.stop()
+      let tail = mic.drain(stop: true)
+      self.mic = nil
+      interrupted = interrupted || tail.failed
+      transcript.append(tail.audio)
+      pump()
+    }
   }
 
-  // Stop can arrive inside either await. The existing job owns the next
-  // pump; queued samples are consumed only after a successful final decode.
   private func pump() {
-    guard !decoding else { return }
-    let finalCount = phrases.nextFinal(stopping: phase == .finishing)
-    if let n = finalCount, !phrases.hasSpeech(in: n) {
-      phrases.consume(n)
-      if phase == .finishing { pump() }
+    // An in-flight preview can finish while the input tap is still draining.
+    // Wait for both owners, then consume the tail exactly once.
+    let stopping = phase == .finishing
+    guard !transcript.decoding, !stopping || mic == nil else { return }
+    guard
+      let request = transcript.next(
+        stopping: stopping, previews: showWords,
+        previewInterval: speechModel == .whisper ? 32000 : 12800)
+    else {
+      if stopping { finish() }
       return
     }
-    let audio: [Float]
-    if let n = finalCount {
-      audio = Array(phrases.samples.prefix(n))
-    } else if phase == .finishing {
-      finish()
-      return
-    } else if showWords, let probe = phrases.preview() {
-      audio = probe
-    } else {
-      return
-    }
-    decoding = true
     Task {
-      do {
-        let text = try await speech.transcribe(audio)
-        if let n = finalCount {
-          // Don't consume a voiced but undecoded middle segment. Retry must
-          // start at this exact boundary, preserving the confirmed prefix.
-          guard !text.isEmpty else { throw SpeechFailure.empty }
-          if !confirmed.isEmpty { confirmed += " " }
-          confirmed += text
-          phrases.consume(n)
-          preview = String(confirmed.suffix(96))
-        } else if phase == .listening && !text.isEmpty {
-          preview = String(text.suffix(96))
-        }
-      } catch {
-        if finalCount != nil {
-          decoding = false
-          pulse?.cancel()
-          pulse = nil
-          if let tail = mic?.stop() { phrases.append(tail.audio) }
-          mic = nil
-          level = 0
-          preview = ""
-          if !confirmed.isEmpty { lastText = Corrections.apply(rules, to: confirmed) }
-          delivery.cancel()
-          message = "Couldn’t finish. Retry or discard the audio."
-          phase = .retry
-          showSettings?()
-          return
-        }
+      let text = try? await speech.transcribe(request.samples)
+      transcript.resolve(request, text: text)
+      if phase == .listening {
+        preview = transcript.caption
+      } else if phase == .finishing {
+        pump()
       }
-      decoding = false
-      if phase == .finishing { pump() }
     }
   }
 
   private func finish() {
-    phrases = Phrases()
     preview = ""
-    guard !confirmed.isEmpty else {
+    let original = transcript.transcript
+    if transcript.needsRetry {
+      delivery.cancel()
+      if !original.isEmpty { lastText = Corrections.apply(rules, to: original) }
+      message = "Some speech could not be decoded. Retry the missing parts or discard the audio."
+      phase = .retry
+      showSettings?()
+      return
+    }
+    transcript = TranscriptBuffer()
+    guard !original.isEmpty else {
       delivery.cancel()
       message = interrupted ? "Microphone interrupted" : "No speech detected"
       phase = .ready
       if interrupted { showSettings?() }
       return
     }
-    let original = confirmed
+    lastRecording = UUID()
     let corrected = Corrections.apply(rules, to: original)
-    confirmed = ""
     // A settings change during capture never opts an existing recording into
     // remote processing. Interrupted/partial speech is always kept local.
-    let config = !interrupted && cleanup == captureCleanup ? cleanup : CleanupConfig()
+    var config = !interrupted && cleanup == captureCleanup ? cleanup : CleanupConfig()
+    if config.provider != .off { config.context = captureContext }
     if config.provider != .off { message = "Cleaning up…" }
     Task {
       let cleaned = await Cleanup.run(corrected, config: config) { config, text in
         try await CleanupAPI.generate(config, text: text)
       }
       lastText = cleaned.text
-      history.record(original: original, text: cleaned.text)
       if interrupted {
         message = "Saved in Last dictation · review before copying"
         delivery.cancel()
@@ -282,14 +300,14 @@ final class Dictation: ObservableObject {
           message = result.message
         }
       }
+      history.record(original: original, text: cleaned.text)
       phase = .ready
     }
   }
 
   func discard() {
     guard phase == .retry else { return }
-    phrases = Phrases()
-    confirmed = ""
+    transcript = TranscriptBuffer()
     preview = ""
     delivery.cancel()
     message = "Discarded"
@@ -299,6 +317,7 @@ final class Dictation: ObservableObject {
   func clearLast() {
     guard !busy else { return }
     delivery.cancel()
+    learning = CorrectionLearning()
     proposals = []
     lastText = ""
     message = "Cleared"
@@ -311,19 +330,21 @@ final class Dictation: ObservableObject {
   }
 
   func suggest(original: String, edited: String) {
-    let candidates = Corrections.suggestions(original: original, edited: edited)
-    for item in candidates
-    where !proposals.contains(where: { $0.from == item.from && $0.to == item.to }) {
-      proposals.append(item)
-    }
-    if !candidates.isEmpty {
+    learning.observe(original: original, edited: edited, recording: lastRecording, rules: rules)
+    proposals = learning.proposals
+    if !proposals.isEmpty {
       message = "Review corrections in Notare Lite"
     } else {
       message = "No word changes found. Add a replacement manually."
     }
   }
 
-  func dismiss(_ item: Correction) { proposals.removeAll { $0.id == item.id } }
+  func observations(_ item: Correction) -> Int { learning.count(for: item) }
+
+  func dismiss(_ item: Correction) {
+    learning.dismiss(item)
+    proposals = learning.proposals
+  }
 
   func save(_ item: Correction) {
     let source = item.from.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -334,7 +355,8 @@ final class Dictation: ObservableObject {
     else { return }
     rules.removeAll { $0.from.caseInsensitiveCompare(source) == .orderedSame }
     rules.append(Correction(from: source, to: target))
-    proposals.removeAll { $0.from.caseInsensitiveCompare(source) == .orderedSame }
+    learning.accepted(item)
+    proposals = learning.proposals
     persist()
   }
 

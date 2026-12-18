@@ -24,7 +24,17 @@ if [[ ${1:-} != release ]]; then
 fi
 cp .build/release/NotareLite "$app/Contents/MacOS/"
 test "$(lipo -archs "$app/Contents/MacOS/NotareLite")" = arm64
+framework="$app/Contents/Frameworks/whisper.framework"
+mkdir -p "$app/Contents/Frameworks"
+ditto --arch arm64 .build/release/whisper.framework "$framework"
+test "$(lipo -archs "$framework/whisper")" = arm64
+# SwiftPM runs against its build-directory framework. The DMG must instead
+# resolve its own nested, signed copy, including when moved to Applications.
+install_name_tool -change '@rpath/whisper.framework/Versions/Current/whisper' \
+  '@executable_path/../Frameworks/whisper.framework/Versions/Current/whisper' "$app/Contents/MacOS/NotareLite"
+otool -L "$app/Contents/MacOS/NotareLite" | grep -F '@executable_path/../Frameworks/whisper.framework/' >/dev/null
 if [[ ${1:-} != release ]]; then
+  codesign --force --sign - "$framework"
   codesign --force --sign - --entitlements Entitlements.plist "$app"
   codesign --verify --strict "$app"
   "$app/Contents/MacOS/NotareLite" &
@@ -72,8 +82,9 @@ notarize() {
   fi
   echo "Apple accepted $(basename "$1")"
 }
+codesign --force --timestamp --options runtime --sign "$identity" "$framework"
 codesign --force --timestamp --options runtime --sign "$identity" --entitlements Entitlements.plist "$app"
-codesign --verify --strict "$app"
+codesign --verify --deep --strict "$app"
 ditto -c -k --keepParent "$app" "$out/Lite.zip"
 notarize "$out/Lite.zip"
 xcrun stapler staple "$app"

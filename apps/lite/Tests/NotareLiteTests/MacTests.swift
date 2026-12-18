@@ -118,12 +118,18 @@ final class MacTests: XCTestCase {
     XCTAssertTrue(Dictation(defaults: defaults, historyDirectory: directory).rules.isEmpty)
     guard let folder = ProcessInfo.processInfo.environment["LITE_SCREENSHOTS"] else { return }
     try await capture(
-      Preferences(model: restarted), size: CGSize(width: 520, height: 660), name: "preferences",
+      Preferences(model: restarted), size: CGSize(width: 520, height: 820), name: "preferences",
       folder: folder)
     restarted.setCleanup(
       CleanupConfig(provider: .bedrock, model: CleanupProvider.bedrock.exampleModel))
     try await capture(
-      CleanupSettings(model: restarted), size: CGSize(width: 470, height: 420), name: "cleanup",
+      CleanupSettings(model: restarted), size: CGSize(width: 470, height: 540), name: "cleanup",
+      folder: folder)
+    restarted.setCleanup(
+      CleanupConfig(provider: .localOllama, model: "llama3.2", context: .automatic))
+    try await capture(
+      CleanupSettings(model: restarted), size: CGSize(width: 470, height: 510),
+      name: "local-ollama",
       folder: folder)
     restarted.history.record(
       original: "um draft a reply asking for a meeting on friday",

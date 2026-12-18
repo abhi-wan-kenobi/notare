@@ -256,6 +256,64 @@ final class CorrectionsTests: XCTestCase {
     XCTAssertTrue(result.allSatisfy { $0.from.count > 3 && $0.to == $0.from + "x" })
   }
 
+  func testEditBeyondTokenCapIsDetected() {
+    // The edit sits past the tokenizer's 20k-token budget; trimming the
+    // identical text means the cap never hides it.
+    let filler = Array(repeating: "word", count: 25_000).joined(separator: " ")
+    let original = filler + " please open Parakeat"
+    let edited = filler + " please open Parakeet"
+
+    let start = Date()
+    let result = Corrections.suggestions(original: original, edited: edited)
+    XCTAssertLessThan(Date().timeIntervalSince(start), 5.0)
+    XCTAssertEqual(pairs(result), ["Parakeat": "Parakeet"])
+  }
+
+  func testEditAtEndOfLongDictationKeepsSurroundingWords() {
+    let head = Array(repeating: "note", count: 21_000).joined(separator: " ")
+    let result = Corrections.suggestions(
+      original: head + " ask Abishek to review the plan",
+      edited: head + " ask Abhishek to review the plan"
+    )
+    XCTAssertEqual(pairs(result), ["Abishek": "Abhishek"])
+  }
+
+  func testSingleLetterInsertionAtEndOfLongDictationIsDetected() {
+    let head = Array(repeating: "note", count: 22_000).joined(separator: " ")
+    let result = Corrections.suggestions(
+      original: head + " ask Abishek today",
+      edited: head + " ask Abhishek today"
+    )
+    XCTAssertEqual(pairs(result), ["Abishek": "Abhishek"])
+  }
+
+  func testSingleLetterDeletionInsideWordIsDetected() {
+    let result = Corrections.suggestions(
+      original: "call Abhishek Gupta",
+      edited: "call Abishek Gupta"
+    )
+    XCTAssertEqual(pairs(result), ["Abhishek": "Abishek"])
+  }
+
+  func testEditBesideAnEmailIsRejected() {
+    // The email is one whitespace unit; learning the neighbouring word
+    // would capture part of the address.
+    XCTAssertTrue(
+      Corrections.suggestions(
+        original: "write to abishek@mailpro.in now",
+        edited: "write to abhishek@mailpro.in now"
+      ).isEmpty)
+  }
+
+  func testLongDictationStillRejectsWholesaleRewrite() {
+    let head = Array(repeating: "word", count: 21_000).joined(separator: " ")
+    XCTAssertTrue(
+      Corrections.suggestions(
+        original: head + " the cat sat on the mat",
+        edited: head + " a dog stood under a rug"
+      ).isEmpty)
+  }
+
   private func spelledTerm(_ value: Int) -> String {
     let letters = Array("abcdefghijklmnopqrstuvwxyz")
     var number = value
