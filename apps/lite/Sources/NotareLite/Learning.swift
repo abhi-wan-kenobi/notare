@@ -29,7 +29,11 @@ struct CorrectionLearning {
   }
 
   private var entries: [Entry] = []
-  private var dismissedPairs: [String] = []
+  private struct Pair: Equatable {
+    let source: String
+    let replacement: String
+  }
+  private var dismissedPairs: [Pair] = []
   private var dismissedSources: [String] = []
 
   private static let maxEntries = 32
@@ -60,7 +64,7 @@ struct CorrectionLearning {
 
     for candidate in candidates {
       let source = Self.sourceKey(candidate.from)
-      let pair = source + "\u{1F}" + Self.sourceKey(candidate.to)
+      let pair = Self.pairKey(candidate)
       guard !dismissedSources.contains(source), !dismissedPairs.contains(pair) else { continue }
       guard !approvedSources.contains(source) else { continue }
       record(candidate, recording: recording)
@@ -108,7 +112,7 @@ struct CorrectionLearning {
     let source = Self.sourceKey(item.from)
     entries.removeAll { Self.sourceKey($0.correction.from) == source }
     Self.appendBounded(source, to: &dismissedSources)
-    dismissedPairs.removeAll { $0.hasPrefix(source + "\u{1F}") }
+    dismissedPairs.removeAll { $0.source == source }
   }
 
   // MARK: - Evidence
@@ -133,12 +137,13 @@ struct CorrectionLearning {
           weakest = index
         }
       }
+      guard entries[weakest].recordings.count == 1 else { return }
       entries.remove(at: weakest)
     }
     entries.append(Entry(correction: correction, recordings: [recording]))
   }
 
-  private static func appendBounded(_ value: String, to values: inout [String]) {
+  private static func appendBounded<T: Equatable>(_ value: T, to values: inout [T]) {
     guard !values.contains(value) else { return }
     if values.count >= maxDismissals { values.removeFirst() }
     values.append(value)
@@ -148,7 +153,7 @@ struct CorrectionLearning {
     value.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
   }
 
-  private static func pairKey(_ item: Correction) -> String {
-    sourceKey(item.from) + "\u{1F}" + sourceKey(item.to)
+  private static func pairKey(_ item: Correction) -> Pair {
+    Pair(source: sourceKey(item.from), replacement: sourceKey(item.to))
   }
 }

@@ -14,6 +14,7 @@ final class Dictation: ObservableObject {
   @Published private(set) var cleanup: CleanupConfig
   private var captureCleanup = CleanupConfig()
   private var captureContext = CleanupContext.general
+  private var lastWarmup: (model: String, time: ContinuousClock.Instant)?
   private var learning = CorrectionLearning()
   private var lastRecording = UUID()
   let history: DictationHistory
@@ -136,6 +137,7 @@ final class Dictation: ObservableObject {
         if !authorized {
           let allowed = await AVCaptureDevice.requestAccess(for: .audio)
           guard allowed, !cancelStart else {
+            delivery.cancel()
             phase = .ready
             message = allowed ? "Cancelled" : "Allow microphone access in System Settings."
             if !allowed { showSettings?() }
@@ -143,6 +145,7 @@ final class Dictation: ObservableObject {
           }
         }
         guard !cancelStart else {
+          delivery.cancel()
           phase = .ready
           message = "Cancelled"
           return
@@ -171,6 +174,14 @@ final class Dictation: ObservableObject {
         lastInput = .now
         message = "Listening"
         phase = .listening
+        let config = captureCleanup
+        if config.provider == .localOllama,
+          lastWarmup?.model != config.model
+            || (lastWarmup?.time.duration(to: .now) ?? .zero) > .seconds(180)
+        {
+          lastWarmup = (config.model, .now)
+          Task { try? await CleanupAPI.warmLocal(config) }
+        }
         pulse = Task { [weak self] in
           while !Task.isCancelled {
             try? await Task.sleep(nanoseconds: 80_000_000)

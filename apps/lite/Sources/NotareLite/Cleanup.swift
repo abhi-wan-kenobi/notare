@@ -97,10 +97,12 @@ struct CleanupConfig: Codable, Equatable, Sendable {
   // general rather than discarding the user's existing provider consent.
   init(from decoder: Decoder) throws {
     let container = try decoder.container(keyedBy: CodingKeys.self)
-    provider = (try? container.decode(CleanupProvider.self, forKey: .provider)) ?? .off
-    model = (try? container.decode(String.self, forKey: .model)) ?? ""
-    region = (try? container.decode(String.self, forKey: .region)) ?? "us-east-1"
-    context = (try? container.decode(CleanupContext.self, forKey: .context)) ?? .general
+    provider = try container.decodeIfPresent(CleanupProvider.self, forKey: .provider) ?? .off
+    model = try container.decodeIfPresent(String.self, forKey: .model) ?? ""
+    if provider == .bedrock {
+      region = try container.decode(String.self, forKey: .region)
+    }
+    context = try container.decodeIfPresent(CleanupContext.self, forKey: .context) ?? .general
   }
 }
 
@@ -172,7 +174,13 @@ enum Cleanup {
     }
     // Code identifiers are case significant: `getUser` must not become
     // `getuser`, and a changed literal is a changed program.
-    return context.resolved != .code || codeTokens(edited) == codeTokens(original)
+    if context.resolved != .code { return true }
+    func indentation(_ value: String) -> [Substring] {
+      value.split(omittingEmptySubsequences: false, whereSeparator: { $0.isNewline })
+        .map { $0.prefix(while: { $0.isWhitespace }) }
+    }
+    return codeTokens(edited) == codeTokens(original)
+      && indentation(edited) == indentation(original)
   }
 
   // Exact, case-sensitive code-like tokens: numbers, paths, operators,
@@ -204,8 +212,8 @@ enum Cleanup {
       bufferingPolicy: .bufferingOldest(1))
     let task = Task {
       do {
-        var pending = text[...]
-        var result = ""
+        var pending = text[...].drop(while: { $0.isWhitespace })
+        var result = String(text[..<pending.startIndex])
         while !pending.isEmpty {
           try Task.checkCancellation()
           // Limit the Apple model context, never cut a word in half.
@@ -228,13 +236,11 @@ enum Cleanup {
             }
             result += edited
           }
-          if !next.isEmpty {
-            let gap =
-              pending[..<end].lastIndex(where: { !$0.isWhitespace }).map {
-                pending.index(after: $0)
-              } ?? end
-            result += pending[gap..<next.startIndex]
-          }
+          let gap =
+            pending[..<end].lastIndex(where: { !$0.isWhitespace }).map {
+              pending.index(after: $0)
+            } ?? end
+          result += pending[gap..<next.startIndex]
           pending = next
         }
         continuation.yield(CleanupResult(text: result, failure: nil))

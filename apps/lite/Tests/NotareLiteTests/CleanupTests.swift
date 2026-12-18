@@ -108,6 +108,19 @@ final class CleanupTests: XCTestCase {
     }
   }
 
+  func testWarmupCanOnlyLoadLocalWeightsAndContainsNoText() throws {
+    let request = try CleanupAPI.localWarmRequest(.init(provider: .localOllama, model: "llama3.2"))
+    XCTAssertEqual(request.url?.host, "127.0.0.1")
+    XCTAssertNil(request.value(forHTTPHeaderField: "Authorization"))
+    let body = try XCTUnwrap(
+      try JSONSerialization.jsonObject(with: XCTUnwrap(request.httpBody)) as? [String: Any])
+    XCTAssertEqual((body["messages"] as? [Any])?.count, 0)
+    XCTAssertThrowsError(
+      try CleanupAPI.localWarmRequest(.init(provider: .ollama, model: "llama3.2")))
+    XCTAssertThrowsError(
+      try CleanupAPI.localWarmRequest(.init(provider: .localOllama, model: "llama:cloud")))
+  }
+
   func testLocalOllamaStaysOnLoopbackWithoutCredentials() throws {
     let config = CleanupConfig(provider: .localOllama, model: "llama3.2")
     let request = try CleanupAPI.request(config, text: "ship it", key: "")
@@ -171,6 +184,22 @@ final class CleanupTests: XCTestCase {
     XCTAssertTrue(CleanupProvider.ollama.remote)
     XCTAssertFalse(CleanupProvider.localOllama.remote)
     XCTAssertTrue(CleanupProvider.localOllama.label.contains("Mac"))
+  }
+
+  func testBedrockNeverInfersAnUnconfiguredRegion() {
+    let data = Data(#"{"provider":"bedrock","model":"test"}"#.utf8)
+    XCTAssertThrowsError(try JSONDecoder().decode(CleanupConfig.self, from: data))
+  }
+
+  func testCodeIndentationIsNotLost() async {
+    let source = "  if ready:\n    send()\n"
+    let output = await Cleanup.run(source, config: .init(provider: .localOllama, context: .code)) {
+      _, text in text
+    }
+    XCTAssertEqual(output.text, source)
+    XCTAssertNil(output.failure)
+    XCTAssertFalse(
+      Cleanup.accepts("if ready:\nsend()", for: "if ready:\n    send()", context: .code))
   }
 
   func testOldConfigDecodesWithGeneralContextAndKeepsConsent() throws {

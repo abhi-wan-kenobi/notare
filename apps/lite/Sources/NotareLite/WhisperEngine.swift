@@ -12,7 +12,28 @@ enum SpeechModel: String, CaseIterable, Identifiable, Sendable {
     switch self {
     case .parakeet:
       return AsrModels.modelsExist(at: AsrModels.defaultCacheDirectory(for: .v3), version: .v3)
-    case .whisper: return FileManager.default.fileExists(atPath: WhisperEngine.file.path)
+    case .whisper:
+      return (try? WhisperEngine.file.resourceValues(forKeys: [.fileSizeKey]).fileSize)
+        == WhisperEngine.fileSize
+    }
+  }
+}
+
+// One delegate per download. Only the serial task delegate queue installs
+// the observation; a progress callback may run on any thread.
+private final class ModelProgress: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
+  private let report: @Sendable (Double) -> Void
+  private var observation: NSKeyValueObservation?
+
+  init(report: @escaping @Sendable (Double) -> Void) { self.report = report }
+
+  func urlSession(_ session: URLSession, didCreateTask task: URLSessionTask) {
+    observation = task.progress.observe(\.completedUnitCount, options: [.old, .new]) {
+      [report] _, change in
+      let percent = WhisperEngine.fileSize / 100
+      let completed = Int(change.newValue ?? 0)
+      guard completed / percent > Int(change.oldValue ?? 0) / percent else { return }
+      report(min(0.99, Double(completed) / Double(WhisperEngine.fileSize)))
     }
   }
 }
@@ -20,6 +41,7 @@ enum SpeechModel: String, CaseIterable, Identifiable, Sendable {
 // Owned exclusively by the Speech actor. Never share a whisper context
 // between a preview and a final decode, or carry prompts across dictations.
 final class WhisperEngine {
+  static let fileSize = 874_188_075
   static let file = URL.applicationSupportDirectory.appending(
     path: "NotareLite/Models/ggml-large-v3-turbo-q8_0.bin")
   private static let source = URL(
@@ -32,7 +54,7 @@ final class WhisperEngine {
   static func verify(_ url: URL) throws {
     let handle = try FileHandle(forReadingFrom: url)
     defer { try? handle.close() }
-    guard try handle.seekToEnd() == 874_188_075 else { throw SpeechFailure.notReady }
+    guard try handle.seekToEnd() == UInt64(fileSize) else { throw SpeechFailure.notReady }
     try handle.seek(toOffset: 0)
     var hash = SHA256()
     while let data = try handle.read(upToCount: 1024 * 1024), !data.isEmpty {
@@ -55,11 +77,12 @@ final class WhisperEngine {
     try manager.createDirectory(at: directory, withIntermediateDirectories: true)
     // Download to a temporary file. Only a verified model replaces a known
     // good install, even if an interrupted download returned HTTP 200.
-    let (temporary, response) = try await URLSession.shared.download(from: source)
+    let (temporary, response) = try await URLSession.shared.download(
+      from: source, delegate: ModelProgress(report: progress))
     defer { try? manager.removeItem(at: temporary) }
     guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw SpeechFailure.notReady }
-    progress(1)
     try verify(temporary)
+    progress(1)
     if manager.fileExists(atPath: file.path) {
       _ = try manager.replaceItemAt(file, withItemAt: temporary)
     } else {

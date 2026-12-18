@@ -80,11 +80,13 @@ final class MicBuffer: @unchecked Sendable {
 /// Serialize graph work off the UI thread. Keep the graph, never a live tap,
 /// between hotkey presses. Rebuild it on route changes or startup failures.
 actor Microphone {
-  private var previous: AVAudioEngine?
+  private var idle: AVAudioEngine?
+  private var active: AVAudioEngine?
 
   func start() throws -> MicBuffer {
-    let engine = previous ?? AVAudioEngine()
-    previous = nil
+    guard active == nil else { throw SpeechFailure.microphone }
+    let engine = idle ?? AVAudioEngine()
+    idle = nil
     let input = engine.inputNode
     let format = input.outputFormat(forBus: 0)
     let sink = try MicBuffer(source: format)
@@ -94,13 +96,14 @@ actor Microphone {
       input.removeTap(onBus: 0)
       throw error
     }
-    previous = engine
+    active = engine
     return sink
   }
 
   func stop() {
-    guard let engine = previous else { return }
-    if !engine.isRunning { previous = nil }
+    guard let engine = active else { return }
+    active = nil
+    if engine.isRunning { idle = engine }
     engine.stop()
     engine.inputNode.removeTap(onBus: 0)
     engine.reset()

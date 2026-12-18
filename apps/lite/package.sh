@@ -36,7 +36,7 @@ otool -L "$app/Contents/MacOS/NotareLite" | grep -F '@executable_path/../Framewo
 if [[ ${1:-} != release ]]; then
   codesign --force --sign - "$framework"
   codesign --force --sign - --entitlements Entitlements.plist "$app"
-  codesign --verify --strict "$app"
+  codesign --verify --deep --strict "$app"
   "$app/Contents/MacOS/NotareLite" &
   pid=$!
   sleep 4

@@ -88,23 +88,45 @@ enum CleanupAPI {
         "inferenceConfig": ["maxTokens": 2048],
       ]
     } else {
-      body = [
-        "model": config.model, "stream": false,
-        "messages": [
-          ["role": "system", "content": Cleanup.instruction(for: config.context)],
-          ["role": "user", "content": text],
-        ],
-      ]
+      var messages = [["role": "system", "content": Cleanup.instruction(for: config.context)]]
+      if config.provider == .localOllama {
+        // A short demonstration helps small chat models edit instead of
+        // answering a question. No previous dictation is ever included.
+        messages.append(["role": "user", "content": "did you see my message"])
+        messages.append(["role": "assistant", "content": "Did you see my message?"])
+      }
+      messages.append(["role": "user", "content": text])
+      body = ["model": config.model, "stream": false, "messages": messages]
     }
     if config.provider == .localOllama {
       // Small local chat models can otherwise spend the entire paste deadline
       // reasoning or generating a continuation for a one-line dictation.
       body["think"] = false
-      body["options"] = ["temperature": 0, "num_predict": min(2048, max(48, text.utf8.count + 16))]
+      body["options"] = [
+        "temperature": 0, "num_predict": min(2048, max(48, text.utf8.count + 16)),
+        "num_thread": localThreads,
+      ]
     }
     request.httpBody = try JSONSerialization.data(withJSONObject: body)
     return request
   }
+
+  // Empty chat requests load the model without generating or sharing any
+  // transcript. Match the CPU settings so Ollama can reuse the same runner.
+  static func localWarmRequest(_ config: CleanupConfig) throws -> URLRequest {
+    guard config.provider == .localOllama else { throw CleanupError.configuration }
+    var request = URLRequest(url: try endpoint(config))
+    request.httpMethod = "POST"
+    request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+    let body: [String: Any] = [
+      "model": config.model, "messages": [], "stream": false,
+      "options": ["num_thread": localThreads],
+    ]
+    request.httpBody = try JSONSerialization.data(withJSONObject: body)
+    return request
+  }
+
+  private static let localThreads = min(4, max(1, ProcessInfo.processInfo.activeProcessorCount / 2))
 
   // Preflight for a local model: ask the daemon what this model actually is.
   // Anything that resolves to a remote host or cloud model is refused before
@@ -198,6 +220,13 @@ enum CleanupAPI {
       guard isLocalShow(try await send(localShowRequest(model: model))) else {
         throw CleanupError.configuration
       }
+    }
+
+    static func warmLocal(_ config: CleanupConfig) async throws {
+      let request = try localWarmRequest(config)
+      try await validateLocal(config.model)
+      try Task.checkCancellation()
+      _ = try await send(request)
     }
 
     static func generate(_ config: CleanupConfig, text: String) async throws -> String {
