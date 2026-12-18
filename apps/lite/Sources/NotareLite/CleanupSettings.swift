@@ -24,9 +24,31 @@ struct CleanupSettings: View {
       }.onChange(of: draft.provider) { _, selected in
         key = ""
         notice = ""
+        let context = draft.context
         draft =
           selected == model.cleanup.provider
-          ? model.cleanup : CleanupConfig(provider: selected, model: selected.exampleModel)
+          ? model.cleanup
+          : CleanupConfig(
+            provider: selected, model: selected.exampleModel, context: context)
+      }
+      if draft.provider != .off {
+        Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 10) {
+          GridRow {
+            Text("Context")
+            Picker("Context", selection: $draft.context) {
+              ForEach(CleanupContext.allCases) { context in
+                Text(context.label).tag(context)
+              }
+            }.labelsHidden()
+          }
+          if draft.provider == .localOllama {
+            GridRow {
+              Text("Local model")
+              TextField("llama3.2", text: $draft.model).labelsHidden()
+            }
+          }
+        }
+        Text(draft.context.hint).font(.callout).foregroundStyle(.secondary)
       }
       if draft.provider == .apple {
         Text(
@@ -35,6 +57,14 @@ struct CleanupSettings: View {
             : "Requires macOS 26 or later with Apple Intelligence enabled and its model ready. No text goes to the cloud."
         )
         .foregroundStyle(.secondary)
+      } else if draft.provider == .localOllama {
+        Label(
+          "Sends each finished dictation, text only, to an Ollama model on this Mac at 127.0.0.1:11434. Nothing is sent to Ollama Cloud and no key is used.",
+          systemImage: "desktopcomputer")
+        Text(
+          "Requires Ollama running on this Mac with the model pulled (for example, ollama pull llama3.2). Cloud-tagged models are refused. Before each request Lite asks the local daemon to confirm the model; if it reports a remote model or host, or cannot confirm it, nothing is sent and your original text is kept."
+        )
+        .font(.callout).foregroundStyle(.secondary)
       } else if draft.provider.remote {
         Label(
           "Each finished dictation sends its text, not audio, to \(draft.provider.label). Provider fees and data policies apply. No automatic provider switching.",
@@ -95,6 +125,10 @@ struct CleanupSettings: View {
           if model.cleanup.provider == provider { model.setCleanup(CleanupConfig()) }
           notice = "Key removed."
           return
+        }
+        if provider == .localOllama {
+          draft.model = draft.model.trimmingCharacters(in: .whitespacesAndNewlines)
+          _ = try CleanupAPI.endpoint(draft)
         }
         if provider.remote {
           draft.model = draft.model.trimmingCharacters(in: .whitespacesAndNewlines)

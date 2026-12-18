@@ -20,15 +20,26 @@ struct Preferences: View {
           Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 50, height: 50)
           VStack(alignment: .leading, spacing: 3) {
             Text("Notare Lite").font(.title2.bold())
-            Text("NVIDIA Parakeet TDT v3 · On this Mac").font(.callout).foregroundStyle(.secondary)
+            Text("On-device dictation").font(.callout).foregroundStyle(.secondary)
           }
           Spacer()
           Circle().fill(model.phase == .ready ? Color.green : .orange).frame(width: 8, height: 8)
         }
+        Picker(
+          "Speech model", selection: Binding(get: { model.speechModel }, set: model.selectModel)
+        ) {
+          ForEach(SpeechModel.allCases) { engine in Text(engine.name).tag(engine) }
+        }.disabled(model.busy || model.phase == .retry || model.phase == .loading)
+        Text(
+          model.speechModel == .parakeet
+            ? "Fast, local transcription for English and other European languages."
+            : "Multilingual, including Hindi. Detects the language automatically. May be slower than Parakeet."
+        )
+        .font(.callout).foregroundStyle(.secondary)
         Text(model.message).font(.headline).textSelection(.enabled)
         if model.phase == .setup {
           Text(
-            "Download the speech model once (about 510 MB). Your recordings and corrections stay on this Mac. No sign-in or subscription."
+            "Download \(model.speechModel.name) once (about \(model.speechModel.size)). Audio stays on this Mac."
           )
           Button("Download and prepare model") { model.prepare(download: true) }
             .buttonStyle(.borderedProminent).controlSize(.large)
@@ -85,7 +96,10 @@ struct Preferences: View {
         HStack {
           VStack(alignment: .leading, spacing: 4) {
             Text("AI cleanup before paste").font(.headline)
-            Text(model.cleanup.provider.label).foregroundStyle(.secondary)
+            Text(
+              model.cleanup.provider == .off
+                ? "Off" : "\(model.cleanup.provider.label) · \(model.cleanup.context.label)"
+            ).foregroundStyle(.secondary)
           }
           Spacer()
           Button("Configure…") { configuringCleanup = true }.disabled(model.busy)
@@ -126,6 +140,10 @@ struct Preferences: View {
               Text(item.from)
               Image(systemName: "arrow.right")
               Text(item.to).bold()
+              if model.observations(item) > 1 {
+                Text("\(model.observations(item)) dictations").font(.caption).foregroundStyle(
+                  .secondary)
+              }
               Spacer()
               Button("Ignore") { model.dismiss(item) }
               Button("Learn") { model.save(item) }.buttonStyle(.borderedProminent)

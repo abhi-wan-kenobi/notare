@@ -10,3 +10,8 @@ Downloaded separately at the user's request: NVIDIA Parakeet TDT 0.6B v3, conver
 https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3
 https://huggingface.co/FluidInference/parakeet-tdt-0.6b-v3-coreml
 https://creativecommons.org/licenses/by/4.0/
+
+Optional multilingual transcription: whisper.cpp b5907, ggml authors (MIT, whisper.cpp-LICENSE.txt).
+https://github.com/ggml-org/whisper.cpp/releases/tag/b5907
+Whisper Large v3 Turbo weights by OpenAI (MIT, Whisper-LICENSE.txt), quantized to Q8_0 by ggerganov. Downloaded separately only when requested.
+https://huggingface.co/ggerganov/whisper.cpp

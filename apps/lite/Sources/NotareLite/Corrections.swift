@@ -46,8 +46,12 @@ enum Corrections {
   static func suggestions(original: String, edited: String) -> [Correction] {
     guard !original.isEmpty, !edited.isEmpty, original != edited else { return [] }
 
-    let originalTokens = tokenizeWords(original, limit: maxTokensPerSide)
-    let editedTokens = tokenizeWords(edited, limit: maxTokensPerSide)
+    // Skip the identical prefix and suffix before tokenizing. A token cap
+    // would silently drop a late edit in a long dictation; trimming the
+    // unchanged text keeps the compared region (and memory) small instead.
+    let core = differingCore(original, edited)
+    let originalTokens = tokenizeWords(core.original, limit: maxTokensPerSide)
+    let editedTokens = tokenizeWords(core.edited, limit: maxTokensPerSide)
     guard !originalTokens.isEmpty, !editedTokens.isEmpty else { return [] }
 
     // Case-only and punctuation-only edits leave the token stream intact.
@@ -58,6 +62,12 @@ enum Corrections {
 
     func consider(_ fromTokens: [WordToken], _ toTokens: [WordToken]) {
       guard corrections.count < maxSuggestionCount else { return }
+      // A secret can sit next to the edit inside the same whitespace unit
+      // (an address, a URL, an identifier); check the whole unit so the
+      // edit never leaks context the token-level filter cannot see.
+      guard !isSensitiveUnit(fromTokens, in: core.original),
+        !isSensitiveUnit(toTokens, in: core.edited)
+      else { return }
       guard let correction = makeCorrection(fromTokens: fromTokens, toTokens: toTokens) else {
         return
       }
@@ -192,6 +202,7 @@ enum Corrections {
   private static let maxRuleCharacters = 64
   private static let maxDistanceRatio = 0.65
   private static let minimumReplacementCharacters = 3
+  private static let maxUnitCharacters = 256
   private static let maxApplyRules = 512
   private static let maxApplyTokens = 200_000
   private static let maxScannedMatches = 16_384
@@ -279,6 +290,137 @@ enum Corrections {
       index = end
     }
     return tokens
+  }
+
+  /// Returns the parts of the two texts that actually differ, expanded
+  /// outward to whole whitespace-delimited units. The scan is linear and
+  /// allocates only the differing middle, so a late edit in a long
+  /// dictation is still seen even though the tokenizer has a cap.
+  private static func differingCore(
+    _ original: String,
+    _ edited: String
+  ) -> (original: String, edited: String) {
+    var originalStart = original.startIndex
+    var editedStart = edited.startIndex
+    while originalStart < original.endIndex,
+      editedStart < edited.endIndex,
+      original[originalStart] == edited[editedStart]
+    {
+      originalStart = original.index(after: originalStart)
+      editedStart = edited.index(after: editedStart)
+    }
+
+    // Rewind both sides over the same shared prefix. At a word-ending
+    // insertion one cursor is already on whitespace (or end-of-text) while
+    // the other is inside the word. Keeping different anchors shifts the diff.
+    rewindToUnitStart(&originalStart, in: original)
+    rewindToUnitStart(&editedStart, in: edited)
+
+    var originalEnd = original.endIndex
+    var editedEnd = edited.endIndex
+    while originalEnd > originalStart, editedEnd > editedStart {
+      let originalPrevious = original.index(before: originalEnd)
+      let editedPrevious = edited.index(before: editedEnd)
+      guard original[originalPrevious] == edited[editedPrevious] else { break }
+      originalEnd = originalPrevious
+      editedEnd = editedPrevious
+    }
+    advanceToUnitBoundary(&originalEnd, in: original)
+    advanceToUnitBoundary(&editedEnd, in: edited)
+    // Keep one neighbouring unit on each side: unchanged words act as
+    // anchors proving the edit is local rather than a rewrite, and every
+    // step is bounded so a long dictation stays cheap.
+    extendUnitBackward(&originalStart, in: original)
+    extendUnitBackward(&editedStart, in: edited)
+    extendUnitForward(&originalEnd, in: original)
+    extendUnitForward(&editedEnd, in: edited)
+
+    return (
+      String(original[originalStart..<originalEnd]),
+      String(edited[editedStart..<editedEnd])
+    )
+  }
+
+  /// Include the preceding word when the edit sits exactly at its end.
+  private static func rewindToUnitStart(
+    _ position: inout String.Index,
+    in text: String
+  ) {
+    while position > text.startIndex, !text[text.index(before: position)].isWhitespace {
+      position = text.index(before: position)
+    }
+  }
+
+  /// Moves a split point forward to the next unit boundary, so a cut never
+  /// lands inside a word. A matched suffix can end mid-word ("keet" inside
+  /// "Parakeet"), so the whole unit stays on the compared side.
+  private static func advanceToUnitBoundary(
+    _ position: inout String.Index,
+    in text: String
+  ) {
+    while position < text.endIndex, !text[position].isWhitespace {
+      position = text.index(after: position)
+    }
+  }
+
+  private static func extendUnitBackward(
+    _ position: inout String.Index,
+    in text: String
+  ) {
+    var steps = 0
+    while position > text.startIndex, steps < maxUnitCharacters,
+      text[text.index(before: position)].isWhitespace
+    {
+      position = text.index(before: position)
+      steps += 1
+    }
+    while position > text.startIndex, steps < maxUnitCharacters,
+      !text[text.index(before: position)].isWhitespace
+    {
+      position = text.index(before: position)
+      steps += 1
+    }
+  }
+
+  private static func extendUnitForward(
+    _ position: inout String.Index,
+    in text: String
+  ) {
+    var steps = 0
+    while position < text.endIndex, steps < maxUnitCharacters, text[position].isWhitespace {
+      position = text.index(after: position)
+      steps += 1
+    }
+    while position < text.endIndex, steps < maxUnitCharacters, !text[position].isWhitespace {
+      position = text.index(after: position)
+      steps += 1
+    }
+  }
+
+  /// True when the whitespace-delimited unit around these tokens carries a
+  /// secret. Email addresses and URLs split into several tokens, so the
+  /// token-level filter alone would miss them and learn part of the address.
+  private static func isSensitiveUnit(_ tokens: [WordToken], in text: String) -> Bool {
+    guard let first = tokens.first, let last = tokens.last else { return false }
+    var start = first.range.lowerBound
+    var end = last.range.upperBound
+    var steps = 0
+    while start > text.startIndex, steps < maxUnitCharacters,
+      !text[text.index(before: start)].isWhitespace
+    {
+      start = text.index(before: start)
+      steps += 1
+    }
+    steps = 0
+    while end < text.endIndex, steps < maxUnitCharacters, !text[end].isWhitespace {
+      end = text.index(after: end)
+      steps += 1
+    }
+    // Never learn a partial token when an overlong unit exceeds the safety scan.
+    if start > text.startIndex && !text[text.index(before: start)].isWhitespace { return true }
+    if end < text.endIndex && !text[end].isWhitespace { return true }
+    guard start < end else { return false }
+    return isSensitive(String(text[start..<end]))
   }
 
   // MARK: - Distance

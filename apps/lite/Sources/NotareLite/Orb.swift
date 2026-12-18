@@ -25,7 +25,7 @@ final class OrbPanel: NSPanel {
 
   func update(for phase: Dictation.Phase) {
     retirement?.cancel()
-    if phase == .listening {
+    if phase == .listening || phase == .starting {
       let screen =
         NSScreen.screens.first { $0.frame.contains(NSEvent.mouseLocation) } ?? NSScreen.main
       if let visible = screen?.visibleFrame {
@@ -76,7 +76,7 @@ struct OrbFace: View {
               .frame(width: 2, height: max(3, 25 * heights[i]))
           }
         }.accessibilityHidden(true)
-      } else if phase == .finishing {
+      } else if phase == .finishing || phase == .starting {
         ProgressView().controlSize(.small).colorScheme(.dark)
       } else {
         Image(systemName: "waveform").foregroundStyle(accent)

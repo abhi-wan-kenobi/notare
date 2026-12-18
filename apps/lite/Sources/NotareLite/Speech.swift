@@ -6,8 +6,19 @@ import Foundation
 // socket or second service that can lose the last audio when Stop arrives.
 actor Speech {
   private var manager: AsrManager?
+  private var whisper: WhisperEngine?
 
-  func load(download: Bool, progress: @escaping @Sendable (Double) -> Void) async throws {
+  func load(
+    model: SpeechModel = .parakeet, download: Bool, progress: @escaping @Sendable (Double) -> Void
+  ) async throws {
+    // Release the previous runtime before allocating the other model.
+    manager = nil
+    whisper = nil
+    if model == .whisper {
+      let url = try await WhisperEngine.prepare(download: download, progress: progress)
+      whisper = try WhisperEngine(url: url)
+      return
+    }
     let models: AsrModels
     if download {
       models = try await AsrModels.downloadAndLoad(version: .v3, encoderPrecision: .int8) { state in
@@ -24,14 +35,16 @@ actor Speech {
   }
 
   func transcribe(_ samples: [Float]) async throws -> String {
+    if let whisper { return try whisper.transcribe(samples) }
     guard let manager else { throw SpeechFailure.notReady }
     // Short utterances need enough frames for the acoustic front end.
     var audio = samples
     if audio.count < 16000 { audio += repeatElement(0, count: 16000 - audio.count) }
     var state = try TdtDecoderState()
+    try Task.checkCancellation()
     let result = try await manager.transcribe(audio, decoderState: &state)
     return result.text.trimmingCharacters(in: .whitespacesAndNewlines)
   }
 }
 
-enum SpeechFailure: Error { case notReady, microphone, empty }
+enum SpeechFailure: Error { case notReady, microphone }
