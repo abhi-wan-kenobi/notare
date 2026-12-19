@@ -1037,6 +1037,14 @@ msgstr "Couldn't delete {name}"
 msgid "Couldn't delete snippet"
 msgstr "Couldn't delete snippet"
 
+#: src/dictation/host.tsx
+msgid "Couldn't deliver the dictation or save it in History."
+msgstr "Couldn't deliver the dictation or save it in History."
+
+#: src/dictation/host.tsx
+msgid "Couldn't deliver the dictation. Its text is saved in History — open Settings → Dictation to copy it."
+msgstr "Couldn't deliver the dictation. Its text is saved in History — open Settings → Dictation to copy it."
+
 #: src/settings/ai/llm/select.tsx
 msgid "Couldn't download {name}"
 msgstr "Couldn't download {name}"
@@ -1056,6 +1064,10 @@ msgstr "Couldn't learn a voice from that file."
 #: src/snippets/index.tsx
 msgid "Couldn't load history"
 msgstr "Couldn't load history"
+
+#: src/onboarding/transcription.tsx
+msgid "Couldn’t load local speech models."
+msgstr "Couldn’t load local speech models."
 
 #. placeholder {0}: error.message
 #: src/settings/mcp/index.tsx
@@ -1106,6 +1118,10 @@ msgstr "Couldn't save MCP settings: {0}"
 msgid "Couldn't save snippet"
 msgstr "Couldn't save snippet"
 
+#: src/dictation/host.tsx
+msgid "Couldn't save the dictation in History."
+msgstr "Couldn't save the dictation in History."
+
 #. placeholder {0}: saveSecret.error.message
 #: src/settings/webhook/index.tsx
 msgid "Couldn't save the signing secret: {0}"
@@ -1123,6 +1139,10 @@ msgstr "Couldn't save your choice. Please try again."
 #: src/session/components/note-input/raw.tsx
 msgid "Couldn't save your notes. Your latest changes are not saved yet."
 msgstr "Couldn't save your notes. Your latest changes are not saved yet."
+
+#: src/onboarding/transcription.tsx
+msgid "Couldn’t save your speech model. Choose one and try again."
+msgstr "Couldn’t save your speech model. Choose one and try again."
 
 #. placeholder {0}: test.error.message
 #: src/settings/webhook/index.tsx
@@ -1371,6 +1391,10 @@ msgstr "Dictation may be incomplete. Check the text before continuing."
 msgid "Dictation needs a downloaded local model — choose one in Settings."
 msgstr "Dictation needs a downloaded local model — choose one in Settings."
 
+#: src/dictation/host.tsx
+msgid "Dictation needs a live transcription model. Choose Parakeet Streaming or a live Whisper model in Settings → Dictation."
+msgstr "Dictation needs a live transcription model. Choose Parakeet Streaming or a live Whisper model in Settings → Dictation."
+
 #: src/onboarding/index.tsx
 #: src/onboarding/mode.tsx
 msgid "Dictation only"
@@ -1379,6 +1403,10 @@ msgstr "Dictation only"
 #: src/settings/dictation/index.tsx
 msgid "Dictation shortcut"
 msgstr "Dictation shortcut"
+
+#: src/dictation/host.tsx
+msgid "Dictation shortcut unavailable. Choose a different shortcut in Settings → Dictation, or click the orb."
+msgstr "Dictation shortcut unavailable. Choose a different shortcut in Settings → Dictation, or click the orb."
 
 #: src/settings/personalization/dictionary-settings.tsx
 msgid "Dictionary"
@@ -2725,6 +2753,10 @@ msgstr "No items today"
 #: src/settings/general/storage/legacy-cleanup.tsx
 msgid "No legacy JSON or Markdown files remain"
 msgstr "No legacy JSON or Markdown files remain"
+
+#: src/onboarding/transcription.tsx
+msgid "No live speech models are available for dictation."
+msgstr "No live speech models are available for dictation."
 
 #: src/settings/dictation/index.tsx
 msgid "No local transcription model yet. Pick and download one to start dictating."
@@ -4380,6 +4412,10 @@ msgstr "That key cannot be part of a global shortcut."
 msgid "The app will restart after onboarding to apply your storage changes"
 msgstr "The app will restart after onboarding to apply your storage changes"
 
+#: src/dictation/host.tsx
+msgid "The local transcription engine didn't respond. Try again or reopen Notare."
+msgstr "The local transcription engine didn't respond. Try again or reopen Notare."
+
 #: src/settings/general/spoken-languages.tsx
 msgid "The main language is always included for transcription"
 msgstr "The main language is always included for transcription"
@@ -4456,6 +4492,10 @@ msgstr "This meeting"
 #: src/session/components/action-items/index.tsx
 msgid "This model can't produce structured output. Pick a different model."
 msgstr "This model can't produce structured output. Pick a different model."
+
+#: src/settings/dictation/index.tsx
+msgid "This model only transcribes files. Choose Parakeet Streaming or a live Whisper model for dictation."
+msgstr "This model only transcribes files. Choose Parakeet Streaming or a live Whisper model for dictation."
 
 #. placeholder {0}: status.fileCount
 #. placeholder {1}: formatBytes(status.totalBytes)
@@ -4590,6 +4630,7 @@ msgstr "Travel & Places"
 msgid "Trial activated - 14 days of Pro"
 msgstr "Trial activated - 14 days of Pro"
 
+#: src/onboarding/transcription.tsx
 #: src/settings/sync/index.tsx
 msgid "Try again"
 msgstr "Try again"
