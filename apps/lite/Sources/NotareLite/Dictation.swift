@@ -277,6 +277,9 @@ final class Dictation: ObservableObject {
     let original = captured.transcript
     let incomplete = captured.needsRetry
     if incomplete { missed = captured }
+    // Both describe this recording only. The next one starts clean.
+    let interrupted = self.interrupted
+    self.interrupted = false
     let delivered = retrying
     retrying = nil
     if delivered == original {
