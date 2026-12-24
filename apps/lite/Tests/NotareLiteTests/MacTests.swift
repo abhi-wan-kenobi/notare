@@ -139,6 +139,59 @@ final class MacTests: XCTestCase {
       name: "history", folder: folder)
   }
 
+  @MainActor func testUnrecognizedSpeechIsDeliveredWithoutBlockingTheNextDictation() async throws {
+    _ = NSApplication.shared
+    let name = UUID().uuidString
+    let defaults = UserDefaults(suiteName: name)!
+    defer { defaults.removePersistentDomain(forName: name) }
+    let directory = FileManager.default.temporaryDirectory.appendingPathComponent(name)
+    defer { try? FileManager.default.removeItem(at: directory) }
+    let model = Dictation(defaults: defaults, historyDirectory: directory)
+    model.paste = false
+    var openedSettings = false
+    model.showSettings = { openedSettings = true }
+    func dictation(_ parts: [String]) throws -> TranscriptBuffer {
+      var queue = TranscriptBuffer()
+      for part in parts {
+        queue.append([Float](repeating: 0.12, count: Phrases.rate * 4))
+        queue.append([Float](repeating: 0, count: Phrases.rate / 2))
+        let request = try XCTUnwrap(queue.next(stopping: false, previews: false))
+        queue.resolve(request, text: part)
+      }
+      return queue
+    }
+    func settle() async throws {
+      for _ in 0..<200 where model.phase != .ready {
+        try await Task.sleep(nanoseconds: 10_000_000)
+      }
+      XCTAssertEqual(model.phase, .ready)
+    }
+
+    model.finish(try dictation(["first", "", "third"]))
+    try await settle()
+    XCTAssertEqual(model.lastText, "first third")
+    XCTAssertEqual(NSPasteboard.general.string(forType: .string), "first third")
+    XCTAssertNotNil(model.missed)
+
+    // No model is loaded, so this retry cannot recover anything.
+    model.retryMissed()
+    try await settle()
+    XCTAssertEqual(model.lastText, "first third")
+    XCTAssertEqual(model.history.records.count, 1)
+    XCTAssertNotNil(model.missed)
+
+    // A clean dictation neither depends on nor drops the earlier audio.
+    model.finish(try dictation(["next"]))
+    XCTAssertNotNil(model.missed)
+    for _ in 0..<200 where model.lastText != "next" {
+      try await Task.sleep(nanoseconds: 10_000_000)
+    }
+    XCTAssertEqual(model.lastText, "next")
+    model.discardMissed()
+    XCTAssertNil(model.missed)
+    XCTAssertFalse(openedSettings)
+  }
+
   @MainActor private func capture<V: View>(_ content: V, size: CGSize, name: String, folder: String)
     async throws
   {

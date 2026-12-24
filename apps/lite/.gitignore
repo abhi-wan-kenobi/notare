@@ -2,3 +2,4 @@
 .swiftpm/
 *.dmg
 *.dmg.sha256
+appcast.xml

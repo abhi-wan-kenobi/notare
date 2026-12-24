@@ -35,7 +35,7 @@ final class TranscriptBufferTests: XCTestCase {
 
   func testMissingMiddleDoesNotEndRecordingOrLoseTheTail() throws {
     var queue = TranscriptBuffer()
-    for part in ["first", "", "third"] {
+    for part in ["first", nil, "third"] {
       for _ in 0..<4 { queue.append(speech) }
       queue.append(silence)
       let segment = try XCTUnwrap(queue.next(stopping: false, previews: false))
@@ -56,6 +56,22 @@ final class TranscriptBufferTests: XCTestCase {
     XCTAssertNil(queue.next(stopping: true, previews: false))
     XCTAssertEqual(queue.transcript, "first second third last")
     XCTAssertEqual(queue.bufferedSamples, 0)
+    XCTAssertFalse(queue.needsRetry)
+  }
+
+  func testStopDoesNotDecodeWordlessAudioAgainUntilAskedTo() throws {
+    var queue = TranscriptBuffer()
+    queue.append(speech)
+    let noise = try XCTUnwrap(queue.next(stopping: true, previews: false))
+    queue.resolve(noise, text: "")
+    XCTAssertNil(queue.next(stopping: true, previews: false))
+    XCTAssertTrue(queue.needsRetry)
+    XCTAssertEqual(queue.pendingSamples, 0)
+    queue.retry()
+    let again = try XCTUnwrap(queue.next(stopping: true, previews: false))
+    XCTAssertEqual(again.samples, noise.samples)
+    queue.resolve(again, text: "quiet words")
+    XCTAssertEqual(queue.transcript, "quiet words")
     XCTAssertFalse(queue.needsRetry)
   }
 

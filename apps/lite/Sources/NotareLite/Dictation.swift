@@ -4,13 +4,18 @@ import Combine
 
 @MainActor
 final class Dictation: ObservableObject {
-  enum Phase: Equatable { case setup, loading, ready, starting, listening, finishing, retry }
+  enum Phase: Equatable { case setup, loading, ready, starting, listening, finishing }
   @Published private(set) var speechModel: SpeechModel
   @Published private(set) var phase: Phase = .setup
   @Published private(set) var message = "Download Parakeet to start"
   @Published private(set) var preview = ""
   @Published private(set) var level: Float = 0
   @Published private(set) var lastText = ""
+  /// The latest dictation with unrecognized speech. Retrying it is optional and
+  /// never blocks the next recording. Held in memory only.
+  @Published private(set) var missed: TranscriptBuffer?
+  /// Words already delivered from the dictation being retried.
+  private var retrying: String?
   @Published private(set) var cleanup: CleanupConfig
   private var captureCleanup = CleanupConfig()
   private var captureContext = CleanupContext.general
@@ -86,7 +91,7 @@ final class Dictation: ObservableObject {
   var installed: Bool { speechModel.installed }
 
   func selectModel(_ model: SpeechModel) {
-    guard !busy, phase != .loading, phase != .retry, model != speechModel else { return }
+    guard !busy, phase != .loading, model != speechModel else { return }
     speechModel = model
     defaults.set(model.rawValue, forKey: "speechModel")
     phase = .setup
@@ -190,16 +195,22 @@ final class Dictation: ObservableObject {
           }
         }
       }
-    case .retry:
-      // Focus may have changed during recovery. Never auto-paste a retry.
-      interrupted = true
-      phase = .finishing
-      message = "Retrying…"
-      transcript.retry()
-      pump()
     case .setup, .loading: showSettings?()
     case .finishing: break
     }
+  }
+
+  func retryMissed() {
+    guard phase == .ready, let buffer = missed else { return }
+    missed = nil
+    transcript = buffer
+    transcript.retry()
+    retrying = buffer.transcript
+    // Focus may have changed since the recording. Never auto-paste a retry.
+    interrupted = true
+    phase = .finishing
+    message = "Retrying…"
+    pump()
   }
 
   private func tick() {
@@ -209,7 +220,8 @@ final class Dictation: ObservableObject {
     transcript.append(chunk.audio)
     level = chunk.level
     if chunk.failed || lastInput.duration(to: .now) > .seconds(4)
-      || transcript.bufferedSamples > 120 * Phrases.rate
+      || transcript.pendingSamples > 120 * Phrases.rate
+      || transcript.retainedSamples > 1800 * Phrases.rate
     {
       interrupted = true
       stop()
@@ -245,7 +257,7 @@ final class Dictation: ObservableObject {
         stopping: stopping, previews: showWords,
         previewInterval: speechModel == .whisper ? 32000 : 12800)
     else {
-      if stopping { finish() }
+      if stopping { finish(transcript) }
       return
     }
     Task {
@@ -259,21 +271,25 @@ final class Dictation: ObservableObject {
     }
   }
 
-  private func finish() {
+  func finish(_ captured: TranscriptBuffer) {
     preview = ""
-    let original = transcript.transcript
-    if transcript.needsRetry {
-      delivery.cancel()
-      if !original.isEmpty { lastText = Corrections.apply(rules, to: original) }
-      message = "Some speech could not be decoded. Retry the missing parts or discard the audio."
-      phase = .retry
-      showSettings?()
+    transcript = TranscriptBuffer()
+    let original = captured.transcript
+    let incomplete = captured.needsRetry
+    if incomplete { missed = captured }
+    let delivered = retrying
+    retrying = nil
+    if delivered == original {
+      message = "Still couldn’t recognize the missing speech"
+      phase = .ready
       return
     }
-    transcript = TranscriptBuffer()
     guard !original.isEmpty else {
       delivery.cancel()
-      message = interrupted ? "Microphone interrupted" : "No speech detected"
+      message =
+        interrupted
+        ? "Microphone interrupted"
+        : incomplete ? "Couldn’t recognize speech · retry from the menu bar" : "No speech detected"
       phase = .ready
       if interrupted { showSettings?() }
       return
@@ -281,7 +297,7 @@ final class Dictation: ObservableObject {
     lastRecording = UUID()
     let corrected = Corrections.apply(rules, to: original)
     // A settings change during capture never opts an existing recording into
-    // remote processing. Interrupted/partial speech is always kept local.
+    // remote processing. Interrupted or retried speech is always kept local.
     var config = !interrupted && cleanup == captureCleanup ? cleanup : CleanupConfig()
     if config.provider != .off { config.context = captureContext }
     if config.provider != .off { message = "Cleaning up…" }
@@ -311,19 +327,13 @@ final class Dictation: ObservableObject {
           message = result.message
         }
       }
+      if incomplete { message += " · some speech wasn’t recognized" }
       history.record(original: original, text: cleaned.text)
       phase = .ready
     }
   }
 
-  func discard() {
-    guard phase == .retry else { return }
-    transcript = TranscriptBuffer()
-    preview = ""
-    delivery.cancel()
-    message = "Discarded"
-    phase = .ready
-  }
+  func discardMissed() { missed = nil }
 
   func clearLast() {
     guard !busy else { return }

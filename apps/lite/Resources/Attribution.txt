@@ -6,6 +6,9 @@ https://github.com/OpenWhispr/openwhispr/tree/v1.12.7
 Speech inference: FluidAudio 0.18.5, FluidInference (Apache License 2.0). See FluidAudio-LICENSE.txt.
 https://github.com/FluidInference/FluidAudio/tree/v0.18.5
 
+App updates: Sparkle 2.11.1, Sparkle Project (MIT and bundled licenses, Sparkle-LICENSE.txt).
+https://github.com/sparkle-project/Sparkle/tree/2.11.1
+
 Downloaded separately at the user's request: NVIDIA Parakeet TDT 0.6B v3, converted to Core ML by FluidInference. Licensed under Creative Commons Attribution 4.0. Notare Lite is not affiliated with or endorsed by NVIDIA, FluidInference or OpenWhispr.
 https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3
 https://huggingface.co/FluidInference/parakeet-tdt-0.6b-v3-coreml
