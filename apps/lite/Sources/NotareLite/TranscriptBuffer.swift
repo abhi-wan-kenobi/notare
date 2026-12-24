@@ -14,17 +14,20 @@ struct TranscriptBuffer {
   }
   private enum Part {
     case text(String)
-    case missing([Float])
+    /// `failed` is a decoder error. Otherwise the decoder ran and heard no words.
+    case missing([Float], failed: Bool)
   }
   private var parts: [Part] = []
   private var phrases = Phrases()
   private var preview: (count: Int, text: String)?
   private var retryIndex = 0
-  private var retainedSamples = 0
+  private var retriesSilent = false
+  private(set) var retainedSamples = 0
   private(set) var decoding = false
   private(set) var caption = ""
   var needsRetry: Bool { retainedSamples > 0 }
-  var bufferedSamples: Int { phrases.samples.count + retainedSamples }
+  var pendingSamples: Int { phrases.samples.count }
+  var bufferedSamples: Int { pendingSamples + retainedSamples }
   var transcript: String {
     parts.compactMap { part in
       if case .text(let text) = part { return text }
@@ -33,7 +36,11 @@ struct TranscriptBuffer {
   }
 
   mutating func append(_ audio: [Float]) { phrases.append(audio) }
-  mutating func retry() { retryIndex = 0 }
+  /// Decode every hole again, including those the decoder found no words in.
+  mutating func retry() {
+    retryIndex = 0
+    retriesSilent = true
+  }
 
   mutating func next(stopping: Bool, previews: Bool, previewInterval: Int = 12800) -> Request? {
     guard !decoding else { return nil }
@@ -56,12 +63,13 @@ struct TranscriptBuffer {
     }
     if stopping {
       // Retry holes after draining the tail, in order. Never stop recording
-      // because one phrase failed, and never retry a successful phrase.
+      // because one phrase failed, and never retry a successful phrase. Decoding
+      // the same audio twice finds the same words, so Stop only repeats errors.
       if needsRetry {
         while retryIndex < parts.count {
           let index = retryIndex
           retryIndex += 1
-          if case .missing(let audio) = parts[index] {
+          if case .missing(let audio, let failed) = parts[index], failed || retriesSilent {
             decoding = true
             return Request(kind: .retry(index), samples: audio)
           }
@@ -83,7 +91,7 @@ struct TranscriptBuffer {
     case .final:
       if words.isEmpty {
         retainedSamples += request.samples.count
-        parts.append(.missing(request.samples))
+        parts.append(.missing(request.samples, failed: text == nil))
       } else {
         parts.append(.text(words))
       }

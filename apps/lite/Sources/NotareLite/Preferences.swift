@@ -6,6 +6,7 @@ import SwiftUI
 
 struct Preferences: View {
   @ObservedObject var model: Dictation
+  var updates: Updates?
   @State private var edited = ""
   @State private var original = ""
   @State private var from = ""
@@ -29,7 +30,7 @@ struct Preferences: View {
           "Speech model", selection: Binding(get: { model.speechModel }, set: model.selectModel)
         ) {
           ForEach(SpeechModel.allCases) { engine in Text(engine.name).tag(engine) }
-        }.disabled(model.busy || model.phase == .retry || model.phase == .loading)
+        }.disabled(model.busy || model.phase == .loading)
         Text(
           model.speechModel == .parakeet
             ? "Fast, local transcription for English and other European languages."
@@ -45,16 +46,22 @@ struct Preferences: View {
             .buttonStyle(.borderedProminent).controlSize(.large)
         } else if model.phase == .loading {
           ProgressView().progressViewStyle(.linear)
-        } else if model.phase == .retry {
-          HStack {
-            Button("Retry transcription", action: model.toggle).buttonStyle(.borderedProminent)
-            Button("Discard audio", role: .destructive, action: model.discard)
-          }
         } else {
           Text(
             "Place the cursor in another app. Press the shortcut to start, then press again to finish. You can also use the waveform in the menu bar."
           )
           .foregroundStyle(.secondary)
+        }
+        if model.missed != nil {
+          Text(
+            "Some speech in a recent dictation wasn’t recognized. You can keep dictating. Its audio stays in memory until you retry, discard or quit, or until another dictation has missing speech."
+          )
+          .font(.callout).foregroundStyle(.secondary)
+          HStack {
+            Button("Retry missing speech", action: model.retryMissed)
+              .disabled(model.phase != .ready)
+            Button("Discard audio", role: .destructive, action: model.discardMissed)
+          }
         }
         Divider()
         VStack(alignment: .leading, spacing: 13) {
@@ -171,6 +178,10 @@ struct Preferences: View {
               Button("Remove", role: .destructive) { model.remove(rule) }
             }
           }
+        }
+        if let updates {
+          Divider()
+          UpdateRow(updates: updates)
         }
         Divider()
         HStack {

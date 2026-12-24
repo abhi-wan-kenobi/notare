@@ -33,8 +33,20 @@ test "$(lipo -archs "$framework/whisper")" = arm64
 install_name_tool -change '@rpath/whisper.framework/Versions/Current/whisper' \
   '@executable_path/../Frameworks/whisper.framework/Versions/Current/whisper' "$app/Contents/MacOS/NotareLite"
 otool -L "$app/Contents/MacOS/NotareLite" | grep -F '@executable_path/../Frameworks/whisper.framework/' >/dev/null
+sparkle="$app/Contents/Frameworks/Sparkle.framework"
+ditto --arch arm64 .build/release/Sparkle.framework "$sparkle"
+test "$(lipo -archs "$sparkle/Sparkle")" = arm64
+otool -l "$app/Contents/MacOS/NotareLite" | grep -F 'path @executable_path/../Frameworks ' >/dev/null
+# Lite is not sandboxed, so Sparkle never uses its XPC services.
+rm -rf "$sparkle/XPCServices" "$sparkle/Versions/B/XPCServices"
+sign_sparkle() {
+  codesign "$@" "$sparkle/Versions/B/Autoupdate"
+  codesign "$@" "$sparkle/Versions/B/Updater.app"
+  codesign "$@" "$sparkle"
+}
 if [[ ${1:-} != release ]]; then
   codesign --force --sign - "$framework"
+  sign_sparkle --force --sign -
   codesign --force --sign - --entitlements Entitlements.plist "$app"
   codesign --verify --deep --strict "$app"
   "$app/Contents/MacOS/NotareLite" &
@@ -83,6 +95,7 @@ notarize() {
   echo "Apple accepted $(basename "$1")"
 }
 codesign --force --timestamp --options runtime --sign "$identity" "$framework"
+sign_sparkle --force --timestamp --options runtime --sign "$identity"
 codesign --force --timestamp --options runtime --sign "$identity" --entitlements Entitlements.plist "$app"
 codesign --verify --deep --strict "$app"
 ditto -c -k --keepParent "$app" "$out/Lite.zip"
@@ -97,3 +110,23 @@ notarize "$dmg"
 xcrun stapler staple "$dmg"
 xcrun stapler validate "$dmg"
 shasum -a 256 "$dmg" >"$dmg.sha256"
+# Installed copies compare CFBundleVersion, then accept only an app with the
+# same Developer ID signature.
+release="https://github.com/$GITHUB_REPOSITORY/releases"
+cat >appcast.xml <<XML
+<?xml version="1.0" encoding="utf-8"?>
+<rss version="2.0" xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle">
+<channel>
+<title>Notare Lite</title>
+<item>
+<title>$version</title>
+<pubDate>$(LC_ALL=C date -u '+%a, %d %b %Y %H:%M:%S +0000')</pubDate>
+<sparkle:version>$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' Info.plist)</sparkle:version>
+<sparkle:shortVersionString>$version</sparkle:shortVersionString>
+<sparkle:minimumSystemVersion>$(/usr/libexec/PlistBuddy -c 'Print :LSMinimumSystemVersion' Info.plist)</sparkle:minimumSystemVersion>
+<sparkle:fullReleaseNotesLink>$release/tag/lite-v$version</sparkle:fullReleaseNotesLink>
+<enclosure url="$release/download/lite-v$version/$dmg" length="$(stat -f %z "$dmg")" type="application/octet-stream"/>
+</item>
+</channel>
+</rss>
+XML

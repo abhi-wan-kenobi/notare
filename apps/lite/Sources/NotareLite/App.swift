@@ -63,6 +63,7 @@ final class LiteApp: NSObject, NSApplicationDelegate {
   private let model = Dictation()
   private lazy var hotKey = HotKey { [weak self] in self?.model.toggle() }
   private lazy var orb = OrbPanel(model: model)
+  private lazy var updates = Updates()
   private var settings: NSWindow?
   private var historyWindow: NSWindow?
   private var statusItem: NSStatusItem!
@@ -82,6 +83,9 @@ final class LiteApp: NSObject, NSApplicationDelegate {
     let toggle = menu.addItem(
       withTitle: "Start dictation", action: #selector(toggleCapture), keyEquivalent: "")
     toggle.target = self
+    let retry = menu.addItem(
+      withTitle: "Retry missing speech", action: #selector(retryMissed), keyEquivalent: "")
+    retry.target = self
     let copy = menu.addItem(
       withTitle: "Copy last dictation", action: #selector(copyLast), keyEquivalent: "")
     copy.target = self
@@ -92,6 +96,9 @@ final class LiteApp: NSObject, NSApplicationDelegate {
     let preferences = menu.addItem(
       withTitle: "Notare Lite Settings…", action: #selector(openSettings), keyEquivalent: ",")
     preferences.target = self
+    let update = menu.addItem(
+      withTitle: "Check for Updates…", action: #selector(checkForUpdates), keyEquivalent: "")
+    update.target = self
     menu.addItem(
       withTitle: "Quit Notare Lite", action: #selector(NSApplication.terminate(_:)),
       keyEquivalent: "q")
@@ -112,12 +119,18 @@ final class LiteApp: NSObject, NSApplicationDelegate {
       toggle.title =
         phase == .listening
         ? "Stop dictation"
-        : phase == .starting
-          ? "Cancel start" : phase == .retry ? "Retry transcription" : "Start dictation"
+        : phase == .starting ? "Cancel start" : "Start dictation"
       toggle.isEnabled = phase != .loading && phase != .finishing
       statusItem.button?.image = NSImage(
         systemSymbolName: phase == .listening ? "stop.circle.fill" : "waveform",
         accessibilityDescription: "Notare Lite")
+    }.store(in: &subscriptions)
+    model.$missed.combineLatest(model.$phase).sink { missed, phase in
+      retry.isHidden = missed == nil
+      retry.isEnabled = phase == .ready
+    }.store(in: &subscriptions)
+    updates.$available.sink { version in
+      update.title = version.map { "Update to \($0)…" } ?? "Check for Updates…"
     }.store(in: &subscriptions)
     model.$lastText.sink { copy.isEnabled = !$0.isEmpty }.store(in: &subscriptions)
     model.$proposals.sink { values in
@@ -147,6 +160,8 @@ final class LiteApp: NSObject, NSApplicationDelegate {
   }
 
   @objc private func toggleCapture() { model.toggle() }
+  @objc private func retryMissed() { model.retryMissed() }
+  @objc private func checkForUpdates() { updates.check() }
   @objc private func copyLast() { model.copy(model.lastText) }
   @objc private func openHistory() {
     if historyWindow == nil {
@@ -164,7 +179,8 @@ final class LiteApp: NSObject, NSApplicationDelegate {
   @objc private func openSettings() {
     if settings == nil {
       let window = NSWindow(
-        contentViewController: NSHostingController(rootView: Preferences(model: model)))
+        contentViewController: NSHostingController(
+          rootView: Preferences(model: model, updates: updates)))
       window.title = "Notare Lite"
       window.setContentSize(NSSize(width: 520, height: 650))
       window.isReleasedWhenClosed = false

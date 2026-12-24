@@ -54,7 +54,9 @@ jobs:
         if: github.event_name == 'push'
         with:
           name: lite-dmg
-          path: apps/lite/Notare-Lite_*.dmg*
+          path: |
+            apps/lite/Notare-Lite_*.dmg*
+            apps/lite/appcast.xml
           if-no-files-found: error
 
   publish-lite:
@@ -72,7 +74,22 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           sha256sum --check ./*.sha256
+          build() { sed -n 's:.*<sparkle\:version>\([0-9]*\)</.*:\1:p' "$1"; }
+          # One fixed release holds the update feed. Installed copies ignore a
+          # version whose CFBundleVersion did not increase.
+          feed=create
+          if gh release view lite-updates --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            feed=upload
+            gh release download lite-updates --repo "$GITHUB_REPOSITORY" --pattern appcast.xml --output previous.xml
+            test "$(build appcast.xml)" -gt "$(build previous.xml)"
+          fi
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --latest=false \
             --title "Notare Lite ${GITHUB_REF_NAME#lite-v} · Apple Silicon" \
-            --notes 'Standalone dictation for Apple Silicon on macOS 14+. Parakeet stays the default. Choose Whisper Large v3 Turbo for multilingual speech (optional 874 MB model). Start opens the microphone in parallel with focus detection. Stop reuses complete previews and retries missing speech in order. Correction suggestions now prioritize repeated edits; you still approve each rule. AI cleanup stays off by default. Choose Apple Intelligence or a local Ollama chat model, or opt into a cloud provider with your key. Choose Code, Email, Message, General or Automatic for app-aware formatting. Replace the old app in Applications to upgrade. Full Notare is a separate download.' \
+            --notes 'Standalone dictation for Apple Silicon on macOS 14+. Parakeet stays the default. Choose Whisper Large v3 Turbo for multilingual speech (optional 874 MB model). Start opens the microphone in parallel with focus detection. Stop reuses complete previews and retries missing speech in order. Correction suggestions now prioritize repeated edits; you still approve each rule. AI cleanup stays off by default. Choose Apple Intelligence or a local Ollama chat model, or opt into a cloud provider with your key. Choose Code, Email, Message, General or Automatic for app-aware formatting. Speech that cannot be recognized no longer holds back the rest of a dictation or blocks the next one. Check for Updates is in the menu bar. From 0.3.0 or older, replace the app in Applications once more to get it. Full Notare is a separate download.' \
             ./*.dmg ./*.sha256
+          if [[ $feed == upload ]]; then
+            gh release upload lite-updates appcast.xml --repo "$GITHUB_REPOSITORY" --clobber
+          else
+            gh release create lite-updates appcast.xml --repo "$GITHUB_REPOSITORY" --prerelease --latest=false \
+              --title 'Notare Lite update feed' --notes 'Read by Notare Lite to find updates. Not a download.'
+          fi
