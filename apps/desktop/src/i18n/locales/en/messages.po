@@ -1077,6 +1077,10 @@ msgstr "Couldn't learn a voice from that file."
 msgid "Couldn't load history"
 msgstr "Couldn't load history"
 
+#: src/onboarding/transcription.tsx
+msgid "Couldn’t load local speech models."
+msgstr "Couldn’t load local speech models."
+
 #. placeholder {0}: error.message
 #: src/settings/mcp/index.tsx
 msgid "Couldn't load MCP settings: {0}"
@@ -1147,6 +1151,10 @@ msgstr "Couldn't save your choice. Please try again."
 #: src/session/components/note-input/raw.tsx
 msgid "Couldn't save your notes. Your latest changes are not saved yet."
 msgstr "Couldn't save your notes. Your latest changes are not saved yet."
+
+#: src/onboarding/transcription.tsx
+msgid "Couldn’t save your speech model. Choose one and try again."
+msgstr "Couldn’t save your speech model. Choose one and try again."
 
 #. placeholder {0}: test.error.message
 #: src/settings/webhook/index.tsx
@@ -1400,8 +1408,8 @@ msgid "Dictation needs a downloaded local model — choose one in Settings."
 msgstr "Dictation needs a downloaded local model — choose one in Settings."
 
 #: src/dictation/host.tsx
-msgid "Dictation needs a live transcription model — Voxtral is for the final pass only."
-msgstr "Dictation needs a live transcription model — Voxtral is for the final pass only."
+msgid "Dictation needs a live transcription model. Choose Parakeet Streaming or a live Whisper model in Settings → Dictation."
+msgstr "Dictation needs a live transcription model. Choose Parakeet Streaming or a live Whisper model in Settings → Dictation."
 
 #: src/onboarding/index.tsx
 #: src/onboarding/mode.tsx
@@ -2765,6 +2773,10 @@ msgstr "No items today"
 #: src/settings/general/storage/legacy-cleanup.tsx
 msgid "No legacy JSON or Markdown files remain"
 msgstr "No legacy JSON or Markdown files remain"
+
+#: src/onboarding/transcription.tsx
+msgid "No live speech models are available for dictation."
+msgstr "No live speech models are available for dictation."
 
 #: src/settings/dictation/index.tsx
 msgid "No local transcription model yet. Pick and download one to start dictating."
@@ -4513,6 +4525,10 @@ msgstr "This meeting"
 msgid "This model can't produce structured output. Pick a different model."
 msgstr "This model can't produce structured output. Pick a different model."
 
+#: src/settings/dictation/index.tsx
+msgid "This model only transcribes files. Choose Parakeet Streaming or a live Whisper model for dictation."
+msgstr "This model only transcribes files. Choose Parakeet Streaming or a live Whisper model for dictation."
+
 #. placeholder {0}: status.fileCount
 #. placeholder {1}: formatBytes(status.totalBytes)
 #: src/settings/general/storage/legacy-cleanup.tsx
@@ -4654,6 +4670,7 @@ msgstr "Travel & Places"
 msgid "Trial activated - 14 days of Pro"
 msgstr "Trial activated - 14 days of Pro"
 
+#: src/onboarding/transcription.tsx
 #: src/settings/sync/index.tsx
 msgid "Try again"
 msgstr "Try again"

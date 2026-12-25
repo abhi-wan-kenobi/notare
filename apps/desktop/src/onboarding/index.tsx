@@ -279,7 +279,10 @@ function OnboardingScreenContent({
             onBack={goBack}
             onNext={goNext}
           >
-            <TranscriptionSection onContinue={goNext} />
+            <TranscriptionSection
+              liveOnly={dictationOnly}
+              onContinue={goNext}
+            />
           </OnboardingSection>
 
           <OnboardingSection

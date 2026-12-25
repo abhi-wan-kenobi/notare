@@ -30,18 +30,13 @@ import { deterministicGenerationSettings } from "~/ai/model-settings";
 import { useSetSettingValues, useStoredSettingValue } from "~/settings/queries";
 import { useConfigValues } from "~/shared/config";
 import { listenerStore } from "~/store/zustand/listener/instance";
-import { isVoxtralLocalSttModel } from "~/stt/capabilities";
+import { getOnDeviceTranscriptionMode } from "~/stt/capabilities";
 import { useSTTConnection } from "~/stt/useSTTConnection";
 
 // Emitted by the tray plugin (`plugins/tray/src/menu_items/tray_start.rs`).
 const TRAY_DICTATION_TOGGLE_EVENT = "tray-dictation-toggle";
 
-/**
- * Keyed-hotkey registration ids for the shortcut plugin. Two global hotkeys run
- * concurrently off the same `globalHotkeyTriggered` event, distinguished by the
- * `id` the plugin echoes back: the dictation toggle and the paste-last-dictation
- * shortcut.
- */
+// Only reveal failures, never steal focus from a successful paste.
 function revealHiddenWindow() {
   if (document.visibilityState === "hidden") {
     void windowsCommands.windowShow({ type: "main" }).catch(() => {
@@ -77,6 +72,8 @@ interface StartAttempt {
   stopRequested: boolean;
   /** The deferred stop already ran; don't pause media for this attempt. */
   stopped: boolean;
+  /** A delayed finalization event may belong to the previous session. */
+  checkActive?: boolean;
 }
 
 /**
@@ -240,24 +237,6 @@ export function DictationOrbHost() {
   //   `startDictation` is stopped the moment it resolves or reaches
   //   `listening`, whichever comes first.
   const pttHeldRef = useRef(false);
-
-  // Any lifecycle flip (feature off/on, activation-mode/provider/model change)
-  // invalidates in-flight hold bookkeeping - stale latches strand the next PTT
-  // press, and a lookup from the previous configuration must not arm a later
-  // recording.
-  useEffect(
-    () => () => {
-      pttHeldRef.current = false;
-      const attempt = attemptRef.current;
-      if (!attempt) return;
-      if (attempt.sent) {
-        attempt.stopRequested = true;
-      } else {
-        attemptRef.current = null;
-      }
-    },
-    [enabled, current_stt_provider, current_stt_model, pushToTalk],
-  );
 
   // Lane B1a "warm model": while dictation is enabled with a local model, keep
   // that model resident in the embedded STT server so a dictation started
@@ -437,17 +416,15 @@ export function DictationOrbHost() {
       return;
     }
 
-    // Voxtral is a batch/final-pass engine (#36): its LLM decode degrades on
-    // the short fragments dictation produces and runs far slower than
-    // realtime. Dictation is live-only, so refuse it rather than type
-    // degraded text — the live picker already hides this model.
-    if (isVoxtralLocalSttModel(conn.model)) {
+    // Deliver on stop still starts a live speech stream. A downloaded
+    // file-only model can have a ready URL but cannot accept mic frames.
+    if (getOnDeviceTranscriptionMode(conn.model) !== "live") {
       revealHiddenWindow();
       console.warn(
         "[dictation] the selected model is batch-only; pick a live model",
       );
       sonnerToast.info(
-        t`Dictation needs a live transcription model — Voxtral is for the final pass only.`,
+        t`Dictation needs a live transcription model. Choose Parakeet Streaming or a live Whisper model in Settings → Dictation.`,
       );
       attemptRef.current = null;
       pttHeldRef.current = false;
@@ -459,9 +436,21 @@ export function DictationOrbHost() {
     attempt.sent = true;
     void dictationCommands
       .startDictation(conn.baseUrl, conn.model, outputModeRef.current)
-      .then((result) => {
-        // A terminal event or another session can beat the IPC reply.
+      .then(async (result) => {
         if (stale()) return;
+        if (result.status === "ok" && attempt.checkActive) {
+          // A delayed idle from the previous cleanup and a genuinely finished
+          // mic look identical until Rust acknowledges this start.
+          const active = await dictationCommands
+            .isDictating()
+            .catch(() => null);
+          if (stale()) return;
+          if (active?.status === "ok" && !active.data) {
+            sessionStartRef.current = null;
+            attemptRef.current = null;
+            return;
+          }
+        }
         attemptRef.current = null;
         if (result.status === "error") {
           sessionStartRef.current = null;
@@ -551,6 +540,23 @@ export function DictationOrbHost() {
       void dictationCommands.stopDictation();
     }
   }, []);
+
+  // Changing the binding/model can lose the release edge of a held shortcut.
+  // Stop that hold (or cancel its lookup) before disarming the old binding.
+  useEffect(
+    () => () => {
+      if (pttHeldRef.current || attemptRef.current) requestStop();
+      pttHeldRef.current = false;
+    },
+    [
+      enabled,
+      current_stt_provider,
+      current_stt_model,
+      dictation_shortcut,
+      pushToTalk,
+      requestStop,
+    ],
+  );
 
   const toggle = useCallback(() => {
     if (deliveringRef.current) {
@@ -1072,11 +1078,9 @@ export function DictationOrbHost() {
 
         // Resume media even when the session returned no words.
         if (phase === "idle" || phase === "error") {
-          sessionStartRef.current = null;
+          if (attempt?.sent) attempt.checkActive = true;
+          else sessionStartRef.current = null;
           sessionArmedRef.current = false;
-          // A lookup that has not sent a native command cannot own this
-          // terminal event. A previous session may still be settling.
-          if (attempt?.sent) attemptRef.current = null;
           resumeMedia();
         }
       }),

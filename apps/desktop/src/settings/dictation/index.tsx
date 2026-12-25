@@ -36,6 +36,7 @@ import { SETTING_DEFINITIONS } from "~/settings/schema";
 import { useConfigValues } from "~/shared/config";
 import { usePermission } from "~/shared/hooks/usePermissions";
 import { useTabs } from "~/store/zustand/tabs";
+import { getOnDeviceTranscriptionMode } from "~/stt/capabilities";
 import { useSTTConnection } from "~/stt/useSTTConnection";
 
 /**
@@ -127,7 +128,10 @@ export function SettingsDictation({
     cleanupMode === "llm" && llmStatus.status === "success";
 
   const { conn, isLocalModel } = useSTTConnection();
-  const modelReady = isLocalModel && !!conn;
+  const modelReady =
+    isLocalModel &&
+    !!conn &&
+    getOnDeviceTranscriptionMode(conn.model) === "live";
 
   const isMacos = platform() === "macos";
   const accessibility = usePermission("accessibility");
@@ -157,7 +161,7 @@ export function SettingsDictation({
         ) : null}
         <DictationModelRow
           modelReady={modelReady}
-          model={conn?.model}
+          model={isLocalModel ? conn?.model : undefined}
           onOpenSettings={() =>
             standalone
               ? setChoosingModel((open) => !open)
@@ -168,7 +172,10 @@ export function SettingsDictation({
           }
         />
         {standalone && choosingModel ? (
-          <TranscriptionSection onContinue={() => setChoosingModel(false)} />
+          <TranscriptionSection
+            liveOnly
+            onContinue={() => setChoosingModel(false)}
+          />
         ) : null}
         <ShortcutRecorderRow
           title={<Trans>Dictation shortcut</Trans>}
@@ -687,6 +694,11 @@ export function DictationModelRow({
               ) : (
                 <Trans>Ready</Trans>
               )
+            ) : model ? (
+              <Trans>
+                This model only transcribes files. Choose Parakeet Streaming or
+                a live Whisper model for dictation.
+              </Trans>
             ) : (
               <Trans>
                 No local transcription model yet. Pick and download one to start

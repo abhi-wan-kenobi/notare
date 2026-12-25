@@ -1077,6 +1077,10 @@ msgstr ""
 msgid "Couldn't load history"
 msgstr ""
 
+#: src/onboarding/transcription.tsx
+msgid "Couldn’t load local speech models."
+msgstr ""
+
 #. placeholder {0}: error.message
 #: src/settings/mcp/index.tsx
 msgid "Couldn't load MCP settings: {0}"
@@ -1146,6 +1150,10 @@ msgstr ""
 
 #: src/session/components/note-input/raw.tsx
 msgid "Couldn't save your notes. Your latest changes are not saved yet."
+msgstr ""
+
+#: src/onboarding/transcription.tsx
+msgid "Couldn’t save your speech model. Choose one and try again."
 msgstr ""
 
 #. placeholder {0}: test.error.message
@@ -1400,7 +1408,7 @@ msgid "Dictation needs a downloaded local model — choose one in Settings."
 msgstr ""
 
 #: src/dictation/host.tsx
-msgid "Dictation needs a live transcription model — Voxtral is for the final pass only."
+msgid "Dictation needs a live transcription model. Choose Parakeet Streaming or a live Whisper model in Settings → Dictation."
 msgstr ""
 
 #: src/onboarding/index.tsx
@@ -2764,6 +2772,10 @@ msgstr ""
 
 #: src/settings/general/storage/legacy-cleanup.tsx
 msgid "No legacy JSON or Markdown files remain"
+msgstr ""
+
+#: src/onboarding/transcription.tsx
+msgid "No live speech models are available for dictation."
 msgstr ""
 
 #: src/settings/dictation/index.tsx
@@ -4513,6 +4525,10 @@ msgstr ""
 msgid "This model can't produce structured output. Pick a different model."
 msgstr ""
 
+#: src/settings/dictation/index.tsx
+msgid "This model only transcribes files. Choose Parakeet Streaming or a live Whisper model for dictation."
+msgstr ""
+
 #. placeholder {0}: status.fileCount
 #. placeholder {1}: formatBytes(status.totalBytes)
 #: src/settings/general/storage/legacy-cleanup.tsx
@@ -4654,6 +4670,7 @@ msgstr ""
 msgid "Trial activated - 14 days of Pro"
 msgstr ""
 
+#: src/onboarding/transcription.tsx
 #: src/settings/sync/index.tsx
 msgid "Try again"
 msgstr ""

@@ -11,13 +11,13 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as AppRouteRouteImport } from './routes/app/route'
 import { Route as AppIndexRouteImport } from './routes/app/index'
-import { Route as AppComposerRouteImport } from './routes/app/composer'
-import { Route as AppDictationRouteImport } from './routes/app/dictation'
-import { Route as AppFloatingRouteImport } from './routes/app/floating'
-import { Route as AppInstructionRouteImport } from './routes/app/instruction'
 import { Route as AppOnboardingRouteImport } from './routes/app/onboarding'
-import { Route as AppMainLayoutRouteImport } from './routes/app/main/_layout'
+import { Route as AppInstructionRouteImport } from './routes/app/instruction'
+import { Route as AppFloatingRouteImport } from './routes/app/floating'
+import { Route as AppDictationRouteImport } from './routes/app/dictation'
+import { Route as AppComposerRouteImport } from './routes/app/composer'
 import { Route as AppNoteSessionIdRouteImport } from './routes/app/note.$sessionId'
+import { Route as AppMainLayoutRouteImport } from './routes/app/main/_layout'
 import { Route as AppMainLayoutIndexRouteImport } from './routes/app/main/_layout.index'
 
 const AppRouteRoute = AppRouteRouteImport.update({
@@ -30,19 +30,9 @@ const AppIndexRoute = AppIndexRouteImport.update({
   path: '/',
   getParentRoute: () => AppRouteRoute,
 } as any)
-const AppComposerRoute = AppComposerRouteImport.update({
-  id: '/composer',
-  path: '/composer',
-  getParentRoute: () => AppRouteRoute,
-} as any)
-const AppDictationRoute = AppDictationRouteImport.update({
-  id: '/dictation',
-  path: '/dictation',
-  getParentRoute: () => AppRouteRoute,
-} as any)
-const AppFloatingRoute = AppFloatingRouteImport.update({
-  id: '/floating',
-  path: '/floating',
+const AppOnboardingRoute = AppOnboardingRouteImport.update({
+  id: '/onboarding',
+  path: '/onboarding',
   getParentRoute: () => AppRouteRoute,
 } as any)
 const AppInstructionRoute = AppInstructionRouteImport.update({
@@ -50,19 +40,29 @@ const AppInstructionRoute = AppInstructionRouteImport.update({
   path: '/instruction',
   getParentRoute: () => AppRouteRoute,
 } as any)
-const AppOnboardingRoute = AppOnboardingRouteImport.update({
-  id: '/onboarding',
-  path: '/onboarding',
+const AppFloatingRoute = AppFloatingRouteImport.update({
+  id: '/floating',
+  path: '/floating',
   getParentRoute: () => AppRouteRoute,
 } as any)
-const AppMainLayoutRoute = AppMainLayoutRouteImport.update({
-  id: '/main/_layout',
-  path: '/main',
+const AppDictationRoute = AppDictationRouteImport.update({
+  id: '/dictation',
+  path: '/dictation',
+  getParentRoute: () => AppRouteRoute,
+} as any)
+const AppComposerRoute = AppComposerRouteImport.update({
+  id: '/composer',
+  path: '/composer',
   getParentRoute: () => AppRouteRoute,
 } as any)
 const AppNoteSessionIdRoute = AppNoteSessionIdRouteImport.update({
   id: '/note/$sessionId',
   path: '/note/$sessionId',
+  getParentRoute: () => AppRouteRoute,
+} as any)
+const AppMainLayoutRoute = AppMainLayoutRouteImport.update({
+  id: '/main/_layout',
+  path: '/main',
   getParentRoute: () => AppRouteRoute,
 } as any)
 const AppMainLayoutIndexRoute = AppMainLayoutIndexRouteImport.update({
@@ -163,25 +163,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppIndexRouteImport
       parentRoute: typeof AppRouteRoute
     }
-    '/app/composer': {
-      id: '/app/composer'
-      path: '/composer'
-      fullPath: '/app/composer'
-      preLoaderRoute: typeof AppComposerRouteImport
-      parentRoute: typeof AppRouteRoute
-    }
-    '/app/dictation': {
-      id: '/app/dictation'
-      path: '/dictation'
-      fullPath: '/app/dictation'
-      preLoaderRoute: typeof AppDictationRouteImport
-      parentRoute: typeof AppRouteRoute
-    }
-    '/app/floating': {
-      id: '/app/floating'
-      path: '/floating'
-      fullPath: '/app/floating'
-      preLoaderRoute: typeof AppFloatingRouteImport
+    '/app/onboarding': {
+      id: '/app/onboarding'
+      path: '/onboarding'
+      fullPath: '/app/onboarding'
+      preLoaderRoute: typeof AppOnboardingRouteImport
       parentRoute: typeof AppRouteRoute
     }
     '/app/instruction': {
@@ -191,18 +177,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppInstructionRouteImport
       parentRoute: typeof AppRouteRoute
     }
-    '/app/onboarding': {
-      id: '/app/onboarding'
-      path: '/onboarding'
-      fullPath: '/app/onboarding'
-      preLoaderRoute: typeof AppOnboardingRouteImport
+    '/app/floating': {
+      id: '/app/floating'
+      path: '/floating'
+      fullPath: '/app/floating'
+      preLoaderRoute: typeof AppFloatingRouteImport
       parentRoute: typeof AppRouteRoute
     }
-    '/app/main/_layout': {
-      id: '/app/main/_layout'
-      path: '/main'
-      fullPath: '/app/main'
-      preLoaderRoute: typeof AppMainLayoutRouteImport
+    '/app/dictation': {
+      id: '/app/dictation'
+      path: '/dictation'
+      fullPath: '/app/dictation'
+      preLoaderRoute: typeof AppDictationRouteImport
+      parentRoute: typeof AppRouteRoute
+    }
+    '/app/composer': {
+      id: '/app/composer'
+      path: '/composer'
+      fullPath: '/app/composer'
+      preLoaderRoute: typeof AppComposerRouteImport
       parentRoute: typeof AppRouteRoute
     }
     '/app/note/$sessionId': {
@@ -210,6 +203,13 @@ declare module '@tanstack/react-router' {
       path: '/note/$sessionId'
       fullPath: '/app/note/$sessionId'
       preLoaderRoute: typeof AppNoteSessionIdRouteImport
+      parentRoute: typeof AppRouteRoute
+    }
+    '/app/main/_layout': {
+      id: '/app/main/_layout'
+      path: '/main'
+      fullPath: '/app/main'
+      preLoaderRoute: typeof AppMainLayoutRouteImport
       parentRoute: typeof AppRouteRoute
     }
     '/app/main/_layout/': {

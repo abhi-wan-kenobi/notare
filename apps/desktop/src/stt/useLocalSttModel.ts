@@ -21,6 +21,7 @@ export const localSttKeys = {
 export const localSttQueries = {
   supportedModels: () =>
     queryOptions({
+      networkMode: "always",
       queryKey: [...localSttKeys.all, "supported-models"] as const,
       queryFn: () => localSttCommands.listSupportedModels(),
       staleTime: Infinity,
@@ -33,6 +34,7 @@ export const localSttQueries = {
     }),
   isDownloaded: (model: LocalModel) =>
     queryOptions({
+      networkMode: "always",
       refetchInterval: 1000,
       queryKey: localSttKeys.modelDownloaded(model),
       queryFn: () => localSttCommands.isModelDownloaded(model),
@@ -45,6 +47,7 @@ export const localSttQueries = {
     }),
   isDownloading: (model: LocalModel) =>
     queryOptions({
+      networkMode: "always",
       refetchInterval: 1000,
       queryKey: localSttKeys.modelDownloading(model),
       queryFn: () => localSttCommands.isModelDownloading(model),

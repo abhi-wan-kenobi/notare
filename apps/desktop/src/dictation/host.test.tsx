@@ -371,6 +371,23 @@ describe("DictationOrbHost", () => {
     expect(mocks.sonnerError.mock.calls[0][0]).toMatch(/shortcut/i);
   });
 
+  it.each(["soniqo-parakeet-batch", "voxtral-mini-3b-2507-q4km"])(
+    "doesn't open the microphone for an installed but batch-only %s model",
+    async (model) => {
+      mocks.sttConnection = {
+        conn: { provider: "hyprnote", model, baseUrl: "soniqo://local" },
+        isLocalModel: true,
+      };
+      render(<DictationOrbHost />);
+      await waitFor(() => expect(mocks.orbClickListeners).toHaveLength(1));
+      mocks.orbClickListeners[0]!();
+      expect(mocks.startDictation).not.toHaveBeenCalled();
+      expect(mocks.sonnerInfo).toHaveBeenCalledWith(
+        expect.stringMatching(/live.*model/i),
+      );
+    },
+  );
+
   it("starts dictation from the orb click when a local model is ready", async () => {
     mocks.platform = "macos";
     mocks.sttConnection = {
@@ -834,6 +851,20 @@ describe("DictationOrbHost", () => {
       baseUrl: "http://127.0.0.1:5555",
     };
 
+    it("stops a held microphone when a model switch loses the release edge", async () => {
+      mocks.settings.current.dictation_activation_mode = "push_to_talk";
+      mocks.sttConnection = { conn: readyConn, isLocalModel: true };
+      const { rerender } = render(<DictationOrbHost />);
+      await waitFor(() => expect(mocks.hotkeyListeners).toHaveLength(1));
+      triggerHotkey("dictation_toggle", "ctrl+alt+space", "pressed");
+      await waitFor(() => expect(mocks.startDictation).toHaveBeenCalledOnce());
+      pushPhase("listening");
+      mocks.settings.current.current_stt_model = "QuantizedSmall";
+      rerender(<DictationOrbHost />);
+      triggerHotkey("dictation_toggle", "ctrl+alt+space", "released");
+      expect(mocks.stopDictation).toHaveBeenCalledOnce();
+    });
+
     it("queues a second toggle during startup as a stop, not another microphone", async () => {
       mocks.sttConnection = { conn: readyConn, isLocalModel: true };
       // Hold the start IPC open: this is the real "startup" window.
@@ -1165,6 +1196,19 @@ describe("DictationOrbHost", () => {
       ready({ data: { connection: readyConn } });
       await new Promise((resolve) => setTimeout(resolve, 0));
       expect(mocks.startDictation).not.toHaveBeenCalled();
+    });
+
+    it("keeps Stop armed if idle from prior cleanup beats the new start reply", async () => {
+      mocks.sttConnection = { conn: readyConn, isLocalModel: true };
+      render(<DictationOrbHost />);
+      await waitFor(() => expect(mocks.orbClickListeners).toHaveLength(1));
+      mocks.isDictating.mockResolvedValueOnce({ status: "ok", data: true });
+      mocks.orbClickListeners[0]!();
+      pushPhase("idle");
+      await waitFor(() => expect(mocks.isDictating).toHaveBeenCalledTimes(2));
+      mocks.orbClickListeners[0]!();
+      expect(mocks.stopDictation).toHaveBeenCalledOnce();
+      expect(mocks.startDictation).toHaveBeenCalledOnce();
     });
 
     it("stops a session whose listening event was lost", async () => {

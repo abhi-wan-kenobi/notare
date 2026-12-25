@@ -1,7 +1,6 @@
 import { Trans, useLingui } from "@lingui/react/macro";
-import { useQueries, useQuery } from "@tanstack/react-query";
+import { useMutation, useQueries, useQuery } from "@tanstack/react-query";
 import { CheckIcon, Loader2Icon } from "lucide-react";
-import { useCallback, useState } from "react";
 
 import type { LocalModel, SttModelInfo } from "@hypr/plugin-local-stt";
 import { cn } from "@hypr/utils";
@@ -14,74 +13,116 @@ import {
   SttModelUseHint,
   SttTierBadge,
 } from "~/settings/ai/stt/shared";
-import { useSetSettingValues } from "~/settings/queries";
+import { setSettingValues } from "~/settings/queries";
+import { useConfigValues } from "~/shared/config";
+import { getOnDeviceTranscriptionMode } from "~/stt/capabilities";
 import { localSttQueries, useLocalModelDownload } from "~/stt/useLocalSttModel";
 
 export function TranscriptionSection({
   onContinue,
+  liveOnly = false,
 }: {
   onContinue: () => void;
+  liveOnly?: boolean;
 }) {
-  const setSettingValues = useSetSettingValues();
+  const selection = useMutation({
+    networkMode: "always",
+    mutationFn: (model: LocalModel) =>
+      setSettingValues({
+        current_stt_provider: "hyprnote",
+        current_stt_model: model,
+      }),
+  });
 
+  const { current_stt_model, current_stt_provider } = useConfigValues([
+    "current_stt_model",
+    "current_stt_provider",
+  ] as const);
+  const saved =
+    current_stt_provider === "hyprnote" ? current_stt_model : undefined;
   const supportedModels = useQuery(localSttQueries.supportedModels());
-  const models = supportedModels.data ?? [];
+  const available = supportedModels.data ?? [];
+  const models = liveOnly
+    ? available.filter(
+        ({ key }) => getOnDeviceTranscriptionMode(key) === "live",
+      )
+    : available;
 
   const downloadedQueries = useQueries({
     queries: models.map((model) => localSttQueries.isDownloaded(model.key)),
   });
 
-  const [selectedModel, setSelectedModel] = useState<LocalModel | null>(null);
-
+  const installed = models.filter((_, i) => downloadedQueries[i]?.data);
+  // Full setup also offers batch models for meetings. Prefer a live model
+  // when auto-selecting, without overriding an explicit meeting selection.
   const firstDownloadedModel =
-    models.find((_, i) => downloadedQueries[i]?.data)?.key ?? null;
+    installed.find(({ key }) => getOnDeviceTranscriptionMode(key) === "live")
+      ?.key ??
+    installed[0]?.key ??
+    null;
 
-  const selectModel = useCallback(
-    (model: LocalModel) => {
-      setSelectedModel(model);
-      setSettingValues({
-        current_stt_provider: "hyprnote",
-        current_stt_model: model,
-      });
-    },
-    [setSettingValues],
-  );
-
-  const canContinue = selectedModel !== null || firstDownloadedModel !== null;
-
+  const selectedModel = installed.find(
+    (model) => model.key === (selection.variables ?? saved),
+  )?.key;
+  const candidate = selectedModel ?? firstDownloadedModel;
   const handleContinue = () => {
-    if (!selectedModel && firstDownloadedModel) {
-      selectModel(firstDownloadedModel);
+    if (!candidate || selection.isPending) return;
+    if (selectedModel && (selection.isSuccess || selection.isIdle)) {
+      onContinue();
+    } else {
+      selection.mutate(candidate, { onSuccess: () => onContinue() });
     }
-    onContinue();
   };
 
   return (
     <div className="flex flex-col gap-3">
-      {models.length === 0 ? (
+      {supportedModels.isError && !available.length ? (
+        <div role="alert">
+          <Trans>Couldn’t load local speech models.</Trans>{" "}
+          <button
+            type="button"
+            className="underline"
+            onClick={() => void supportedModels.refetch()}
+          >
+            <Trans>Try again</Trans>
+          </button>
+        </div>
+      ) : models.length === 0 ? (
         <p className="text-muted-foreground text-sm">
           {supportedModels.isLoading ? (
             <Trans>Loading available models…</Trans>
+          ) : liveOnly ? (
+            <Trans>No live speech models are available for dictation.</Trans>
           ) : (
             <Trans>No local transcription models are available.</Trans>
           )}
         </p>
       ) : (
-        <div className="flex flex-col gap-2">
+        <div className="flex flex-col gap-2" inert={selection.isPending}>
           {models.map((model) => (
             <ModelRow
               key={model.key}
               model={model.key}
               info={model}
-              isSelected={selectedModel === model.key}
-              onSelect={selectModel}
+              isSelected={!selection.isError && selectedModel === model.key}
+              onSelect={selection.mutate}
             />
           ))}
         </div>
       )}
 
-      {canContinue && (
-        <OnboardingButton onClick={handleContinue}>
+      {selection.isError && (
+        <p role="alert" className="text-destructive text-sm">
+          <Trans>
+            Couldn’t save your speech model. Choose one and try again.
+          </Trans>
+        </p>
+      )}
+      {candidate && (
+        <OnboardingButton
+          disabled={selection.isPending}
+          onClick={handleContinue}
+        >
           <Trans>Continue</Trans>
         </OnboardingButton>
       )}

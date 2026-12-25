@@ -49,7 +49,7 @@ const mocks = vi.hoisted(() => ({
   setValue: vi.fn<(key: string, value: unknown) => void>(),
   openNew: vi.fn(),
   modelReady: true,
-  model: "whisper-small" as string | undefined,
+  model: "QuantizedSmall" as string | undefined,
 }));
 
 vi.mock("@tauri-apps/plugin-dialog", async (importOriginal) => ({
@@ -554,7 +554,7 @@ describe("SettingsDictation", () => {
       dictation_warm_mic: false,
     };
     mocks.modelReady = true;
-    mocks.model = "whisper-small";
+    mocks.model = "QuantizedSmall";
     mocks.platform = "windows";
     mocks.setValue.mockClear();
     mocks.openNew.mockClear();
@@ -571,7 +571,7 @@ describe("SettingsDictation", () => {
     expect(screen.getByText("Show dictation orb")).toBeTruthy();
     expect(screen.getByText("Shortcut behavior")).toBeTruthy();
     expect(screen.getByText("Delivery")).toBeTruthy();
-    expect(screen.getByText("whisper-small")).toBeTruthy();
+    expect(screen.getByText("QuantizedSmall")).toBeTruthy();
 
     const details = Array.from(
       container.querySelectorAll<HTMLDetailsElement>("details"),
@@ -642,6 +642,14 @@ describe("SettingsDictation", () => {
     mocks.config = { ...mocks.config, dictation_output_mode: "batch" };
     rerender(<SettingsDictation />);
     expect(screen.getByText("Paste at cursor")).toBeTruthy();
+  });
+
+  it("does not present Parakeet Batch as ready for live dictation", () => {
+    mocks.platform = "macos";
+    mocks.model = "soniqo-parakeet-batch";
+    render(<SettingsDictation standalone />);
+    expect(screen.queryByText("Try dictation")).toBeNull();
+    expect(screen.getByText(/Parakeet Streaming/)).toBeTruthy();
   });
 
   it("hides the try-it textarea until a model is ready", () => {
