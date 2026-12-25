@@ -83,11 +83,17 @@ async fn main() -> anyhow::Result<()> {
     // mysterious `model_load_failed` later.
     state.reconcile_on_startup().await;
 
-    // Run the startup probe if the model file is already present on disk
+    // Run the startup probe if the model file is already present on disk.
+    // The model is held resident for the process lifetime (`keep_resident`),
+    // so this is the one cold load; load it *before* starting the probe so the
+    // probe times warm GPU inference, not the 13-20s GGML cold-start (#118).
+    // Without this the "GPU offload verified" factor is deflated by exactly the
+    // cold-start cost the residency fix exists to remove.
     let model_path = state.config.model_path();
     if model_path.is_file() {
         let state_clone = state.clone();
         tokio::spawn(async move {
+            state_clone.warm_active_model().await;
             state_clone
                 .run_probe_for_model(state_clone.config.model.clone())
                 .await;

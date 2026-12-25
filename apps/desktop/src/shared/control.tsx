@@ -58,7 +58,9 @@ export const ErrorComponent: ErrorRouteComponent = ({ error }) => {
                   Something went wrong
                 </h2>
                 <p className="text-muted-foreground max-w-[260px] text-sm leading-relaxed">
-                  {error.message || "An unexpected error occurred."}
+                  {error instanceof Error && error.message
+                    ? error.message
+                    : "An unexpected error occurred."}
                 </p>
               </div>
 

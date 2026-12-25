@@ -195,14 +195,15 @@ vi.mock("~/stt/capabilities", () => {
     expandHinglish: (
       languages: string[],
       engine: { provider?: string | null; model?: string | null },
+      script?: string | null,
     ) => {
       if (!languages.includes("hinglish")) {
         return languages;
       }
-      const replacement =
-        typeof engine.model === "string" && engine.model.startsWith("voxtral-")
-          ? ["hi", "en"]
-          : ["en"];
+      const isVoxtral =
+        typeof engine.model === "string" && engine.model.startsWith("voxtral-");
+      const hindiTag = script === "devanagari" ? "hi-Deva" : "hi-Latn";
+      const replacement = isVoxtral ? [hindiTag, "en"] : ["en"];
       const out: string[] = [];
       for (const language of languages) {
         for (const code of language === "hinglish" ? replacement : [language]) {

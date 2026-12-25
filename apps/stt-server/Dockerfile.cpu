@@ -38,7 +38,9 @@ WORKDIR /workspace
 # target/node_modules/dist so this stays reasonably small).
 COPY . .
 
-RUN cargo build --release -p stt-server && \
+# --build-arg STT_FEATURES=voxtral enables the optional mounted GGUF pair.
+ARG STT_FEATURES=default
+RUN cargo build --locked --release -p stt-server --features "$STT_FEATURES" && \
     cp target/release/stt-server /usr/local/bin/stt-server
 
 # --- runtime -------------------------------------------------------------

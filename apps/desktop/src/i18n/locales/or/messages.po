@@ -691,7 +691,7 @@ msgid "Choose custom color"
 msgstr ""
 
 #: src/settings/ai/stt/index.tsx
-msgid "Choose Hindi or Hinglish in Spoken languages, and use a multilingual Whisper model. Parakeet and English-only models do not cover Hindi."
+msgid "Choose Hindi or Hinglish in Spoken languages. Parakeet and English-only models do not cover Hindi."
 msgstr ""
 
 #: src/settings/general/theme.tsx
@@ -712,6 +712,14 @@ msgstr ""
 
 #: src/settings/mcp/index.tsx
 msgid "Claude Desktop (stdio bridge: notare-mcp)"
+msgstr ""
+
+#: src/settings/dictation/index.tsx
+msgid "Clean and copy on stop"
+msgstr ""
+
+#: src/settings/dictation/index.tsx
+msgid "Clean and paste on stop"
 msgstr ""
 
 #: src/settings/general/storage/legacy-cleanup.tsx
@@ -736,10 +744,6 @@ msgstr ""
 
 #: src/settings/ai/llm/scoped-models.tsx
 msgid "Cleanup (dictation) model"
-msgstr ""
-
-#: src/settings/dictation/index.tsx
-msgid "Cleanup and translation of finished transcripts."
 msgstr ""
 
 #: src/settings/webhook/index.tsx
@@ -773,6 +777,10 @@ msgstr ""
 
 #: src/settings/dictation/index.tsx
 msgid "Click the keys to change your shortcut."
+msgstr ""
+
+#: src/settings/dictation/index.tsx
+msgid "Click the keys, then press a shortcut such as Option–Z."
 msgstr ""
 
 #: src/settings/dictation/index.tsx
@@ -981,6 +989,10 @@ msgstr ""
 
 #: src/chat/components/message/normal.tsx
 msgid "Copy message"
+msgstr ""
+
+#: src/settings/dictation/index.tsx
+msgid "Copy past dictations, recover text and choose how long to keep it."
 msgstr ""
 
 #: src/settings/ai/stt/select.tsx
@@ -1352,6 +1364,10 @@ msgstr ""
 
 #: src/settings/general/notification.tsx
 msgid "Detection delay"
+msgstr ""
+
+#: src/settings/general/hinglish-script.tsx
+msgid "Devanagari (कल का client call)"
 msgstr ""
 
 #: src/settings/sync/index.tsx
@@ -1823,10 +1839,6 @@ msgstr ""
 msgid "First day of the week in the calendar view"
 msgstr ""
 
-#: src/settings/dictation/index.tsx
-msgid "Fix punctuation and remove fillers and false starts with your configured AI model. Falls back to basic cleanup when no model is available."
-msgstr ""
-
 #: src/settings/ai/shared/index.tsx
 msgid "Fix the highlighted fields before saving"
 msgstr ""
@@ -1849,10 +1861,6 @@ msgstr ""
 
 #: src/settings/general/notification.tsx
 msgid "For enabled notifications"
-msgstr ""
-
-#: src/settings/ai/stt/index.tsx
-msgid "For live notes, try Whisper Small or Large Turbo. For a quality-first final pass, download Whisper Large v3 (Multilingual, Q5), about 1 GB. It runs locally with Metal on Apple Silicon, but uses more memory and takes longer than Turbo. Keep the recording for the final pass."
 msgstr ""
 
 #: src/settings/general/storage/index.tsx
@@ -2050,11 +2058,19 @@ msgid "Highest accuracy; needs the most compute."
 msgstr ""
 
 #: src/settings/ai/stt/index.tsx
-msgid "Hindi and Hinglish on Mac"
+msgid "Hindi and Hinglish"
 msgstr ""
 
 #: src/settings/ai/stt/index.tsx
-msgid "Hinglish lets Whisper detect Hindi and English per audio chunk. Hindi text may be written in Devanagari; Romanized Hindi is not guaranteed."
+msgid "Hinglish is written in Roman script by default (romanized Hindi with English words kept as English). The Voxtral model can do this and can also be switched to Devanagari in Language & Region. Whisper has no romanized mode, so it may write Hindi in Devanagari."
+msgstr ""
+
+#: src/settings/general/hinglish-script.tsx
+msgid "Hinglish script"
+msgstr ""
+
+#: src/settings/general/hinglish-script.tsx
+msgid "Hinglish script (experimental)"
 msgstr ""
 
 #: src/settings/dictation/index.tsx
@@ -2332,6 +2348,10 @@ msgstr ""
 
 #: src/settings/ai/stt/select.tsx
 msgid "Live transcription model"
+msgstr ""
+
+#: src/settings/dictation/index.tsx
+msgid "Live typing sends raw words. Deliver on stop to clean a prompt before copying or pasting it."
 msgstr ""
 
 #: src/snippets/index.tsx
@@ -3706,6 +3726,14 @@ msgstr ""
 msgid "Reveal in folder"
 msgstr ""
 
+#: src/settings/general/hinglish-script.tsx
+msgid "Roman (kal ka client call)"
+msgstr ""
+
+#: src/settings/general/hinglish-script.tsx
+msgid "Roman output needs the Voxtral transcription model. Whisper can only write Hindi in Devanagari."
+msgstr ""
+
 #: src/settings/webhook/index.tsx
 msgid "Rotate"
 msgstr ""
@@ -3914,6 +3942,10 @@ msgstr ""
 msgid "Select language"
 msgstr "ଭାଷା ଚୟନ କରନ୍ତୁ |"
 
+#: src/settings/general/hinglish-script.tsx
+msgid "Select script"
+msgstr ""
+
 #: src/settings/general/timezone.tsx
 msgid "Select timezone"
 msgstr ""
@@ -3949,6 +3981,10 @@ msgstr ""
 
 #: src/settings/webhook/index.tsx
 msgid "Send test event"
+msgstr ""
+
+#: src/settings/dictation/index.tsx
+msgid "Send the transcript to your selected AI model for punctuation and filler removal, not a reply. Uses basic cleanup if the model is unavailable."
 msgstr ""
 
 #: src/main/meetings/index.tsx
@@ -4399,10 +4435,6 @@ msgstr ""
 msgid "Text file"
 msgstr ""
 
-#: src/settings/dictation/index.tsx
-msgid "Text processing"
-msgstr ""
-
 #: src/settings/dictation/shortcut-recorder.tsx
 msgid "That key cannot be part of a global shortcut."
 msgstr ""
@@ -4605,8 +4637,16 @@ msgstr ""
 msgid "Translate dictation"
 msgstr ""
 
+#: src/settings/dictation/index.tsx
+msgid "Translate the finished transcript into another language."
+msgstr ""
+
 #: src/settings/dictation/translation.tsx
 msgid "Translate to"
+msgstr ""
+
+#: src/settings/dictation/index.tsx
+msgid "Translation"
 msgstr ""
 
 #: src/settings/dictation/translation.tsx
@@ -4845,6 +4885,14 @@ msgstr ""
 
 #: src/contacts/person-voice-field.tsx
 msgid "Voice saved."
+msgstr ""
+
+#: src/settings/ai/stt/index.tsx
+msgid "Voxtral is a final-pass model: it transcribes after the recording stops, not during the meeting. For live notes, use a Whisper or Parakeet model."
+msgstr ""
+
+#: src/settings/general/hinglish-script.tsx
+msgid "Voxtral may translate Hindi to English instead of using the requested script. Check the transcript against the audio."
 msgstr ""
 
 #. placeholder {0}: selectedTarget.provider === "google" ? "Google" : "Outlook"

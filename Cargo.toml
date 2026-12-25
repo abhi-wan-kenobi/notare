@@ -225,7 +225,9 @@ tauri-plugin-sentry = "0.5"
 tauri-plugin-shell = "2.3"
 tauri-plugin-single-instance = "2.4"
 tauri-plugin-store = "2.4"
-tauri-plugin-updater = "2.10"
+# Signed updates are raw MSI/AppImage or a native macOS tarball. The optional
+# Windows ZIP reader is unused and pins a vulnerable zip 4.x dependency.
+tauri-plugin-updater = { version = "2.10", default-features = false, features = ["rustls-tls"] }
 tauri-plugin-window-state = "2.4"
 
 tauri-plugin-agent = { path = "plugins/agent" }
@@ -370,7 +372,7 @@ async-stripe-billing = { version = "1.0.0-rc.1", default-features = false }
 async-stripe-core = { version = "1.0.0-rc.1", default-features = false }
 gbnf-validator = { git = "https://github.com/fastrepl/gbnf-validator", rev = "3dec055" }
 
-jsonwebtoken = { version = "10", features = ["rust_crypto"] }
+jsonwebtoken = { version = "10", features = ["aws_lc_rs"] }
 sentry = "=0.42.0"
 vergen-gix = "10"
 

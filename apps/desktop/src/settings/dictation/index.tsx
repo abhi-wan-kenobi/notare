@@ -179,7 +179,15 @@ export function SettingsDictation({
         ) : null}
         <ShortcutRecorderRow
           title={<Trans>Dictation shortcut</Trans>}
-          description={<Trans>Click the keys to change your shortcut.</Trans>}
+          description={
+            isMacos ? (
+              <Trans>
+                Click the keys, then press a shortcut such as Option–Z.
+              </Trans>
+            ) : (
+              <Trans>Click the keys to change your shortcut.</Trans>
+            )
+          }
           value={dictation_shortcut}
           defaultValue={SETTING_DEFINITIONS.dictation_shortcut.default}
           onCommit={setShortcut}
@@ -202,6 +210,28 @@ export function SettingsDictation({
             checked={dictation_paste_at_cursor}
             onChange={setPasteAtCursor}
           />
+        ) : null}
+        <CleanupGroup value={cleanupMode} onChange={setCleanup} />
+        {cleanupMode === "llm" && outputMode === "type" ? (
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-muted-foreground flex-1 text-xs">
+              <Trans>
+                Live typing sends raw words. Deliver on stop to clean a prompt
+                before copying or pasting it.
+              </Trans>
+            </p>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => setOutputMode("batch")}
+            >
+              {dictation_paste_at_cursor ? (
+                <Trans>Clean and paste on stop</Trans>
+              ) : (
+                <Trans>Clean and copy on stop</Trans>
+              )}
+            </Button>
+          </div>
         ) : null}
         {dictation_enabled &&
         modelReady &&
@@ -260,7 +290,6 @@ export function SettingsDictation({
       </MoreOptionsSection>
 
       <TextProcessingSection outputMode={outputMode}>
-        <CleanupGroup value={cleanupMode} onChange={setCleanup} />
         <TranslationSettings
           enabled={dictation_translation_enabled}
           target={dictation_translation_target}
@@ -270,7 +299,14 @@ export function SettingsDictation({
         />
       </TextProcessingSection>
 
-      <DictationDisclosure title={<Trans>History</Trans>}>
+      <DictationDisclosure
+        title={<Trans>History</Trans>}
+        description={
+          <Trans>
+            Copy past dictations, recover text and choose how long to keep it.
+          </Trans>
+        }
+      >
         <DictationHistorySection
           showHeading={false}
           showSnippetsLink={!standalone}
@@ -529,9 +565,9 @@ export function CleanupGroup({
           title: <Trans>AI cleanup</Trans>,
           description: (
             <Trans>
-              Fix punctuation and remove fillers and false starts with your
-              configured AI model. Falls back to basic cleanup when no model is
-              available.
+              Send the transcript to your selected AI model for punctuation and
+              filler removal, not a reply. Uses basic cleanup if the model is
+              unavailable.
             </Trans>
           ),
         },
@@ -590,7 +626,7 @@ export function MoreOptionsSection({ children }: { children: ReactNode }) {
 }
 
 /**
- * Cleanup + translation, tucked into one disclosure. In type mode the words
+ * Translation is optional. In type mode the words
  * are already typed raw while speaking, so cleanup/translation only shape the
  * saved history entry - said explicitly here instead of leaving users to
  * wonder why the setting did not touch what they just typed.
@@ -604,9 +640,9 @@ export function TextProcessingSection({
 }) {
   return (
     <DictationDisclosure
-      title={<Trans>Text processing</Trans>}
+      title={<Trans>Translation</Trans>}
       description={
-        <Trans>Cleanup and translation of finished transcripts.</Trans>
+        <Trans>Translate the finished transcript into another language.</Trans>
       }
     >
       <div className="flex flex-col gap-4">

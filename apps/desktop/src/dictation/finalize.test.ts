@@ -460,6 +460,21 @@ describe("finalizeDictation dictionary runs before the LLM", () => {
 });
 
 describe("finalizeDictation LLM hallucination guard", () => {
+  it.each([
+    "Yes, I can help.",
+    "Send the change to 5 servers",
+    "Do not send the change to 8 servers",
+  ])(
+    "keeps the original prompt when cleanup answers or changes it: %s",
+    async (answer) => {
+      const rawText = "do not send the change to 5 servers";
+      const deps = makeLlmDeps(vi.fn(async () => answer));
+      await finalizeDictation(makeInput({ cleanup: "llm", rawText }), deps);
+      expect(deps.deliver).toHaveBeenCalledExactlyOnceWith(rawText, true);
+      expect(deps.onLlmFallback).toHaveBeenCalledOnce();
+    },
+  );
+
   it("keeps an output sitting exactly at the 1.3x boundary", async () => {
     // 10 input words -> boundary is 13 words; an exactly-13-word answer passes.
     const answer = words(13);

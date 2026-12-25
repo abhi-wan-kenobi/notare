@@ -51,6 +51,22 @@ mod tests {
         }
     }
 
+    /// Separate count/type for the `keep_resident` test so it can run in
+    /// parallel with `prewarm_*` without either test seeing the other's loads
+    /// in a shared process-global counter.
+    static RESIDENT_LOAD_COUNT: AtomicUsize = AtomicUsize::new(0);
+
+    struct ResidentCountingModel;
+
+    impl ModelLoader for ResidentCountingModel {
+        type Error = MockError;
+
+        fn load(_path: &Path) -> Result<Self, Self::Error> {
+            RESIDENT_LOAD_COUNT.fetch_add(1, Ordering::SeqCst);
+            Ok(ResidentCountingModel)
+        }
+    }
+
     fn temp_model_path() -> std::path::PathBuf {
         let dir = std::env::temp_dir().join("model-manager-tests");
         std::fs::create_dir_all(&dir).unwrap();
@@ -196,5 +212,69 @@ mod tests {
 
         let m2 = mgr.get(Some("a")).await.unwrap();
         assert!(!Arc::ptr_eq(&m1, &m2));
+    }
+
+    /// `keep_resident` (#118): the dedicated STT server must never pay a cold
+    /// load again for the life of its service. Even an explicit
+    /// `inactivity_timeout` is ignored, and the idle-eviction monitor is not
+    /// spawned, so the model stays resident indefinitely and every `get`
+    /// returns the same `Arc` without re-running the (expensive) load path.
+    #[tokio::test(start_paused = true)]
+    async fn keep_resident_never_evicts_and_never_reloads() {
+        RESIDENT_LOAD_COUNT.store(0, Ordering::SeqCst);
+        let path = temp_model_path();
+        // A tiny timeout that *would* evict immediately is deliberately set to
+        // prove `keep_resident` wins over it.
+        let mgr = ModelManager::<ResidentCountingModel>::builder()
+            .inactivity_timeout(Duration::from_millis(1))
+            .check_interval(Duration::from_millis(1))
+            .keep_resident()
+            .register("a", path)
+            .default_model("a")
+            .build();
+
+        let first = mgr.get(None).await.unwrap();
+        assert_eq!(
+            RESIDENT_LOAD_COUNT.load(Ordering::SeqCst),
+            1,
+            "initial cold load"
+        );
+
+        // Far beyond both the inactivity timeout and many monitor ticks.
+        tokio::time::advance(Duration::from_secs(3600)).await;
+        tokio::task::yield_now().await;
+
+        let again = mgr.get(None).await.unwrap();
+        assert!(
+            Arc::ptr_eq(&first, &again),
+            "a resident model must survive an idle gap and be reused"
+        );
+        assert_eq!(
+            RESIDENT_LOAD_COUNT.load(Ordering::SeqCst),
+            1,
+            "a resident model must never re-run the load path"
+        );
+    }
+
+    /// The default is unchanged: desktop builds still evict an idle model, so
+    /// `keep_resident` is opt-in and cannot silently leak VRAM on the desktop.
+    #[tokio::test(start_paused = true)]
+    async fn default_manager_still_evicts_idle_models() {
+        let path = temp_model_path();
+        let mgr = build_manager(
+            Duration::from_millis(100),
+            Duration::from_millis(10),
+            &[("a", path)],
+        );
+
+        let m1 = mgr.get(Some("a")).await.unwrap();
+        tokio::time::advance(Duration::from_millis(150)).await;
+        tokio::task::yield_now().await;
+
+        let m2 = mgr.get(Some("a")).await.unwrap();
+        assert!(
+            !Arc::ptr_eq(&m1, &m2),
+            "the default (non-resident) manager must still evict on idle"
+        );
     }
 }

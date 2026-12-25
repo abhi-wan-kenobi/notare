@@ -39,7 +39,9 @@ impl RealtimeSttAdapter for HyprnoteAdapter {
             query.append_pair("sample_rate", &params.sample_rate.to_string());
 
             for lang in &params.languages {
-                query.append_pair("language", lang.to_string().as_str());
+                // `bcp47_code()` keeps a script subtag (`hi-Latn`) that
+                // `Display`/`Deref` would drop down to the bare ISO code.
+                query.append_pair("language", lang.bcp47_code().as_str());
             }
 
             for keyword in &params.keywords {

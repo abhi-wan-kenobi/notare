@@ -100,22 +100,33 @@ impl SttEngine for LoadedVoxtral {
 /// Resolve the requested language set into a Voxtral transcription target and
 /// the ISO code to stamp on the output segment.
 ///
-/// - Both Hindi and English present → **Hinglish** (romanized code-mix), the
-///   common Indian-office case (labelled `hi-Latn` = romanized Hindi).
-/// - A single non-English language first → that language in its native script.
+/// - Both Hindi and English present → **Hinglish** (code-mixed), the common
+///   Indian-office case. The script is the request's own: the desktop sends
+///   `hi-Latn` for the default Roman output and `hi-Deva` for the
+///   Devanagari option, so the toggle rides the existing `language` query
+///   param instead of a new one (issue #40).
+/// - A single non-English language first → that language in its own script
+///   (romanized if it carries the `Latn` subtag).
 /// - Otherwise (empty, or English-first) → English.
-///
-/// The full script-preference toggle (Hinglish-in-Devanagari, Hindi-in-Roman)
-/// waits on the request-param plumbing tracked in issue #40.
 fn resolve_target(languages: &[hypr_language::Language]) -> (TranscribeTarget, String) {
     let has = |code: &str| languages.iter().any(|l| l.iso639_code() == code);
     if has("hi") && has("en") {
-        return (TranscribeTarget::HinglishRoman, "hi-Latn".to_string());
+        // Older desktops send plain hi + en for Roman Hinglish.
+        let roman = !languages.iter().any(|l| {
+            l.iso639_code() == "hi" && l.script() == Some(hypr_language::DEVANAGARI_SCRIPT_CODE)
+        });
+        let target = if roman {
+            TranscribeTarget::HinglishRoman
+        } else {
+            TranscribeTarget::HinglishDevanagari
+        };
+        let code = if roman { "hi-Latn" } else { "hi-Deva" };
+        return (target, code.to_string());
     }
     match languages.first() {
         Some(language) if language.iso639_code() != "en" => (
             TranscribeTarget::Language(language.clone()),
-            language.iso639_code().to_string(),
+            language.bcp47_code(),
         ),
         _ => (TranscribeTarget::English, "en".to_string()),
     }
@@ -131,14 +142,25 @@ mod resolve_target_tests {
 
     #[test]
     fn hindi_plus_english_is_hinglish_roman() {
-        let (target, code) = resolve_target(&[lang("hi"), lang("en")]);
+        let (target, code) = resolve_target(&[lang("hi-Latn"), lang("en")]);
         assert_eq!(target, TranscribeTarget::HinglishRoman);
         assert_eq!(code, "hi-Latn");
-        // order-independent: English first, Hindi second still reads as Hinglish.
         assert_eq!(
-            resolve_target(&[lang("en"), lang("hi")]).0,
+            resolve_target(&[lang("hi"), lang("en")]).0,
             TranscribeTarget::HinglishRoman
         );
+        // order-independent: English first, Hindi second still reads as Hinglish.
+        assert_eq!(
+            resolve_target(&[lang("en"), lang("hi-Latn")]).0,
+            TranscribeTarget::HinglishRoman
+        );
+    }
+
+    #[test]
+    fn devanagari_hindi_plus_english_is_hinglish_devanagari() {
+        let (target, code) = resolve_target(&[lang("hi-Deva"), lang("en")]);
+        assert_eq!(target, TranscribeTarget::HinglishDevanagari);
+        assert_eq!(code, "hi-Deva");
     }
 
     #[test]
@@ -146,6 +168,13 @@ mod resolve_target_tests {
         let (target, code) = resolve_target(&[lang("hi")]);
         assert_eq!(target, TranscribeTarget::Language(lang("hi")));
         assert_eq!(code, "hi");
+    }
+
+    #[test]
+    fn roman_hindi_alone_keeps_the_roman_tag() {
+        let (target, code) = resolve_target(&[lang("hi-Latn")]);
+        assert_eq!(target, TranscribeTarget::Language(lang("hi-Latn")));
+        assert_eq!(code, "hi-Latn");
     }
 
     #[test]

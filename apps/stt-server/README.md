@@ -112,7 +112,7 @@ Two ways:
    ```sh
    mkdir -p ./data/models/stt
    curl -L -o ./data/models/stt/ggml-small-q8_0.bin \
-     https://hyprnote.s3.us-east-1.amazonaws.com/v0/ggerganov/whisper.cpp/main/ggml-small-q8_0.bin
+     https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-small-q8_0.bin
    ```
 
 (File names + URLs + CRC32 per model: `crates/whisper-local-model/src/lib.rs`.)
@@ -121,6 +121,23 @@ Without a model installed the server still starts and answers `/health` and
 model is present at the configured path. On boot, every installed catalog
 model is re-verified (existence + size + CRC32) and quarantined to
 `*.corrupt` if it fails — see "Startup reconciliation" below.
+
+### Optional Voxtral batch transcription
+
+Build with `cargo build --release -p stt-server --features voxtral` or pass
+`--build-arg STT_FEATURES=voxtral` to the CPU image build. Mount the two
+[model files](https://huggingface.co/ggml-org/Voxtral-Mini-3B-2507-GGUF/tree/20616573013f28229fff61de74359d3eeff61f6a)
+`Voxtral-Mini-3B-2507-Q4_K_M.gguf` and `mmproj-Voxtral-Mini-3B-2507-Q8_0.gguf`
+under `<model_dir>/stt/voxtral-mini-3b-2507-q4km/`. They are verified
+and loaded on the first request. Budget memory for both engines: the
+server keeps loaded models resident until replacement or shutdown.
+
+Use `model=voxtral-mini-3b-2507-q4km` on `POST /v1/listen`. For Hinglish,
+add `language=hi-Latn&language=en` (Roman) or `language=hi-Deva&language=en`
+(Devanagari). These are instructions, not a guarantee of script accuracy.
+Voxtral runs on CPU and does not accept live WebSocket sessions. Whisper
+still handles live audio and cannot request Roman Hindi. The admin model
+catalog and GPU health probe describe Whisper, not Voxtral.
 
 ## Endpoints
 

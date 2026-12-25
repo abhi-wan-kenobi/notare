@@ -19,6 +19,7 @@ import {
   getOnDeviceTranscriptionConfig,
   getOnDeviceTranscriptionMode,
   getTranscriptionLanguages,
+  hinglishHindiTag,
   isConfiguredSttModel,
   isLiveTranscriptionSupported,
   isSupportedLanguagesBatch,
@@ -180,6 +181,18 @@ describe("getOnDeviceTranscriptionConfig", () => {
     });
   });
 
+  test("forces batch for Voxtral even when live was requested (#36)", () => {
+    expect(
+      getOnDeviceTranscriptionConfig("voxtral-mini-3b-2507-q4km", [
+        "hi-Latn",
+        "en",
+      ]),
+    ).toEqual({
+      languages: ["hi-Latn", "en"],
+      transcriptionMode: "batch",
+    });
+  });
+
   test("keeps all languages live for local whisper models", () => {
     expect(
       getOnDeviceTranscriptionConfig("QuantizedSmall", ["en", "hi"]),
@@ -303,6 +316,22 @@ describe("isLiveTranscriptionSupported", () => {
     ).toBe(true);
   });
 
+  test("never reports Voxtral as live-capable — it is batch-only (#36)", async () => {
+    isSupportedLanguagesLiveMock.mockResolvedValue({
+      status: "ok",
+      data: true,
+    });
+
+    expect(
+      await isLiveTranscriptionSupported(
+        "hyprnote",
+        "voxtral-mini-3b-2507-q4km",
+      ),
+    ).toBe(false);
+    // The engine's own language gate is never consulted for it.
+    expect(isSupportedLanguagesLiveMock).not.toHaveBeenCalled();
+  });
+
   test("never reports custom/remote/cloud providers as live-capable", async () => {
     // Remote, custom and cloud providers are batch-only — even though custom
     // speaks a Deepgram-compatible protocol, live runs on the local loopback
@@ -333,22 +362,62 @@ describe("expandHinglish", () => {
     ).toEqual([]);
   });
 
-  test("Voxtral gets hi,en (its promptable code-mix mode)", () => {
+  test("Voxtral defaults to Roman Hinglish (hi-Latn + en)", () => {
     expect(
       expandHinglish(["hinglish"], { model: "voxtral-mini-3b-2507-q4km" }),
+    ).toEqual(["hi-Latn", "en"]);
+    expect(
+      expandHinglish(
+        ["hinglish"],
+        { model: "voxtral-mini-3b-2507-q4km" },
+        "roman",
+      ),
+    ).toEqual(["hi-Latn", "en"]);
+  });
+
+  test("Voxtral selects Devanagari explicitly and never streams the companion model", async () => {
+    const engine = { provider: "custom", model: "voxtral-mini-3b-2507-q4km" };
+    const languages = expandHinglish(["hinglish"], engine, "devanagari");
+    expect(languages).toEqual(["hi-Deva", "en"]);
+    expect(await getLiveTranscriptionConfig({ ...engine, languages })).toEqual({
+      languages,
+      transcriptionMode: "batch",
+    });
+  });
+
+  test("Whisper ignores the script toggle — it has no romanized mode", () => {
+    expect(
+      expandHinglish(["hinglish"], { model: "QuantizedLargeTurbo" }, "roman"),
+    ).toEqual(["hi", "en"]);
+    expect(
+      expandHinglish(
+        ["hinglish"],
+        { model: "QuantizedLargeTurbo" },
+        "devanagari",
+      ),
+    ).toEqual(["hi", "en"]);
+    expect(
+      expandHinglish(
+        ["hinglish"],
+        {
+          provider: "custom",
+          model: "QuantizedLargeV3",
+        },
+        "roman",
+      ),
     ).toEqual(["hi", "en"]);
   });
 
-  test("multilingual Whisper keeps both Hindi and English available", () => {
+  test("hinglishHindiTag only romanizes the Voxtral engine", () => {
     expect(
-      expandHinglish(["hinglish"], { model: "QuantizedLargeTurbo" }),
-    ).toEqual(["hi", "en"]);
+      hinglishHindiTag({ model: "voxtral-mini-3b-2507-q4km" }, "roman"),
+    ).toBe("hi-Latn");
     expect(
-      expandHinglish(["hinglish"], {
-        provider: "custom",
-        model: "QuantizedLargeV3",
-      }),
-    ).toEqual(["hi", "en"]);
+      hinglishHindiTag({ model: "voxtral-mini-3b-2507-q4km" }, "devanagari"),
+    ).toBe("hi-Deva");
+    expect(hinglishHindiTag({ model: "QuantizedLargeTurbo" }, "roman")).toBe(
+      "hi",
+    );
   });
 
   test("English-only checkpoints do not advertise Hindi decoding", () => {
@@ -374,11 +443,11 @@ describe("expandHinglish", () => {
       expandHinglish(["hinglish", "en"], {
         model: "voxtral-mini-3b-2507-q4km",
       }),
-    ).toEqual(["hi", "en"]);
+    ).toEqual(["hi-Latn", "en"]);
     expect(
       expandHinglish(["fr", "hinglish"], {
         model: "voxtral-mini-3b-2507-q4km",
       }),
-    ).toEqual(["fr", "hi", "en"]);
+    ).toEqual(["fr", "hi-Latn", "en"]);
   });
 });

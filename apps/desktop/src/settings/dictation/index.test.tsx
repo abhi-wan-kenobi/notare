@@ -581,7 +581,7 @@ describe("SettingsDictation", () => {
     );
     expect(sections).toEqual([
       expect.stringContaining("More options"),
-      expect.stringContaining("Text processing"),
+      expect.stringContaining("Translation"),
       expect.stringContaining("History"),
     ]);
     for (const section of details) {
@@ -591,6 +591,48 @@ describe("SettingsDictation", () => {
     fireEvent.click(screen.getByText("More options"));
     expect(details[0].open).toBe(true);
     expect(details[1].open).toBe(false);
+  });
+
+  it("offers AI cleanup outside advanced settings and a way to paste the cleaned text instead of raw typing", () => {
+    mocks.config.dictation_cleanup = "llm";
+    render(<SettingsDictation />);
+    expect(
+      screen.getByRole("radio", { name: "AI cleanup" }).closest("details"),
+    ).toBeNull();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Clean and paste on stop" }),
+    );
+    expect(mocks.setValue).toHaveBeenCalledExactlyOnceWith(
+      "dictation_output_mode",
+      "batch",
+    );
+  });
+
+  it("preserves copy-only preference when switching to AI delivery", () => {
+    mocks.config.dictation_cleanup = "llm";
+    mocks.config.dictation_paste_at_cursor = false;
+    render(<SettingsDictation />);
+    fireEvent.click(
+      screen.getByRole("button", { name: "Clean and copy on stop" }),
+    );
+    expect(mocks.setValue).toHaveBeenCalledExactlyOnceWith(
+      "dictation_output_mode",
+      "batch",
+    );
+  });
+
+  it("records the physical Option-Z shortcut even when macOS produces Ω", async () => {
+    mocks.platform = "macos";
+    render(<SettingsDictation />);
+    const shortcut = screen.getByRole("button", { name: "Dictation shortcut" });
+    fireEvent.click(shortcut);
+    fireEvent.keyDown(shortcut, { code: "KeyZ", key: "Ω", altKey: true });
+    await waitFor(() =>
+      expect(mocks.setValue).toHaveBeenCalledWith(
+        "dictation_shortcut",
+        "alt+z",
+      ),
+    );
   });
 
   it("shows paste-at-cursor only for batch delivery", () => {
